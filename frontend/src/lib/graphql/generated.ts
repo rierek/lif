@@ -60,6 +60,8 @@ export type CreateItemInput = {
   prefix?: string | null | undefined;
   /** Priority level (defaults to 'normal') */
   priority?: string | null | undefined;
+  /** Extra keys to write; reserved front matter fields are refused */
+  setExtra?: Array<ExtraKeyInput> | null | undefined;
   /** Status (defaults to 'todo') */
   status?: string | null | undefined;
   /** Tags for categorization */
@@ -68,6 +70,13 @@ export type CreateItemInput = {
   title: string;
   /** Item type (defaults to 'task') */
   type?: string | null | undefined;
+};
+
+/** An extra front matter key to write, with its string value */
+export type ExtraKeyInput = {
+  key: string;
+  /** At most 65536 bytes */
+  value: string;
 };
 
 /** Input for attaching a file or directory as context to an agent message. */
@@ -107,6 +116,8 @@ export type UpdateItemInput = {
   addBlocking?: Array<string> | null | undefined;
   /** Add tags to existing list */
   addTags?: Array<string> | null | undefined;
+  /** true moves the item into the archive, false back; goes alone */
+  archived?: boolean | null | undefined;
   /** New body content (full replacement, mutually exclusive with bodyMod) */
   body?: string | null | undefined;
   /** Structured body modifications (mutually exclusive with body) */
@@ -125,6 +136,8 @@ export type UpdateItemInput = {
   removeBlocking?: Array<string> | null | undefined;
   /** Remove tags from existing list */
   removeTags?: Array<string> | null | undefined;
+  /** Extra keys to write; reserved front matter fields are refused */
+  setExtra?: Array<ExtraKeyInput> | null | undefined;
   /** New status */
   status?: string | null | undefined;
   /** Replace all tags (nil preserves existing, mutually exclusive with addTags/removeTags) */
@@ -133,6 +146,8 @@ export type UpdateItemInput = {
   title?: string | null | undefined;
   /** New type */
   type?: string | null | undefined;
+  /** Extra keys to remove; a key the item lacks is ignored. A key must not be in setExtra too */
+  unsetExtra?: Array<string> | null | undefined;
 };
 
 /** Status of a worktree's post-creation setup command */

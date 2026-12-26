@@ -37,7 +37,7 @@ export function RemoveDeviceDialog({ device, onCancel, onRemove }: RemoveDeviceD
       }
     >
       <Text variant="body" render={<DialogPrimitive.Description />}>
-        {device?.current ? 'You need a new code from your computer to sign in again.' : `It is signed out at once and must ${device?.manager ? 'sign in' : 'pair'} again.`}
+        {device?.current ? 'You need a new code from your computer to sign in again. Unsaved text on this device is deleted.' : `It is signed out at once and must ${device?.manager ? 'sign in' : 'pair'} again.`}
       </Text>
     </Dialog>
   );

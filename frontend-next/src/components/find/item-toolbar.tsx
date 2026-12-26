@@ -10,6 +10,7 @@ import { focusFirstRow, isSearchEnter, isSearchField } from '@/lib/focus-search'
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
+import { useSlow } from '@/lib/use-slow';
 
 export interface ItemToolbarProps {
   /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
@@ -24,7 +25,7 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
-  /** The server has not answered for `state` yet: an `Enter` in the search field waits for the rows it brings. */
+  /** The server has not answered the search yet: after 300 ms the count says that it searches, not the old or unfiltered numbers. */
   pending?: boolean;
   /** The server refused the search or filter. The toolbar says so in its own words, never the server's. */
   error: string | undefined;
@@ -113,7 +114,11 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
-  const labels = useMemo(() => labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), [filtered, relevance, unit, state.sort]);
+  const searching = useSlow(pending);
+  const labels = useMemo(
+    () => ({ ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), ...(searching && { result: () => 'Searching…' }) }),
+    [filtered, relevance, unit, state.sort, searching]
+  );
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {

@@ -11,7 +11,7 @@ export interface SideSheetProps {
   docked: boolean;
   /** The side column of a `SplitView` the docked sheet portals into. `null` while the column is not there. */
   dock: HTMLElement | null;
-  /** The sheet takes the whole width (of the SplitView, or of the screen when modal). */
+  /** The sheet takes the whole width of the SplitView. Only the docked sheet can: the edge sheet keeps its size and has no button for it. */
   expanded: boolean;
   /** Called by the Expand and Collapse buttons, and with `false` when the sheet closes. */
   onExpandedChange: (expanded: boolean) => void;
@@ -62,7 +62,7 @@ function pressUnder(event: Event): boolean {
   return under !== undefined;
 }
 
-/** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). It can expand to the whole width. */
+/** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). Docked, it can expand to the whole width. */
 export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, autoFocus = true, focusKey, trail, lead, meta, children, fill = false }: SideSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
   // A sheet that was beside the one in use and becomes the one in use (the steps right of it went), or that shows another thing, takes the focus.
@@ -98,7 +98,7 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
           {/* Under a coarse pointer the 24 px buttons stand 20 px apart, so their 44 px hit areas do not overlap. */}
           <div className="flex items-start gap-x-2 pointer-coarse:gap-x-5">
             <div className="min-w-0 flex-1">{lead}</div>
-            <Button appearance="ghost" size="small" icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} onClick={() => onExpandedChange(!expanded)} />
+            {docked && <Button appearance="ghost" size="small" icon={expanded ? Minimize2 : Maximize2} label={expanded ? 'Collapse' : 'Expand'} onClick={() => onExpandedChange(!expanded)} />}
             <DrawerClose render={<Button appearance="ghost" size="small" icon={X} label="Close" />} />
           </div>
           <DrawerTitle ref={heading} tabIndex={-1} data-sheet-title="" className={`mt-1 wrap-break-word ${HEADING}`}>

@@ -48,14 +48,15 @@ test.describe('item drawer', () => {
     expect(await reaches(/^Title, column menu/), 'column head').toBe(true);
     await app.items.row('Touch item').click();
     await expect(app.items.drawerTitle('Touch item')).toBeVisible();
-    // One line at both phone widths: ID, Edit and the menu stand beside Expand and Close, so Tab goes as the eye does.
+    // One line at both phone widths: ID, Edit and the menu stand beside Close, so Tab goes as the eye does. The sheet has no Expand.
     const middle = async (name: string) => {
       const box = (await page.getByRole('button', { name, exact: true }).boundingBox())!;
       return box.y + box.height / 2;
     };
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Expand', 'Close']) {
+      await expect(page.getByRole('button', { name: 'Expand', exact: true })).toHaveCount(0);
+      for (const name of [`Copy the id ${id}`, 'Edit item', 'Actions for Touch item', 'Close']) {
         await expect.poll(() => reaches(name), `${name} at ${width}`).toBe(true);
       }
       await expect.poll(async () => Math.abs((await middle('Edit item')) - (await middle('Close'))), `one line at ${width}`).toBeLessThan(4);
@@ -328,13 +329,15 @@ test.describe('item drawer', () => {
     expect(head.y - top).toBeLessThan(80);
   });
 
-  test('Tab walks the header as the eye reads it: Copy ID, Edit item, item menu, Expand, Close', async ({ page, lif, app }) => {
+  test('Tab walks the header as the eye reads it: Copy ID, Edit item, item menu, Expand on a desk, Close', async ({ page, lif, app }, testInfo) => {
+    const expand = testInfo.project.name === 'phone' ? [] : ['Expand'];
     const id = await lif.create('Drawer Order');
     await app.goto(`/items?item=${id}`);
     await expect(app.items.drawerTitle('Drawer Order')).toBeVisible();
     const copy = app.items.drawer().getByRole('button', { name: /copy/i }).first();
     await copy.focus();
-    for (const name of ['Edit item', /^Actions for /, 'Expand', 'Close']) {
+    await expect(app.items.drawer().getByRole('button', { name: 'Expand', exact: true })).toHaveCount(expand.length);
+    for (const name of ['Edit item', /^Actions for /, ...expand, 'Close']) {
       await page.keyboard.press('Tab');
       await expect(app.items.drawer().getByRole('button', { name })).toBeFocused();
     }

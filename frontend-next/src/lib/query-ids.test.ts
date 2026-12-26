@@ -200,6 +200,31 @@ test('a sink that fires while subscribing does not leak the subscription', () =>
   expect(store.getState().error).toBe('bad');
 });
 
+test('a filter is pending from the call on, also while it waits for the debounce, and no longer when the text is typed back', () => {
+  const { store } = makeStore();
+  store.setFilter({ search: 'a' });
+  last().sink.next(ids('x'));
+  store.setFilter({ search: 'ab' }, 200);
+  expect(store.getState()).toEqual({ ids: ['x'], error: undefined, pending: true });
+  store.setFilter({ search: 'a' }, 200);
+  expect(store.getState().pending).toBe(false);
+});
+
+test('an answer or a refusal of the text before leaves the one that waits for the debounce pending', () => {
+  const { store } = makeStore();
+  store.setFilter({ search: 'peir' });
+  store.setFilter({ search: 'pier' }, 200);
+  last().sink.next(ids());
+  expect(store.getState()).toEqual({ ids: [], error: undefined, pending: true });
+  vi.advanceTimersByTime(200);
+  store.setFilter({ search: 'piers' }, 200);
+  last().sink.error([{ message: 'bad' }]);
+  expect(store.getState().pending).toBe(true);
+  vi.advanceTimersByTime(200);
+  last().sink.next(ids('a'));
+  expect(store.getState()).toEqual({ ids: ['a'], error: undefined, pending: false });
+});
+
 const row = (id: string): Row => ({ id }) as Row;
 test('narrow keeps the order of the IDs and skips what the store does not hold', () => {
   const rows = new Map([row('a'), row('b'), row('c')].map((r) => [r.id, r] as const));

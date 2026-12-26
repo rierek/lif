@@ -1015,6 +1015,16 @@ type Item {
   implicitStatusFrom: String
 }
 
+"A place of an item that ItemFilter.search can look in."
+enum SearchField {
+  "Title, ID and file name"
+  TITLE
+  "The body text"
+  BODY
+  "Tags, and names and values of extra fields"
+  META
+}
+
 """
 Filter options for querying items
 """
@@ -1034,8 +1044,15 @@ input ItemFilter {
   - "slug:auth" - search only slug field
   - "title:login" - search only title field
   - "body:auth" - search only body field
+  - "meta:gate" - search only tags and extra fields (whole words)
   """
   search: String
+  """
+  The places search looks in, joined with "or". Empty or absent means TITLE and
+  BODY. A part of the search that names its own field (title:login) keeps it.
+  Without search it has no effect.
+  """
+  searchIn: [SearchField!]
   "Include only items with these statuses (OR logic)"
   status: [String!]
   "Exclude items with these statuses"

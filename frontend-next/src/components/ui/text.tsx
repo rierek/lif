@@ -1,5 +1,6 @@
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
+import type { CSSProperties } from 'react';
 
 // Each role is a font size with its line height and weight (the `--text-<role>` tokens of lif-theme.css), a family
 // and a colour. The classes are joined, not merged: tailwind-merge does not know the role sizes and would drop them.
@@ -36,12 +37,40 @@ type TextProps = Omit<useRender.ComponentProps<'span'>, 'className'> & {
   clamp?: boolean;
   /** Never wraps, also where its row has no room: a label or an ID. */
   nowrap?: boolean;
+  /**
+   * An ID that is wider than its room loses the end of what stands before this index (`idTailStart`), never the rest. Takes a string child
+   * and a `title`.
+   */
+  keepEnd?: number;
   /** Breaks inside a word where the line has no room: a long address. */
   breakAnywhere?: boolean;
 };
 
+/**
+ * An ID in a room too short for it: what stands before `at` ends in an ellipsis, the rest stays. Screen readers and the browser's find get
+ * the ID in one piece and a selection copies it as it is (flex items would add a space to the name and a line break to the copy).
+ */
+function keptEnd(id: string, at: number) {
+  return (
+    <>
+      <span aria-hidden>
+        {/* A whole number of characters, so that no blank stands between the ellipsis and the rest; the half pixel is for rounding. */}
+        <span
+          className="inline-block max-w-[calc(100%-var(--tail))] overflow-x-clip text-ellipsis supports-[width:round(down,1px,1px)]:max-w-[calc(round(down,100%-var(--tail),1ch)+0.5px)]"
+          style={{ '--tail': `${id.length - at}ch` } as CSSProperties}
+        >
+          {id.slice(0, at)}
+        </span>
+        {id.slice(at)}
+      </span>
+      <span className="sr-only select-none">{id}</span>
+    </>
+  );
+}
+
 /** Text in one role (`<Text variant="id">beans-1</Text>`); `render` sets the element (`render={<h2 />}`), a span by default. */
-export function Text({ variant, tone, truncate = false, clamp = false, nowrap = false, breakAnywhere = false, render, ...props }: TextProps) {
-  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}${truncate ? ' block truncate' : ''}${clamp ? ' line-clamp-2 min-w-0 wrap-anywhere' : ''}${nowrap ? ' shrink-0 whitespace-nowrap' : ''}${breakAnywhere ? ' block min-w-0 wrap-anywhere' : ''}`;
-  return useRender({ defaultTagName: 'span', render, props: mergeProps<'span'>({ className }, props) });
+export function Text({ variant, tone, truncate = false, clamp = false, nowrap = false, breakAnywhere = false, keepEnd, render, ...props }: TextProps) {
+  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}${truncate ? ' block truncate' : ''}${clamp ? ' line-clamp-2 min-w-0 wrap-anywhere' : ''}${nowrap ? ' shrink-0 whitespace-nowrap' : ''}${breakAnywhere ? ' block min-w-0 wrap-anywhere' : ''}${keepEnd === undefined ? '' : ' relative'}`;
+  const cut = keepEnd !== undefined && typeof props.children === 'string' ? { children: keptEnd(props.children, keepEnd) } : {};
+  return useRender({ defaultTagName: 'span', render, props: mergeProps<'span'>({ className }, { ...props, ...cut }) });
 }

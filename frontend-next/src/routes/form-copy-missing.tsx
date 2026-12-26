@@ -13,9 +13,10 @@ export function FormCopyMissing({ id, copy, more }: { id: string; copy: ItemCopy
   const [{ data }] = useItemBody(id);
   if (!data) return null;
   const item = data.item;
+  const text = typed(copy);
   if (item?.archived) {
     const open = () => void router.navigate({ to: '/archive', search: { item: [id] } });
-    return <FormCopyTold id={id} more={more} title={item.title} says={`“${item.title}” is archived. Its unsaved text is still here.`} open={open} text={typed(copy)} />;
+    return <FormCopyTold id={id} more={more} title={item.title} says={`“${item.title}” is archived. Its unsaved ${text ? 'text is' : 'changes are'} still here.`} open={open} text={text} />;
   }
-  return <FormCopyTold id={id} more={more} title={copy.title} says={`“${copy.title}” no longer exists. Its unsaved text is still here.`} text={typed(copy)} gone />;
+  return <FormCopyTold id={id} more={more} title={copy.title} says={`“${copy.title}” no longer exists. Its unsaved ${text ? 'text is still here.' : 'changes cannot be restored.'}`} text={text} gone />;
 }

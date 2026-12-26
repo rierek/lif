@@ -6,6 +6,7 @@ import { FoundNothing } from '@/components/find/found-nothing';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
 import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
 import { useBlockedIds } from '@/lib/blocked';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
@@ -14,6 +15,8 @@ import { Text } from '@/components/ui/text';
 import { useProgress } from '@/lib/progress';
 import { buildModel, flatten, roadmapNames, type RoadmapRow } from '@/lib/roadmap';
 import { useFold } from '@/lib/use-fold';
+import { fetchEveryItemId } from '@/lib/item-ids';
+import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import type { Found } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
 import type { PageSettings } from '@/lib/view-url';
@@ -82,7 +85,13 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
     return true;
   };
 
-  const allDone = !model.open.length && model.groups.some((g) => g.status !== null) && !hideDone;
+  // Done means no open item at all, in a line or outside of one (Unscheduled).
+  const allDone = !hideDone && model.rows.length > 0 && model.rows.every((row) => workflow.status(row.status).archive);
+  const noLines = model.rows.length === 0;
+  // Archived lines are not in the store: without a row the server says whether there are some.
+  const archivedFilter = useMemo(() => (noLines ? { type: [names.line] } : undefined), [noLines, names.line]);
+  const archived = useItemSearch(archivedFilter, fetchEveryItemId);
+  const asked = archived.key === searchKey(archivedFilter);
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
@@ -94,6 +103,18 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
         </Stack>
       )}
       {notice === 'project' ? (
+        !asked ? null : archived.error ? (
+          <Stack gap={2} align="start" data-testid="roadmap-error">
+            <Alert>The archived {names.line}s could not be read.</Alert>
+            {archived.retry && (
+              <Button appearance="outline" onClick={archived.retry}>
+                Try again
+              </Button>
+            )}
+          </Stack>
+        ) : archived.ids.length > 0 ? (
+          <EmptyState data-testid="roadmap-archived" message={`Every ${names.line} is archived. The Archive holds them.`} />
+        ) : (
         <EmptyState
           data-testid="roadmap-empty"
           message={
@@ -103,6 +124,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             </>
           }
         />
+        )
       ) : notice === 'done' ? (
         <EmptyState
           data-testid="roadmap-done"

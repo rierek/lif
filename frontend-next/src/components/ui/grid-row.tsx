@@ -154,7 +154,7 @@ const WIDTH = {
   // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
   chips: 'flex shrink-0 items-center gap-1',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
-  // A longer ID truncates with an ellipsis (the full ID is the cell's tooltip) and never reaches the status cell.
+  // A longer ID loses the end of its prefix (`Text keepEnd`; the full ID is the cell's tooltip) and never reaches the status cell.
   id: 'block shrink-0 w-24 truncate @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
   status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.

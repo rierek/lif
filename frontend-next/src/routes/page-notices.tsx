@@ -1,7 +1,9 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
-import { keepCopies, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
+import { ProjectNameDocument } from '@/graphql/views/generated';
+import { client } from '@/lib/client';
+import { dropTabCopies, foundSignedOut, holdsCopy, keepCopies, onSignedOut, setProject, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
 import { lazyPart } from '@/lib/lazy-part';
 import { discardUnsaved, hasBoxText, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
@@ -11,12 +13,25 @@ const HINT_KEY = 'lif.install-hint';
 /** How often a signed-out page looks whether the typed text is gone. */
 const LOOK_MS = 500;
 
+/** The sign-in page shows its line about kept text where the address ends so (`internal/commands/signin.html`). */
+const KEPT = '#text-kept';
+// Not a bare fragment: that would resolve against the `<base>` of the page.
+const address = (hash: string) => history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
+// Left over from the way through the sign-in page.
+if (typeof location !== 'undefined' && location.hash === KEPT) address('');
+/** Before a signed-out page reloads: the browser asks nothing about text that has a copy, and the sign-in page is told of it. */
+const toSignIn = () => {
+  foundSignedOut();
+  discardUnsaved();
+  if (holdsCopy()) address(KEPT);
+};
+
 /** Whether all typed text comes back after a reload: the copies are written now, and no box without one holds any. */
 const covered = () => !hasBoxText() && keepCopies();
 /** Goes where the text comes back from: its copy is written first, and the browser asks nothing. */
-const leave = () => {
+const leave = (before: () => void = discardUnsaved) => {
   keepCopies();
-  discardUnsaved();
+  before();
   location.reload();
 };
 
@@ -33,8 +48,8 @@ function wantsInstallHint(): boolean {
 }
 
 /**
- * The one notice of the app, the first that applies: signed out (with nothing typed the page reloads into the sign-in page at
- * once, and with text that has a copy it goes on the button), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
+ * The one notice of the app, the first that applies: signed out (unless typed text would be lost, the page reloads into the sign-in page at
+ * once), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
  */
 export function PageNotices({ phone }: { phone: boolean }) {
   const { signedOut, newer } = usePageStatus();
@@ -54,6 +69,24 @@ export function PageNotices({ phone }: { phone: boolean }) {
     button.focus();
   }, []);
 
+  // The name of the project goes into the copies; without an answer they go without it.
+  useEffect(() => {
+    void client
+      .query(ProjectNameDocument, {})
+      .toPromise()
+      .then(({ data }) => data && setProject(data.projectName));
+  }, []);
+  // "Sign out" in another tab: nothing typed here stays, and the page leaves without a question.
+  useEffect(
+    () =>
+      onSignedOut(() => {
+        dropTabCopies();
+        discardUnsaved();
+        location.reload();
+      }),
+    []
+  );
+
   // The question goes with the text it is about: a form that is saved or dropped meanwhile leaves nothing to ask.
   useEffect(() => {
     if (!asked) return;
@@ -72,11 +105,14 @@ export function PageNotices({ phone }: { phone: boolean }) {
   }, []);
   useEffect(() => {
     if (!signedOut) return setStays(undefined);
-    // Looked at again and again: a form that is saved or dropped leaves no reason to keep the items on screen.
+    // A lost phone must not go on showing items: the page leaves unless that would cost typed text. Looked at again and again:
+    // a box that is saved or dropped leaves no reason to stay.
     const look = () => {
-      if (hasUnsaved()) setStays(covered() ? 'kept' : 'text');
-      else if (reloadSignedOut()) clearInterval(timer);
-      else setStays('braked');
+      const typed = hasUnsaved();
+      if (typed && !covered()) return setStays('text');
+      // The text has a copy: the browser asks nothing.
+      if (reloadSignedOut(toSignIn)) clearInterval(timer);
+      else setStays(typed ? 'kept' : 'braked');
     };
     const timer = setInterval(look, LOOK_MS);
     look();
@@ -84,7 +120,8 @@ export function PageNotices({ phone }: { phone: boolean }) {
   }, [signedOut]);
 
   /** iOS asks nothing before a reload, so the app asks about text that a reload would lose. */
-  const reload = () => (!hasUnsaved() ? location.reload() : covered() ? leave() : setAsked(true));
+  const goes = signedOut ? toSignIn : undefined;
+  const reload = () => (hasUnsaved() && !covered() ? setAsked(true) : leave(goes));
   const dismiss = () => {
     setHint(false);
     try {
@@ -114,14 +151,14 @@ export function PageNotices({ phone }: { phone: boolean }) {
             </Button>
             <Button
               appearance="danger"
-              onClick={leave}
+              onClick={() => leave(goes)}
             >
               Discard
             </Button>
           </>
         }
       >
-        {signedOut ? 'Discard your text and sign in?' : 'Discard your text and reload?'}
+        {signedOut ? 'Discard the text that cannot be kept and sign in?' : 'Discard the text that cannot be kept and reload?'}
       </PageNotice>
     );
   }

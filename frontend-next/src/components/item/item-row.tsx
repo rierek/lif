@@ -2,6 +2,7 @@ import type { Ref } from 'react';
 import type { ItemRowFragment } from '@/graphql/generated';
 import type { Glyph } from '@/lib/glyphs';
 import type { ItemAction } from '@/lib/interaction-core';
+import { idTailStart } from '@/lib/split-id';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
 import { GridCell, GridCellGroup, GridRow, type RowGuides } from '@/components/ui/grid-row';
@@ -139,7 +140,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         </>
       )}
       <GridCell width="id" title={row.id}>
-        <Text variant="id" tone={dim ? 'dim' : undefined}>
+        <Text variant="id" tone={dim ? 'dim' : undefined} keepEnd={idTailStart(row.id)}>
           {row.id}
         </Text>
       </GridCell>

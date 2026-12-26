@@ -13,7 +13,7 @@ const PairDialog = lazyPart(() => import('@/components/devices/pair-dialog').the
 /** The Devices page. It loads on first use. */
 export function DevicesPage() {
   const devices = useDevices();
-  const [removing, setRemoving] = useState<Device>();
+    const [removing, setRemoving] = useState<Device>();
   // `undefined` until the first opening: the dialog stays mounted afterwards, so that it gives the focus back.
   const [pairing, setPairing] = useState<boolean>();
   const code = usePairing(pairing === true);

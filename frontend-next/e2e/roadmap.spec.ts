@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Route } from '@playwright/test';
 import { test, expect } from './app';
 
 // The Roadmap view of the items page (`/items?view=roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL,
@@ -16,6 +17,40 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('roadmap', () => {
+  test('says that the archive could not be read, not that there is no milestone, and tries again', async ({ lif, app, page }) => {
+    await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    lif.run(['archive']);
+    const refuseIds = (route: Route) => ((route.request().postData() ?? '').includes('query ItemIds') ? route.abort() : route.fallback());
+    await page.route('**/api/graphql', refuseIds);
+    await app.goto('/items?view=roadmap');
+    const error = page.getByTestId('roadmap-error');
+    await expect(error).toContainText('The archived milestones could not be read.');
+    await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
+
+    await page.unroute('**/api/graphql', refuseIds);
+    await error.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByTestId('roadmap-archived')).toBeVisible();
+  });
+
+  test('says that every milestone is archived, not that there is none', async ({ lif, app, page }) => {
+    await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    lif.run(['archive']);
+    await app.goto('/items?view=roadmap');
+    await expect(page.getByTestId('roadmap-archived')).toHaveText('Every milestone is archived. The Archive holds them.');
+    await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
+  });
+
+  test('does not say that everything is done while an item outside the lines is open', async ({ lif, app, page }) => {
+    const line = await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    await lif.create('Old Work', { type: 'task', status: 'completed', parent: line });
+    const loose = await lif.create('Loose Work', { type: 'task', status: 'todo' });
+    await app.goto('/items?view=roadmap');
+    await expect(app.roadmap.row('Unscheduled')).toBeVisible();
+    await expect(page.getByTestId('all-done')).toHaveCount(0);
+
+    lif.run(['update', loose, '--status', 'completed']);
+    await expect(page.getByTestId('all-done')).toBeVisible({ timeout: 15_000 });
+  });
   test('the active line opens with its active epic; the closed line waits in its group; the done count is in the row', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/items?view=roadmap');

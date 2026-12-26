@@ -27,7 +27,7 @@ flowchart LR
   SavedViewNameBox["SavedViewNameBox (Molecule)"]
   SavedViewNameBox -->|"label=Name of the new view, action=Save new view"| SavedViewActions
   Text["Text (Atom)"]
-  Text -->|"variant=meta"| SavedViewActions
+  Text -->|"variant=body, tone=danger, variant=meta"| SavedViewActions
   SavedViewHeader["SavedViewHeader (Organism)"]
   SavedViewActions --> SavedViewHeader
   classDef self stroke-width:3px

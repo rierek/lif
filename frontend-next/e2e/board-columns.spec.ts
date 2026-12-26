@@ -130,6 +130,22 @@ test.describe('desk', () => {
     expect(view(page).getAll('f.status')).toEqual(['in-progress']);
     expect(view(page).get('sort')).toContain('updated');
   });
+
+  for (const width of [820, 1024]) {
+    test(`at ${width} "Show all in the list" closes the open item: the List has no room beside its drawer`, async ({ page, lif, app }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const id = await lif.create('demo-alpha', { status: 'in-progress' });
+      await app.goto(`/items?view=board&item=${id}`);
+      await expect(app.items.drawer()).toBeVisible();
+      await (await columnEntry(page, 'in-progress', 'Show all in the list')).click();
+      await expect.poll(() => view(page).get('view')).toBeNull();
+      expect(view(page).get('item')).toBeNull();
+      await expect(app.items.drawer()).toHaveCount(0);
+      // Back returns to the Board with the item open.
+      await page.goBack();
+      await expect.poll(() => view(page).get('item')).not.toBeNull();
+    });
+  }
 });
 
 test.describe('phone', () => {

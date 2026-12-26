@@ -181,10 +181,11 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  // "Show all in the list" of a board column is one step: the List with this status, newest first, the rest as it is.
+  // "Show all in the list" of a board column is one step: the List with this status, newest first, the rest as it is. Where the List
+  // has no room beside the drawer, the drawer would cover what was asked for: the open item closes with this step.
   const showAll = (status: string) => {
     const next: DataViewState = { ...state, facets: { ...state.facets, status: { include: [status], exclude: [] } }, sort: [{ id: 'updated', desc: true }] };
-    navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), { ...readPage(prev), view: 'list' }), item: prev.item }), state: () => ({}) });
+    navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), { ...readPage(prev), view: 'list' }), item: docksBeside(areaRem) ? prev.item : undefined }), state: () => ({}) });
   };
 
   // Leaving or entering the Board can take the focused control with it ("Show all in the list", Back): the focus goes to what

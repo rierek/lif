@@ -16,15 +16,16 @@ The Board view (`src/components/board/`, `src/lib/use-card-move.ts`, `moveTarget
 ## Behaviour
 
 1. A move changes the status only: no order, no parent, no priority.
-2. Ways: a mouse or pen lifts a card anywhere on it, a finger at its grip (44 px), both from 4 px on; elsewhere a finger scrolls. Shift with left or right moves one shown column. "Set status…" in the menu and `s` open the command palette at that step. "Complete" and "Scrap" are menu entries.
-3. While a card is lifted, the columns that refuse it are dim, the one under it is framed, and a line under the card names the effect or the reason. The shown cards stay where they are until the drag ends.
+2. Ways: a mouse or pen lifts a card anywhere on it, a finger at its grip (44 px), both from 4 px on; a tap on the grip opens the item, and elsewhere a finger scrolls. Both ways are one `PointerSensor` subclass (`CardSensor` in `board-grid.tsx`), not the library's mouse and touch sensors. Shift with left or right moves one shown column. "Set status…" in the menu and `s` open the command palette at that step. "Complete" and "Scrap" are menu entries.
+3. While a card is lifted, the columns that refuse it are dim, the one under it is framed, and a line under the card names the effect or the reason. Card and line stay inside the window. The shown cards stay where they are until the drag ends.
 4. A column head takes a drop too: that column in the own lane.
 5. A drop on the status that Complete or Scrap sets opens that dialog; the card stays where it was while it asks. The API says which status that is (`closedBy`).
-6. A plain status is written at once: the card stands in the new column, a message offers Undo, and the focus stays on the card.
-7. Refused targets: another lane, a status that is not configured, Complete or Scrap for a finished card. Nothing is written and a message says why, with a way out where there is one.
-8. A write that did not go through returns the card and says so in a banner above the board. A card that changed meanwhile offers "Apply again".
-9. Escape ends a drag and nothing else: the drawer and the search stay. So do a resize of the window and a hidden tab.
-10. "Archive" on a finished card and "Archive all" on a finished column ask nothing: the message offers Undo.
+6. A plain status is written at once: the card stands in the new column, a message offers Undo, and the focus stays on the card. Until the list has the new version, another move of the card is refused.
+7. Refused targets: another lane, also a folded one at its head, a status that is not configured, Complete or Scrap for a finished card. Nothing is written and a message says why, with a way out where there is one.
+8. A write that did not go through returns the card and says so in a banner above the board. A card that changed meanwhile offers "Apply again". The banner's buttons give the focus back to the card.
+9. Escape ends a drag and nothing else: the drawer and the search stay. So do a resize of the window and a hidden tab. The card comes back into view.
+10. A screen reader hears the start, the target with its effect, and a drag that ends without a target. What a drop did is said by the message, the banner or the dialog.
+11. "Archive" on a finished card and "Archive all" on a finished column ask nothing: the message offers Undo. After "Archive all" the focus goes to the first card of the board.
 
 ## Exceptions
 

@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { SIZES } from '../src/lib/breakpoints';
 import { answerWrites, type App } from './pages';
 import { test, expect } from './app';
+import { onScreenKeyboard } from './keyboard';
 
 // The description in the edit form (D122 of beans-rx6c): the editor loads with the form, one Save writes it with the fields, the text
 // never changes by itself and the remote media gate of the read view holds. Conflicts are in editor-conflict.spec.ts.
@@ -345,14 +346,7 @@ test('"Copy code" covers neither code nor the line above, and a code block is no
 });
 
 test('with the on-screen keyboard up, Save, the line of the caret and the button of a dialog stay above it', async ({ page, lif, app }) => {
-  // iOS and Android shrink the visual viewport only: the test says how high it is.
-  await page.addInitScript(() => {
-    const viewport = window.visualViewport!;
-    let covered = 0;
-    Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - covered });
-    Object.assign(window, { keyboard: (height: number) => ((covered = height), viewport.dispatchEvent(new Event('resize'))) });
-  });
-  const keyboard = (height: number) => page.evaluate((h) => (window as unknown as { keyboard: (h: number) => void }).keyboard(h), height);
+  const keyboard = await onScreenKeyboard(page);
   await page.setViewportSize(SIZES.phone);
   const above = SIZES.phone.height - 340;
   const bottom = async (locator: Locator) => {
@@ -376,4 +370,29 @@ test('with the on-screen keyboard up, Save, the line of the caret and the button
   await dialog.getByLabel('Summary').click();
   await keyboard(340);
   await expect.poll(() => bottom(dialog.getByRole('button', { name: 'Complete', exact: true }))).toBeLessThanOrEqual(above);
+});
+
+test('with the keyboard up the slash list stays above it, and Enter picks no entry that is out of sight', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize(SIZES.phone);
+  const above = SIZES.phone.height - 340;
+  await openItem(lif, app, 'Typed at the end', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, '\n');
+  await keyboard(340);
+  await page.keyboard.type('/');
+  const picked = page.locator('.cm-tooltip-autocomplete li[aria-selected]');
+  await expect(picked).toBeVisible();
+  const edges = () => page.locator('.cm-tooltip-autocomplete').evaluate((list) => [list.getBoundingClientRect().top, list.getBoundingClientRect().bottom]);
+  await expect.poll(async () => (await edges())[1]).toBeLessThanOrEqual(above);
+  expect((await edges())[0]).toBeGreaterThanOrEqual(0);
+  // The person scrolls the form until the caret, and with it the list, is out of sight.
+  await editor(app).evaluate((text) => {
+    let box = text.closest('.cm-editor')!.parentElement!;
+    while (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+    box.scrollTop = 0;
+  });
+  await expect(picked).not.toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => editorText(app)).toMatch(/line 39\n\/\n$/);
 });

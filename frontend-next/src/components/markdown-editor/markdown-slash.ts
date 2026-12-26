@@ -13,7 +13,7 @@ import {
   type CompletionSection,
 } from "@codemirror/autocomplete"
 import { ChangeSet, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state"
-import { EditorView, keymap, ViewPlugin, type PluginValue, type ViewUpdate } from "@codemirror/view"
+import { EditorView, keymap, tooltips, ViewPlugin, type PluginValue, type ViewUpdate } from "@codemirror/view"
 
 import type { MarkdownCommand, MarkdownCommandGroup } from "./markdown-command-list"
 import { canInsertBlock } from "./markdown-commands"
@@ -403,6 +403,50 @@ class HiddenCount implements PluginValue {
   }
 }
 
+/**
+ * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, above the
+ * foot under the box the field scrolls in. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
+ */
+function visibleSpace(view: EditorView) {
+  const root = view.dom.ownerDocument.documentElement
+  const space = { top: 0, left: 0, bottom: root.clientHeight, right: root.clientWidth }
+  // The height the keyboard covers, set on <html> by the page (`lib/keyboard-inset`).
+  const inset = parseFloat(root.style.getPropertyValue("--keyboard-inset"))
+  if (!inset) return space
+  space.top = window.visualViewport?.offsetTop ?? 0
+  space.bottom -= inset
+  for (let box = view.dom.parentElement; box; box = box.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
+    space.bottom = Math.min(space.bottom, box.getBoundingClientRect().bottom)
+    break
+  }
+  return space
+}
+
+/** Whether the picked entry shows: a list without room, or of a caret that is out of sight, has none that does. */
+function pickShows(view: EditorView): boolean {
+  const row = view.dom.querySelector<HTMLElement>(".cm-tooltip-autocomplete li[aria-selected]")
+  if (!row) return true
+  const at = row.getBoundingClientRect()
+  const list = row.parentElement!.getBoundingClientRect()
+  const space = visibleSpace(view)
+  const middle = (at.top + at.bottom) / 2
+  return middle > Math.max(list.top, space.top) && middle < Math.min(list.bottom, space.bottom)
+}
+
+/** Enter never picks an entry nobody sees: the list closes, and the key does what it does in the text. */
+const unseenEnter = Prec.highest(
+  keymap.of([
+    {
+      key: "Enter",
+      run: (view) => {
+        if (completionStatus(view.state) === "active" && !pickShows(view)) closeCompletion(view)
+        return false
+      },
+    },
+  ]),
+)
+
 // Structure and colours from the tokens of the theme. CodeMirror styles are not in a CSS layer, so these rules take their place.
 // The list is cut to the free space between the caret and the window edge by CodeMirror (it opens on the side with more room and
 // shrinks); the list scrolls and the line under it says how many entries are out of sight.
@@ -459,6 +503,9 @@ export function markdownSlash(source: { readonly current: SlashSource }, name: s
     // Before the keys of the library, which come with its extension.
     listKeys(source),
     EditorState.phrases.of({ Completions: name }),
+    // Ahead of the keys of the list, which have the same precedence.
+    unseenEnter,
+    tooltips({ tooltipSpace: visibleSpace }),
     autocompletion({
       override: [list],
       icons: false,

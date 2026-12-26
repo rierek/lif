@@ -20,6 +20,8 @@ export function useRetryFocus(retry: (() => void) | undefined, failed: boolean, 
   }, [failed, waiting]);
   const press = () => {
     pressed.current = true;
+    // A press anywhere else gives the claim up: the person has moved on, and a failure that clears later by itself moves nothing.
+    addEventListener('pointerdown', () => (pressed.current = false), { once: true, capture: true });
     retry?.();
   };
   return { button, press };

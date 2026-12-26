@@ -299,22 +299,26 @@ test.describe('command palette: one item, after the fact', () => {
     await expect(palette(page)).toHaveAccessibleDescription(/Alpha/);
   });
 
-  test('Undo does not send what the form holds unsaved', async ({ page, lif, app }) => {
-    const id = await lif.create('Alpha', { status: 'todo' });
-    await app.goto('/items');
-    await openOnRow(page, 'Alpha');
-    await option(page, /^Set status/).click();
-    await pick(page, /^draft/);
-    await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
-    await openOnRow(page, 'Alpha');
-    await pick(page, /^Edit$/);
-    await app.edit.title().fill('Alpha typed');
-    // The editor of the description has an Undo of its own.
-    await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
-    await expect(toast(page, 'Nothing was changed. Save or cancel the changes of the form first.')).toBeVisible();
-    await expect(app.edit.title()).toHaveValue('Alpha typed');
-    expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
-  });
+  // The text of the description is the form's own, which the write alone would not notice.
+  for (const box of ['Title', 'Description']) {
+    test(`Undo does not go past a typed ${box.toLowerCase()} the form holds unsaved`, async ({ page, lif, app }) => {
+      const id = await lif.create('Alpha', { status: 'todo' });
+      await app.goto('/items');
+      await openOnRow(page, 'Alpha');
+      await option(page, /^Set status/).click();
+      await pick(page, /^draft/);
+      await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+      await openOnRow(page, 'Alpha');
+      await pick(page, /^Edit$/);
+      const typed = app.edit.form().getByRole('textbox', { name: box });
+      await typed.fill('Alpha typed');
+      // The editor of the description has an Undo of its own.
+      await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
+      await expect(toast(page, 'Nothing was undone. Save or cancel the changes of the form first.')).toBeVisible();
+      await expect(app.edit.form()).toContainText(box === 'Title' ? 'Title' : 'Alpha typed');
+      expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
+    });
+  }
 
   test('a write that lands late leaves a palette opened since alone', async ({ page, lif, app }) => {
     await lif.create('Alpha', { status: 'todo' });

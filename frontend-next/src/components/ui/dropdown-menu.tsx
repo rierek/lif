@@ -33,8 +33,7 @@ function DropdownMenuContent({ children, align = 'end', side }: { children: Reac
       <Menu.Positioner side={side} align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"
-          // Long labels wrap: the room above and below keeps one row's lines apart from the next's.
-          className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere [&_[role=menuitem]]:py-1', MENU_SURFACE)}
+          className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere', MENU_SURFACE)}
         >
           {children}
         </Menu.Popup>
@@ -102,7 +101,7 @@ function DropdownMenuItem({
       aria-describedby={reason === undefined ? undefined : id}
       aria-keyshortcuts={keys}
       onClick={onClick}
-      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
+      className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger')}
     >
       {glyph && <Icon glyph={glyph} size="small" />}
       <ItemText tone={appearance} off={disabled !== undefined} reason={reason} reasonId={id}>
@@ -133,7 +132,7 @@ function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; 
         disabled={off}
         aria-label={off ? label : undefined}
         aria-describedby={off ? id : undefined}
-        className={cn(MENU_ROW, 'data-popup-open:bg-brand-soft', off && 'py-1')}
+        className={cn(MENU_ROW, 'data-popup-open:bg-brand-soft')}
       >
         {glyph && <Icon glyph={glyph} size="small" />}
         <ItemText off={off} reason={disabled} reasonId={id}>
@@ -144,9 +143,9 @@ function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; 
         </span>
       </Menu.SubmenuTrigger>
       <Menu.Portal>
-        {/* At the edge of a phone the submenu keeps its distance; long labels wrap with room between the rows. */}
+        {/* At the edge of a phone the submenu keeps its distance; long labels wrap. */}
         <Menu.Positioner sideOffset={4} collisionPadding={8} className="z-50 outline-none">
-          <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere [&_[role=menuitem]]:py-1', MENU_SURFACE)}>
+          <Menu.Popup data-slot="dropdown-menu-sub-content" className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere', MENU_SURFACE)}>
             {children}
           </Menu.Popup>
         </Menu.Positioner>

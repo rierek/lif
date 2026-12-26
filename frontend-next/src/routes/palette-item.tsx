@@ -161,12 +161,16 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       say({
         message,
         // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
-        undo: finding && !finding.undone ? undefined : () =>
+        undo: finding && !finding.undone ? undefined : () => {
+          // As for a move of the page (`lib/item-commands.ts`): a form opened meanwhile would send its text along.
+          const held = heldBack(id);
+          if (held) return say({ message: `Nothing was undone. ${held}` });
           void holdUntilListed(id, undo).then((result) => {
             say({ message: result });
             onMoved?.(id);
             finding?.undone?.();
-          })
+          });
+        }
       });
     });
 

@@ -377,6 +377,32 @@ test.describe('start: a list that did not load', () => {
     await expect(rowsOf(page, 'Ready to start')).toBeFocused();
   });
 
+  test('a failure that clears by itself takes no focus from a person who clicked elsewhere after "Try again"', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Choose a format', { type: 'task', status: 'todo' });
+    lif.run(['update', await lif.create('Export', { type: 'task', status: 'todo' }), '--blocked-by', blocker]);
+    let refusing = true;
+    let asked = 0;
+    await page.route('**/api/graphql', (route) => {
+      if (!(route.request().postData() ?? '').includes('query BlockedCauses') || !refusing) return route.fallback();
+      asked++;
+      return route.fulfill({ json: { errors: [{ message: 'busy' }] } });
+    });
+    await app.goto('/start');
+    const again = section(page, 'Blocked').getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    const before = asked;
+    await again.press('Enter');
+    await expect.poll(() => asked).toBeGreaterThan(before);
+    await expect(again).toBeFocused();
+    await page.getByRole('heading', { level: 1, name: 'Start' }).click();
+    // Another change asks again, and the server answers.
+    refusing = false;
+    await lif.create('One more', { type: 'task', status: 'todo' });
+    await expect(rowsOf(page, 'Blocked').first()).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await expect(page.locator('body')).toBeFocused();
+  });
+
   test('the heading of the changes is "Latest changes" at once on a first visit, "Changed" on a later one', async ({ lif, app, page }) => {
     await lif.create('Some work', { type: 'task', status: 'todo' });
     // The name of the project never comes: the heading stands on what the browser holds.

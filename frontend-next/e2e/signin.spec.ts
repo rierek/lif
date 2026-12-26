@@ -65,8 +65,7 @@ test('a phone signs in with a code, lands on the page it asked for, and is locke
   const { devices } = await (await server.call('GET', '/api/devices')).json();
   expect(devices).toEqual([expect.objectContaining({ name: 'Test phone', manager: false, connected: true })]);
   expect((await server.call('DELETE', `/api/devices/${devices[0].id}`)).status).toBe(204);
-  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'stale');
-  await page.reload();
+  // Nothing is unsaved, so the page reloads by itself.
   await expect(page.getByRole('heading', { name: 'Sign in to this server' })).toBeVisible();
 });
 

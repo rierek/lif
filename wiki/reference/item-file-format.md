@@ -100,8 +100,9 @@ Editing files by hand is allowed. Lif loads and reloads without validating hiera
 
 | `lif check` finds | `lif check` does not find |
 |---|---|
-| Unknown type | Duplicate IDs |
-| Unknown status or priority | Front matter syntax errors beyond loading |
+| Unknown type | Front matter syntax errors beyond loading |
+| Unknown status or priority | |
+| Duplicate IDs | |
 | Invalid tags | |
 | File name that gives another ID than the file records in `# <id>` (a hand rename, since 0.15) | |
 | Parent of a type the type table does not allow | |

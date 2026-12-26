@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"encoding/json"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -9,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/rierek/lif/pkg/config"
 )
 
 // A resolver that does not come from newResolver carries no dispatcher, so
@@ -471,5 +474,62 @@ hooks:
 	}
 	if !strings.Contains(stdout, "hooked") {
 		t.Errorf("start printed %q, want the tag \"hooked\"", stdout)
+	}
+}
+
+// The JSON answer of a write says that the project gates did not run; a read
+// and a project without hooks say nothing.
+func TestJSONWriteAnswerNamesHooksThatAreNotAllowed(t *testing.T) {
+	t.Setenv("LIF_NO_HOOKS", "") // TestMain switches hooks off
+	files := map[string]string{
+		"ex-one1--one.md": integrityItem("ex-one1", "One", ""),
+		"ex-two2--two.md": integrityItem("ex-two2", "Two", ""),
+	}
+	dir := integrityProject(t, files)
+	writeFixtureFile(t, filepath.Join(dir, config.ConfigFileName), `lif:
+    prefix: ex-
+tasks:
+    check:
+        steps: ["exit 1"]
+hooks:
+    guard:
+        event: [updated]
+        stage: before
+        changed: [status]
+        run: check
+`)
+	const want = "are not allowed (1 gate not enforced)"
+
+	for _, args := range [][]string{
+		{"create", "New", "--json"},
+		{"start", "ex-one1", "--json"},
+		{"update", "ex-one1", "ex-two2", "--status", "completed", "--json"},
+	} {
+		stdout, stderr, exit := runLif(t, dir, args...)
+		var answers []struct {
+			Warnings []string `json:"warnings"`
+		}
+		doc := stdout
+		if !strings.HasPrefix(doc, "[") {
+			doc = "[" + doc + "]"
+		}
+		if err := json.Unmarshal([]byte(doc), &answers); exit != 0 || err != nil {
+			t.Fatalf("lif %v: exit %d, %v, stdout %s, stderr %s", args, exit, err, stdout, stderr)
+		}
+		for _, a := range answers {
+			if len(a.Warnings) != 1 || !strings.Contains(a.Warnings[0], want) {
+				t.Errorf("lif %v: warnings = %q, want one with %q", args, a.Warnings, want)
+			}
+		}
+		if !strings.Contains(stderr, want) {
+			t.Errorf("lif %v: stderr lost the warning: %q", args, stderr)
+		}
+	}
+
+	if stdout, _, _ := runLif(t, dir, "show", "ex-one1", "--json"); strings.Contains(stdout, `"warnings"`) {
+		t.Errorf("show --json carries warnings: %s", stdout)
+	}
+	if stdout, _, _ := runLif(t, integrityProject(t, files), "start", "ex-one1", "--json"); strings.Contains(stdout, `"warnings"`) {
+		t.Errorf("start --json without hooks carries warnings: %s", stdout)
 	}
 }

@@ -1112,3 +1112,50 @@ func TestListFilterFlagsSplitCommaLists(t *testing.T) {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 }
+
+// A searched ID stays first under a blocking filter; an explicit --sort title
+// wins over it. The blockers are named by blocked_by only.
+func TestListCmdSearchSortAndBlockingFiltersTogether(t *testing.T) {
+	setupListTest(t)
+
+	oldJSON, oldSearch, oldSort, oldHas, oldView := listJSON, listSearch, listSort, listHasBlocking, listView
+	listJSON, listHasBlocking, listView = true, true, "table"
+	t.Cleanup(func() {
+		listJSON, listSearch, listSort, listHasBlocking, listView = oldJSON, oldSearch, oldSort, oldHas, oldView
+	})
+
+	for _, b := range []*item.Item{
+		{ID: "zz9", Slug: "zulu", Title: "Zulu", Status: "todo"},
+		{ID: "aa1", Slug: "alpha", Title: "Alpha", Status: "todo", Body: "see zz9"},
+		{ID: "nn2", Slug: "nine", Title: "Nine", Status: "todo", Body: "see zz9"},
+		{ID: "ww3", Slug: "waits", Title: "Waits", Status: "todo", BlockedBy: []string{"zz9", "aa1"}},
+	} {
+		if err := core.Create(b); err != nil {
+			t.Fatalf("core.Create() error = %v", err)
+		}
+	}
+
+	listSearch = "zz9"
+	for sortBy, want := range map[string][]string{
+		"":      {"zz9", "aa1"},
+		"title": {"aa1", "zz9"},
+	} {
+		listSort = sortBy
+		out := captureListStdout(t, func() {
+			if err := listCmd.RunE(listCmd, nil); err != nil {
+				t.Fatalf("listCmd.RunE() error = %v", err)
+			}
+		})
+		var got []*item.Item
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("list --json output: %v\n%s", err, out)
+		}
+		var ids []string
+		for _, b := range got {
+			ids = append(ids, b.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Errorf("--sort %q: %v, want %v", sortBy, ids, want)
+		}
+	}
+}

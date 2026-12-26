@@ -118,14 +118,8 @@ func clickPaneGeometry(w, h int, head, localKeys, status string, treeWidth int, 
 	innerW := w - 2
 	innerH := h - 2
 	footH := lipgloss.Height(localKeys) + 1 + statusLineHeight(status) // + divider above footer + optional status line (bt-oqsv)
-	avail := innerH - lipgloss.Height(head) - footH - 1                // - divider under the top bar
-	if avail < 4 {
-		avail = 18 // height unknown (init/tests) -> generous fallback, mirrors Chrome()
-	}
-	bodyH = avail - 2 // both panes add their own border (+2, Golden Rule #1)
-	if bodyH < 1 {
-		bodyH = 1
-	}
+	// - divider under the top bar - both panes' own border (+2, Golden Rule #1)
+	bodyH = max(innerH-lipgloss.Height(head)-footH-1-2, 1)
 	lw, rw = masterDetailWidths(innerW, treeWidthFloor(treeWidth))
 	switch {
 	case !layout.hasDetail():
@@ -227,18 +221,17 @@ func (m model) handleMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 }
 
 // filterBarFieldAt maps a click at (row, col), relative to the strip's own
-// top-left corner, to a facet in filterFields (same gridColWidths as the
+// top-left corner, to one of the drawn fields (same gridColWidths as the
 // render). ok=false outside [0,filterBarHeight) or between/after the chips.
-func filterBarFieldAt(row, col, width int) (facet string, ok bool) {
+func filterBarFieldAt(row, col, width int, fields []string) (facet string, ok bool) {
 	if row < 0 || row >= filterBarHeight {
 		return "", false
 	}
-	widths := gridColWidths(len(filterFields), width)
-	i := gridColAt(widths, col)
+	i := gridColAt(gridColWidths(len(fields), width), col)
 	if i < 0 {
 		return "", false
 	}
-	return filterFields[i], true
+	return fields[i], true
 }
 
 // filterBarHit resolves msg against the persistent filter-chip strip, which
@@ -247,11 +240,15 @@ func filterBarFieldAt(row, col, width int) (facet string, ok bool) {
 // (filterBarOrigin) -- the same geometry as treeClickRow, before its
 // `+= filterBarHeight` correction.
 func filterBarHit(m model, msg tea.MouseMsg) (facet string, ok bool) {
-	if !m.layout.hasFilter() || (m.view != viewRoadmapRepo && m.view != viewReady) {
+	if !m.filterBarShown() || (m.view != viewRoadmapRepo && m.view != viewReady) {
 		return "", false
 	}
 	x, y, innerW := filterBarOrigin(m)
-	return filterBarFieldAt(msg.Y-y, msg.X-x, innerW)
+	if msg.Y-y >= m.filterRows() {
+		return "", false
+	}
+	first, end := m.filterBarFields()
+	return filterBarFieldAt(msg.Y-y, msg.X-x, innerW, filterFields[first:end])
 }
 
 // filterBarOrigin is the screen position of the filter bar's top-left corner
@@ -309,6 +306,9 @@ func (m model) wheelMove(msg tea.MouseMsg, delta int) model {
 	}
 	switch m.view {
 	case viewRoadmapRepo:
+		if m.flatView {
+			return m.flatCursorMove(m.flatVisible(), delta)
+		}
 		return m.treeCursorMove(m.visibleNodes(), delta)
 	case viewReady:
 		return m.readyCursorMove(m.readyVisible(), delta)

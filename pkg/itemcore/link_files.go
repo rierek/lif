@@ -183,7 +183,7 @@ func (c *Core) editFileLocked(path, root string, edit func(*item.Item) bool, sav
 
 // editUnderLock is the locked read and write of editFileLocked.
 func (c *Core) editUnderLock(path, root string, edit func(*item.Item) bool, save func(*item.Item) error) (*item.Item, error) {
-	lock, err := filelock.Acquire(path, itemLockTimeout)
+	lock, err := lockItemFile(path)
 	if os.IsNotExist(err) {
 		return nil, nil
 	}

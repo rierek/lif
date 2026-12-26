@@ -12,6 +12,8 @@ import (
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rierek/lif/internal/tui/waves"
 )
 
 func rebindKeys(t *testing.T) *keyMap {
@@ -393,5 +395,21 @@ func TestPickerFacetBadgesFollowRebinding(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestTextNamesOnlyKeysThatAct: the help search prompt follows a rebound search
+// key, and an empty root without a parent does not offer "up".
+func TestTextNamesOnlyKeysThatAct(t *testing.T) {
+	rebindKeys(t).Search = bind("ctrl+x")
+	help := model{helpOpen: true, helpQuery: "tag", width: 80, height: 24}
+	if box := ansi.Strip(help.helpBox()); !strings.Contains(box, "ctrl+x tag") {
+		t.Errorf("help search prompt does not show the rebound key:\n%s", box)
+	}
+
+	m := openWavesOn(t, wavesModel(t), "top")
+	m.waves.board = &waves.Board{}
+	if hint := ansi.Strip(strings.Join(m.wavesRows(80, 10), "\n")); strings.Contains(hint, "up one level") {
+		t.Errorf("root without parent offers up one level:\n%s", hint)
 	}
 }

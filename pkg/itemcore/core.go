@@ -1331,10 +1331,8 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		if path == "" {
 			path = filepath.Join(c.root, storedItem.Path)
 		}
-		err := fsretry.Do(func() (err error) {
-			lock, err = filelock.Acquire(path, itemLockTimeout)
-			return err
-		})
+		var err error
+		lock, err = lockItemFile(path)
 		switch {
 		case err == nil:
 			defer lock.Release()
@@ -1656,8 +1654,22 @@ func worktreeFile(dir, id, slug string) string {
 	return path
 }
 
+// lockItemFile locks the item file at path against other writers, for up to
+// itemLockTimeout.
+func lockItemFile(path string) (lock *filelock.Lock, err error) {
+	err = fsretry.Do(func() error {
+		lock, err = filelock.Acquire(path, itemLockTimeout)
+		return err
+	})
+	return lock, err
+}
+
 func etagOfFile(path string) (string, error) {
-	content, err := os.ReadFile(path)
+	var content []byte
+	err := fsretry.Do(func() (err error) {
+		content, err = os.ReadFile(path)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
@@ -1999,7 +2011,7 @@ func (c *Core) nextFileLocked(run *DeleteRun, id, path string) (string, error) {
 // every writer of this process. Close the gap with a verify after the move if
 // two processes ever move and edit the same item.
 func (c *Core) checkMoveETag(id, path, ifMatch string) error {
-	lock, err := filelock.Acquire(path, itemLockTimeout)
+	lock, err := lockItemFile(path)
 	switch {
 	case err == nil:
 	case os.IsNotExist(err):

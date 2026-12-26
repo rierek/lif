@@ -106,7 +106,7 @@ func buildSettingsForm(cur config.Settings) *huh.Form {
 func (m model) applySettingsSaved(msg settingsSavedMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
 		m.err = "Failed to save settings: " + msg.err.Error()
-		return m.showToast(toastError, m.err, "", nil, false)
+		return m.showToast(toastError, m.err, "", false)
 	}
 	m.settings = msg.settings
 	configuredEditor = msg.settings.Editor

@@ -39,6 +39,7 @@ type itemJSON struct {
 	ETag string `json:"etag" jsonschema_description:"Hash of the item file; the value --if-match expects."`
 	// AlsoOrdered is output.SuccessOrdered's field.
 	AlsoOrdered []output.OrderedItem `json:"also_ordered,omitempty" jsonschema_description:"order --json only: the other items the call gave an order key."`
+	output.ItemExtras
 }
 
 func main() {

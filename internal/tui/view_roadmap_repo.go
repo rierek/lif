@@ -15,6 +15,7 @@ import (
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/roadmap"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	keybind "github.com/charmbracelet/bubbles/key"
@@ -613,10 +614,10 @@ func treeRowParts(n treeNode, slug string) (head, title string) {
 // bt-f68z / PO-Befund #13, the PO's own sketch). width is the row's total cell
 // budget INCLUDING nothing else -- the caller's cursor column is added by
 // treeBlocks around this result.
-func treeRowLines(n treeNode, slug string, width int) []string {
+func treeRowLines(n treeNode, slug string, width int, oneLine bool) []string {
 	head, title := treeRowParts(n, slug)
-	if title == "" {
-		return []string{truncate(head, width)}
+	if title == "" || oneLine {
+		return []string{truncate(head+title, width)}
 	}
 	return hangingWrap(head, lipgloss.Width(head), title, width)
 }
@@ -636,6 +637,9 @@ func treeRowLines(n treeNode, slug string, width int) []string {
 // 647-670) so a tree taller than the pane never hides the cursor below the
 // fold.
 func (m model) treeRows(nodes []treeNode, focused bool, bodyH, width int) []string {
+	if len(nodes) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.treeBlocks(nodes, focused, width), bodyH, m.cursorPos(nodes))
 	return rows
 }
@@ -661,7 +665,7 @@ func (m model) treeBlocks(nodes []treeNode, focused bool, width int) [][]string 
 		slug := m.beanIDPrefix()
 		blocks = make([][]string, len(nodes))
 		for i, n := range nodes {
-			blocks[i] = treeRowLines(n, slug, width-1)
+			blocks[i] = treeRowLines(n, slug, width-1, m.shortTerminal())
 		}
 	} else {
 		blocks = m.roadmapBlocks(nodes, width-1)
@@ -912,7 +916,38 @@ const (
 // byte-identical, which is exactly why the shield stayed in the CALLER and did
 // not move in here: the boxed variant carries a "Search" frame label instead
 // and must not repeat the glyph.
+//
+// While the layout's filter bar is hidden, the content starts with
+// hiddenFilterMark.
 func (m model) searchHeadText() (string, searchHeadState) {
+	text, state := m.searchHeadContent()
+	if mark := m.hiddenFilterMark(); mark != "" {
+		text = mark + " · " + text
+	}
+	return text, state
+}
+
+// hiddenFilterMark stands for the filter bar the layout has but the frame does
+// not draw: the number of filtered fields and whether Archive is shown. It
+// comes first, so a cut line drops no filter unseen.
+func (m model) hiddenFilterMark() string {
+	if !m.layout.hasFilter() || m.filterBarShown() {
+		return ""
+	}
+	var marks []string
+	switch n := len(m.filterSummaryParts()); {
+	case n == 1:
+		marks = append(marks, "1 filter")
+	case n > 1:
+		marks = append(marks, strconv.Itoa(n)+" filters")
+	}
+	if m.showArchived {
+		marks = append(marks, "archive shown")
+	}
+	return strings.Join(marks, " · ")
+}
+
+func (m model) searchHeadContent() (string, searchHeadState) {
 	if m.searchActive {
 		text := m.searchInput.View()
 		if fs := m.filterSummary(); fs != "" {
@@ -988,6 +1023,12 @@ func (m model) searchHeadBox(width int) []string {
 // the render from the mouse (the failure bt-vpvu was filed for: the filter bar
 // was reclaimed from bodyH by the renderer but not by the hit-test).
 func (m model) treePaneHeadRows(width int) []string {
+	if m.searchLineHidden() {
+		return nil
+	}
+	if m.shortTerminal() {
+		return []string{m.treeSearchLine(width, "")}
+	}
 	return m.searchHeadBox(width)
 }
 
@@ -1115,7 +1156,7 @@ func (m model) View() string {
 // could drift apart, mirrors windowStart's own shared-geometry rationale).
 func (m model) roadmapRepoChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Roadmap", renderBindings(globalBindings()), innerW)
-	localKeys = footer(m.contextualLocalHint(m.footerBindings()), innerW)
+	localKeys = m.frameFooter(m.contextualLocalHint(m.footerBindings()), innerW)
 	return
 }
 
@@ -1233,7 +1274,7 @@ func (m model) viewRoadmapRepo() string {
 	// adding a row without reclaiming its height would grow the frame past
 	// the terminal).
 	var filterBarRow string
-	if m.layout.hasFilter() {
+	if m.filterBarShown() {
 		filterBarRow = m.filterBar(innerW)
 		bodyH -= lipgloss.Height(filterBarRow)
 		if bodyH < 1 {

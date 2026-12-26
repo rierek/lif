@@ -169,6 +169,7 @@ func TestNoStoreWalkForWorktreeOnlyItem(t *testing.T) {
 // A link change that waited for a writer who replaced the file locks the new
 // file before it writes.
 func TestLinkRemovalLocksReplacedFile(t *testing.T) {
+	skipWhereOpenFilesCannotMove(t)
 	core, itemsDir := setupTestCore(t)
 	blocker, waiting := edgePair(t, core)
 	path := filepath.Join(itemsDir, waiting.Path)

@@ -11,9 +11,9 @@ paths:
 
 ## Sorting Consistency
 
-Item sorting must be consistent across the entire system. All places that order items use `Config.Sorter()` (`pkg/config`), which builds the one `item.Sorter` of `pkg/item/sort_keys.go`: key `SortDefault` for the siblings of one parent, `SortDefaultFlat` for lists across parents (manual order is a fractional index per parent, so it only compares within one parent). The frontend mirrors this in `sortItems()` in `frontend/src/lib/items.svelte.ts`. If you change the sort order, update both.
+Item sorting must be consistent across the entire system. All places that order items use `Config.Sorter()` (`pkg/config`), which builds the one `item.Sorter` of `pkg/item/sort_keys.go`: key `SortDefault` for the siblings of one parent, `SortDefaultFlat` for lists across parents. The frontend mirrors this in `sortItems()` in `frontend/src/lib/items.svelte.ts`. If you change the sort order, update both.
 
-The sort order is: status → manual order (fractional index) → priority → type → title (case-insensitive).
+The default order is: status → manual order (fractional index) → priority → type → title (case-insensitive), then ID. Lists across parents (`item.SortDefaultFlat`) leave the manual order out. An item without a priority counts as `normal`.
 
 ## Relationship Validation
 

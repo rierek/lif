@@ -200,13 +200,13 @@ func (m *Manager) spawnAndRun(itemID string, session *Session) {
 		}
 	}
 	if err := m.sendToProcess(proc, itemID, initialMsg, lastMsg.Images); err != nil {
-		m.setError(itemID, fmt.Sprintf("send initial message: %v", err))
-		proc.kill()
-		return
+		m.setErrorIfCurrent(itemID, proc, fmt.Sprintf("send initial message: %v", err))
+		// Not kill(): it waits for proc.done, which is closed below.
+		proc.stop()
+	} else {
+		// Read stdout line by line
+		m.readOutput(itemID, stdout, session.WorkDir, proc)
 	}
-
-	// Read stdout line by line
-	m.readOutput(itemID, stdout, session.WorkDir, proc)
 
 	// Process exited — clean up.
 	// Only modify state if this proc is still the current one for this itemID.

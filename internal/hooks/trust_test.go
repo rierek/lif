@@ -421,6 +421,10 @@ func TestT20b_ChangedConfigKeepsProjectGatesClosed(t *testing.T) {
 	if p.exists("gate-ran") {
 		t.Error("the stale gate task ran")
 	}
+	// The JSON answer of the write carries the line that stderr got.
+	if w := p.d.Warnings(); len(w) != 1 || p.warn.String() != "warning: "+w[0]+"\n" {
+		t.Errorf("Warnings() = %q, want the printed line %q", w, p.warn.String())
+	}
 }
 
 // TRUST-05: parallel allows and denies must not lose each other's update.

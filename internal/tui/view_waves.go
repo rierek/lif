@@ -19,6 +19,7 @@ import (
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
@@ -223,7 +224,7 @@ func (m model) hasVisibleChildren(id string) bool {
 // wavesGoInto makes the focus card the root (`o`).
 func (m model) wavesGoInto(focus *item.Item) (tea.Model, tea.Cmd) {
 	if focus == nil || !m.hasVisibleChildren(focus.ID) {
-		return m.showToast(toastInfo, "No children to go into", "", nil, false)
+		return m.showToast(toastInfo, "No children to go into", "", false)
 	}
 	return m.wavesSetRoot(focus.ID, ""), nil
 }
@@ -231,11 +232,16 @@ func (m model) wavesGoInto(focus *item.Item) (tea.Model, tea.Cmd) {
 // wavesGoUp makes the root's parent the root and focuses the former root
 // (`Backspace`); a root without a parent stays.
 func (m model) wavesGoUp() model {
-	root := m.idx.ByID[m.waves.root]
-	if root == nil || m.idx.ByID[root.Parent] == nil {
+	if !m.wavesCanGoUp() {
 		return m
 	}
+	root := m.idx.ByID[m.waves.root]
 	return m.wavesSetRoot(root.Parent, root.ID)
+}
+
+func (m model) wavesCanGoUp() bool {
+	root := m.idx.ByID[m.waves.root]
+	return root != nil && m.idx.ByID[root.Parent] != nil
 }
 
 // wavesLevelIDs lists the entries of the level picker: the root and its
@@ -359,14 +365,14 @@ func (m model) wavesEdge(focus *item.Item) (tea.Model, tea.Cmd) {
 		m.waves.mark = ""
 		return m, nil
 	case wavesNonSelectable(m.waves.board, mark)[focus.ID]:
-		return m.showToast(toastInfo, "Not selectable: would form a cycle", "", nil, false)
+		return m.showToast(toastInfo, "Not selectable: would form a cycle", "", false)
 	}
 	m.waves.mark = ""
 	etag, ok := m.beanETag(focus.ID)
 	markETag, markOK := m.beanETag(mark)
 	if !ok || !markOK {
 		m.err = "Item no longer exists — selection discarded"
-		return m.showToast(toastError, m.err, "", nil, false)
+		return m.showToast(toastError, m.err, "", false)
 	}
 	store, id := m.store, focus.ID
 	if wavesEdgeExists(m.idx, mark, id) {
@@ -391,6 +397,18 @@ func (m model) wavesCrumbs(width int) string {
 	}
 	if len(chain) == 0 {
 		return ""
+	}
+	if m.shortTerminal() {
+		// One line instead of boxes, cut from the left: the root stays.
+		names := make([]string, len(chain))
+		for i, it := range chain {
+			names[i] = theme.Muted.Render(it.Type) + " " + it.Title
+		}
+		line := strings.Join(names, theme.Chevron.Render(" › "))
+		if over := lipgloss.Width(line) - width; over > 0 {
+			line = ansi.TruncateLeft(line, over+1, "…")
+		}
+		return line
 	}
 	const sepW = 3
 	widths := make([]int, len(chain))
@@ -480,7 +498,7 @@ func (m model) wavesLocalBindings() []keybind.Binding {
 			bs = append(bs, w.Into)
 		}
 	}
-	if root := m.idx.ByID[m.waves.root]; root != nil && m.idx.ByID[root.Parent] != nil {
+	if m.wavesCanGoUp() {
 		bs = append(bs, w.Up)
 	}
 	if len(m.wavesLevelIDs()) > 0 {
@@ -504,7 +522,7 @@ func (m model) wavesChrome(innerW int) (head, localKeys string) {
 	if info := m.wavesInfo(); info != "" && !capturing {
 		hint = theme.Muted.Render(info) + " · " + hint
 	}
-	localKeys = footer(hint, innerW)
+	localKeys = m.frameFooter(hint, innerW)
 	return
 }
 
@@ -526,6 +544,9 @@ func (m model) viewWaves() string {
 	var body string
 	if f := m.wavesFocusItem(); m.waves.detail && f != nil {
 		body = m.renderBeanDetailBox(f, paneW, bodyH, true)
+	} else if m.shortTerminal() {
+		// No pane border: a card is five rows high.
+		body = lipgloss.NewStyle().Height(bodyH + 2).Render(strings.Join(m.wavesRows(innerW, bodyH+2), "\n"))
 	} else {
 		body = renderPane(pane{rows: m.wavesRows(paneW-2, bodyH)}, paneW, bodyH, true)
 	}
@@ -538,10 +559,11 @@ func (m model) viewWaves() string {
 func (m model) wavesRows(w, h int) []string {
 	b := m.waves.board
 	if len(b.Columns) == 0 {
-		return []string{
-			theme.Muted.Render("No visible children."),
-			theme.Muted.Render(keys.WavesView.Up.Help().Key + ": up one level · " + keys.WavesView.Level.Help().Key + ": pick another level"),
+		next := hk(keys.WavesView.Level) + ": pick another level"
+		if m.wavesCanGoUp() {
+			next = hk(keys.WavesView.Up) + ": up one level · " + next
 		}
+		return []string{theme.Muted.Render("No visible children."), theme.Muted.Render(next)}
 	}
 	var dimmed map[string]bool
 	if m.waves.mark != "" {

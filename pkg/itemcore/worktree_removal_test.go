@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -146,6 +147,9 @@ func TestWorktreeRemovedWithoutServer(t *testing.T) {
 		"parent moved": func(wt string) error { return os.Rename(filepath.Dir(wt), filepath.Dir(wt)+"-moved") },
 	}
 	for name, fn := range remove {
+		if runtime.GOOS == "windows" && name != "deleted" {
+			continue // the watcher keeps the directory open, and Windows moves no such one
+		}
 		// No events reach memory before the write.
 		t.Run(name+", write at once", func(t *testing.T) {
 			core, _, wt, mainFile := removalStore(t)
@@ -286,5 +290,28 @@ func TestEditAfterMergeReachesMain(t *testing.T) {
 	core.UnwatchWorktreeItems(wt)
 	if b, err := core.Get("aa"); err != nil || b.Status != "completed" {
 		t.Errorf("after the removal: %+v, %v", b, err)
+	}
+}
+
+// The worktree gave its file another name: a delete takes main's file.
+func TestDeleteOfItemRenamedInWorktree(t *testing.T) {
+	core, itemsDir := setupTestCore(t)
+	main := createTestItem(t, core, "aa", "A", "todo").Path
+	wt := t.TempDir()
+	writeWorktreeFile(t, itemsDir, wt, "aa--renamed.md", contentOf(t, filepath.Join(itemsDir, main))+"\nworktree text\n")
+	if err := core.WatchWorktreeItems(wt); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(core.UnwatchAllWorktrees)
+
+	if err := core.Delete("aa", nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := os.Stat(filepath.Join(itemsDir, main)); !os.IsNotExist(err) {
+		t.Errorf("main file: %v, want none", err)
+	}
+	if got := contentOf(t, filepath.Join(itemsDir, TrashDir, "aa", main)); strings.Contains(got, "worktree text") {
+		t.Errorf("file in the trash:\n%s", got)
 	}
 }

@@ -405,12 +405,12 @@ export const laneOfCard = (lanes: readonly BoardLane[], id: string): BoardLane |
  * The rule of a move, for the drop, the dimmed columns, Shift with an arrow and the words about them: a move changes the status
  * only, so another lane refuses it.
  */
-export function moveTarget(row: Row, from: BoardLane, to: BoardLane, status: GlyphEntry, workflow: Pick<Workflow, 'status'>): MoveTarget {
-  if (from.key !== to.key) {
-    const container = from.heading?.item?.type ?? to.heading?.item?.type;
+export function moveTarget(row: Row, from: BoardLane | undefined, to: BoardLane | undefined, status: GlyphEntry, workflow: Pick<Workflow, 'status'>): MoveTarget {
+  if (from?.key !== to?.key) {
+    const container = from?.heading?.item?.type ?? to?.heading?.item?.type;
     const [stays, way] = container
       ? [container, 'Move to parent…']
-      : [from.heading?.priority === undefined ? 'type' : 'priority', 'Edit'];
+      : [from?.heading?.priority === undefined ? 'type' : 'priority', 'Edit'];
     return { kind: 'refused', text: `The ${stays} stays. To change it, use “${way}”.` };
   }
   if (row.status === status.name) return { kind: 'same' };

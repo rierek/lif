@@ -158,7 +158,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       say({
         message,
         undo: () =>
-          void (patch.parent === undefined ? undo() : holdUntilListed(id, undo)).then((result) => {
+          // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
+          void holdUntilListed(id, undo).then((result) => {
             say({ message: result });
             onMoved?.(id);
           })

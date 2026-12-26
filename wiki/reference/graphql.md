@@ -78,7 +78,7 @@ Main fields of `Item`:
 
 | Group | Fields |
 |---|---|
-| Text | `search` (see [Search syntax](../search-syntax/)) |
+| Text | `search` (see [Search syntax](../search-syntax/)); `searchIn` picks where it looks: `TITLE`, `BODY`, `META` (see [Search places](../search-syntax/#search-places)) |
 | Classification | `status`/`excludeStatus`, `type`/`excludeType`, `priority`/`excludePriority`, `tags`/`excludeTags` |
 | Parent | `hasParent`, `noParent`, `parentId` |
 | Links | `hasBlocking`, `noBlocking`, `blockingId`, `hasBlockedBy`, `noBlockedBy`, `blockedById` |
@@ -86,7 +86,7 @@ Main fields of `Item`:
 | Eligibility | `eligibleParentFor`, `eligibleParentForType`, `eligibleLinkFor` |
 | Archive | `excludeArchived` |
 
-Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search`.
+Set fields combine with AND; values inside one list are OR. The nested `children`, `blocking` and `blockedBy` fields ignore `search` and `searchIn`.
 
 The queries include the items in `archive/`, while `itemChanged` leaves them out by default ([Subscriptions](#subscriptions)); `excludeArchived: true` leaves them out of `items`, `itemIds`, `itemIdsChanged`, the counts and the nested fields that take a filter.
 

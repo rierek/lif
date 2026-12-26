@@ -79,29 +79,50 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 	return ids, nil
 }
 
+// searchOf returns the search text of filter and the places it is looked for
+// in. Without a text the places mean nothing.
+func searchOf(filter *model.ItemFilter) (text string, in itemcore.SearchFields) {
+	if filter == nil || filter.Search == nil || *filter.Search == "" {
+		return "", 0
+	}
+	for _, field := range filter.SearchIn {
+		switch field {
+		case model.SearchFieldTitle:
+			in |= itemcore.SearchTitle
+		case model.SearchFieldBody:
+			in |= itemcore.SearchBody
+		case model.SearchFieldMeta:
+			in |= itemcore.SearchMeta
+		}
+	}
+	return *filter.Search, in.Normalize()
+}
+
 // ItemCounts returns for each filter the number of items ItemIDs would list,
 // in the order of filters; nil for a filter that cannot be answered. Filters
-// are counted search text by search text, so the items are read and each text
-// is searched once, and only one list of them is held at a time.
+// are counted search by search (text and places), so the items are read and
+// each search runs once, and only one list of them is held at a time.
 func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
-	bySearch := map[string][]int{}
+	type search struct {
+		text string
+		in   itemcore.SearchFields
+	}
+	bySearch := map[search][]int{}
 	for i, filter := range filters {
 		if r.checkFilterIDs(filter) != nil {
 			continue
 		}
-		var search string
-		if filter.Search != nil {
-			search = *filter.Search
-		}
-		bySearch[search] = append(bySearch[search], i)
+		var key search
+		key.text, key.in = searchOf(filter)
+		bySearch[key] = append(bySearch[key], i)
 	}
 	counts := make([]*int, len(filters))
-	for search, of := range bySearch {
+	for key, of := range bySearch {
 		var items []*item.Item
-		if search == "" {
+		if key.text == "" {
 			items = r.Core.All()
 		} else {
-			found, err := r.Core.Search(search)
+			found, err := r.Core.SearchIn(key.text, key.in)
 			if err != nil {
 				continue
 			}
@@ -124,8 +145,8 @@ func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, s
 			return nil, false, err
 		}
 	}
-	if filter != nil && filter.Search != nil && *filter.Search != "" {
-		items, err = r.Core.Search(*filter.Search)
+	if text, in := searchOf(filter); text != "" {
+		items, err = r.Core.SearchIn(text, in)
 		if err != nil {
 			return nil, false, err
 		}

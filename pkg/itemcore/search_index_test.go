@@ -26,7 +26,7 @@ import (
 func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 	allowed := map[string]bool{
 		"ensureSearchIndex":  true,
-		"Search":             true,
+		"SearchIn":           true,
 		"loadFromDisk":       true,
 		"Create":             true,
 		"Update":             true,

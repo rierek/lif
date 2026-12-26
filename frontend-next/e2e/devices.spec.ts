@@ -2,7 +2,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { startServe } from '../scripts/harness.mjs';
 import { SIZES } from '../src/lib/breakpoints';
 import { test as lifTest, expect } from './fixtures';
@@ -775,4 +775,34 @@ test('a drawer, a dialog and a bottom sheet keep clear of the safe areas', async
 
   await phone.getByRole('button', { name: 'Filter', exact: true }).click();
   await expect.poll(() => outside('[role="dialog"]')).toEqual([]);
+});
+
+test('the palette, a centred dialog and the filter popover keep clear of the safe areas, upright and turned', async ({ server, browser }) => {
+  const phone = await server.phone(browser);
+  const session = await phone.context().newCDPSession(phone);
+  const inset = (insets: { top: number; bottom: number; left: number; right: number }) => session.send('Emulation.setSafeAreaInsetsOverride' as never, { insets } as never);
+  const box = async (locator: Locator) => (await locator.boundingBox())!;
+
+  await inset({ top: 47, bottom: 34, left: 0, right: 0 });
+  await phone.getByRole('button', { name: /Find an item or action/ }).click();
+  const field = phone.getByRole('combobox');
+  await expect(field).toBeVisible();
+  await expect.poll(async () => (await box(field)).y).toBeGreaterThanOrEqual(47);
+  await expect.poll(async () => { const list = await box(phone.getByRole('listbox')); return list.y + list.height; }).toBeLessThanOrEqual(SIZES.phone.height - 34);
+  await phone.keyboard.press('Escape');
+  await expect(phone.getByRole('dialog')).toHaveCount(0);
+
+  await inset({ top: 0, bottom: 21, left: 47, right: 47 });
+  const { width, height } = { width: SIZES.phone.height, height: SIZES.phone.width };
+  await phone.setViewportSize({ width, height });
+  const within = async (locator: Locator) => {
+    await expect(locator).toBeVisible();
+    // The box when it stands outside, so that a failure says where.
+    await expect.poll(async () => { const at = await box(locator); return at.x >= 47 && at.x + at.width <= width - 47 && at.y >= 0 && at.y + at.height <= height - 21 ? 'inside' : JSON.stringify(at); }).toBe('inside');
+  };
+  await phone.getByRole('button', { name: 'Help (?)' }).click();
+  await within(phone.getByRole('dialog', { name: 'Legend and keys' }));
+  await phone.keyboard.press('Escape');
+  await phone.getByRole('button', { name: 'Filter', exact: true }).click();
+  await within(phone.getByRole('dialog'));
 });

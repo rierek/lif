@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { answerWrites, type App } from './pages';
 import { test, expect } from './app';
 
@@ -305,4 +306,38 @@ test('a remote image waits for its button, in the editor as in the read view', a
   expect(asked).toEqual([]);
   await app.edit.form().getByRole('button', { name: 'Load image from images.example' }).click();
   await expect.poll(() => asked.length).toBeGreaterThan(0);
+});
+
+test('with the on-screen keyboard up, Save, the line of the caret and the button of a dialog stay above it', async ({ page, lif, app }) => {
+  // iOS and Android shrink the visual viewport only: the test says how high it is.
+  await page.addInitScript(() => {
+    const viewport = window.visualViewport!;
+    let covered = 0;
+    Object.defineProperty(viewport, 'height', { get: () => window.innerHeight - covered });
+    Object.assign(window, { keyboard: (height: number) => ((covered = height), viewport.dispatchEvent(new Event('resize'))) });
+  });
+  const keyboard = (height: number) => page.evaluate((h) => (window as unknown as { keyboard: (h: number) => void }).keyboard(h), height);
+  await page.setViewportSize(SIZES.phone);
+  const above = SIZES.phone.height - 340;
+  const bottom = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return box.y + box.height;
+  };
+  await openItem(lif, app, 'Typed below', { body: Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, ' and more');
+  await keyboard(340);
+  await expect.poll(() => bottom(app.edit.save())).toBeLessThanOrEqual(above);
+  await expect.poll(() => bottom(editor(app).locator('.cm-line').last())).toBeLessThanOrEqual(above);
+  await keyboard(0);
+  await expect.poll(() => bottom(app.edit.save())).toBeGreaterThan(above);
+  await app.edit.save().click();
+  await expect(app.edit.form()).toHaveCount(0);
+
+  await app.items.drawerMenu().click();
+  await app.items.menuEntry('Complete').click();
+  const dialog = app.edit.closeDialog('Complete');
+  await dialog.getByLabel('Summary').click();
+  await keyboard(340);
+  await expect.poll(() => bottom(dialog.getByRole('button', { name: 'Complete', exact: true }))).toBeLessThanOrEqual(above);
 });

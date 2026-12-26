@@ -122,7 +122,7 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
       className={cn(
         'flex flex-col gap-3 bg-drawer text-sm text-text',
         // As a sheet it takes the place the drawer opens in, over everything that failed with it.
-        drawer.slot ? 'sticky top-4 rounded-md border border-status-danger p-4' : 'pointer-events-auto fixed inset-x-0 top-12 bottom-(--notices-cover,0px) z-40 overflow-y-auto rounded-t-md border-t border-status-danger p-6'
+        drawer.slot ? 'sticky top-4 rounded-md border border-status-danger p-4' : 'pointer-events-auto fixed inset-x-0 top-[calc(3rem+env(safe-area-inset-top))] bottom-(--notices-cover,0px) z-40 overflow-y-auto rounded-t-md border-t border-status-danger pt-6 pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] pl-[max(1.5rem,env(safe-area-inset-left))]'
       )}
     >
       <p className="wrap-break-word">

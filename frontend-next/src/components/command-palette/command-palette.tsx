@@ -395,7 +395,7 @@ export function CommandPalette(props: CommandPaletteProps) {
           className={cn(
             // The top edge is fixed, so the field never moves while the list grows or shrinks.
             "fixed top-[15dvh] left-1/2 z-45 flex max-h-[60dvh] w-[calc(100vw-2rem)] max-w-2xl -translate-x-1/2 flex-col overflow-hidden rounded-lg border border-border bg-popover text-sm text-text shadow-md outline-none",
-            "max-sm:top-0 max-sm:h-(--visible-height,100dvh) max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0",
+            "max-sm:top-0 max-sm:h-(--visible-height,100dvh) max-sm:pt-[env(safe-area-inset-top)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[max(0px,calc(env(safe-area-inset-bottom)-100dvh+var(--visible-height,100dvh)))] max-sm:pl-[env(safe-area-inset-left)] max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0",
             props.className,
           )}
         >

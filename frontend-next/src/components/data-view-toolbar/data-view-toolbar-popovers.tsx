@@ -60,7 +60,8 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, result, children 
           anchor={trigger}
           align="start"
           sideOffset={4}
-          className="z-50 max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:left-0! max-sm:w-full! max-sm:transform-none! max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px))]"
+          // The padding holds a wide and low window (a phone in landscape) above the home indicator; under 640 px the sheet has its own.
+          className="z-50 pb-[env(safe-area-inset-bottom)] max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:left-0! max-sm:w-full! max-sm:transform-none! max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px))]"
         >
           <Popover.Popup
             finalFocus={trigger}

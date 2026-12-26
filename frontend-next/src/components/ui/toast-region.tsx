@@ -23,12 +23,17 @@ export function ToastRegion() {
   useEffect(() => {
     const area = notices.current!;
     const root = document.documentElement.style;
+    let last = '';
     const measure = () => {
       const { top, height } = area.getBoundingClientRect();
       const covered = height ? `${Math.ceil(window.innerHeight - top)}px` : '';
+      if (covered === last) return;
+      last = covered;
       root.setProperty(COVER, covered);
       // A focused control scrolls clear of the notices too.
       root.scrollPaddingBottom = covered;
+      // What measures its own height (a docked sheet, a board) does so on a resize of the window.
+      dispatchEvent(new Event('resize'));
     };
     const sized = new ResizeObserver(measure);
     sized.observe(area);

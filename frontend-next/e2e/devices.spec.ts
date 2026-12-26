@@ -76,12 +76,25 @@ async function freePort(): Promise<number> {
 
 /** The sign-in page as a person uses it. */
 async function signIn(page: Page, code: string, name = 'Test phone') {
-  // The same field takes the access token, so it asks for no numeric keyboard.
-  await expect(page.getByLabel('Pairing code')).not.toHaveAttribute('inputmode');
+  // Digits are the usual way in; a token is pasted.
+  await expect(page.getByLabel('Pairing code')).toHaveAttribute('inputmode', 'numeric');
   await page.getByLabel('Pairing code').fill(code);
   await page.getByLabel('Name of this device').fill(name);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+}
+
+/** The server is updated and restarted: the notice the open `page` shows then. */
+async function newVersion(server: Server, page: Page) {
+  const index = join(server.ui, 'index.html');
+  const html = readFileSync(index, 'utf-8');
+  const entry = /src="\.\/(assets\/[^"]+\.js)"/.exec(html)![1];
+  cpSync(join(server.ui, entry), join(server.ui, 'assets/entry-newer.js'));
+  writeFileSync(index, html.replace(entry, 'assets/entry-newer.js'));
+  await server.restart();
+  const notice = page.getByRole('status').filter({ hasText: 'A new version of lif is ready.' });
+  await expect(notice).toBeVisible();
+  return notice;
 }
 
 const signInPage = (page: Page) => page.getByRole('heading', { name: 'Sign in to this server' });
@@ -258,7 +271,9 @@ test.describe('signed out', () => {
     await notice.getByRole('button', { name: 'Sign in' }).click();
     const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and sign in?' });
     await expect(phone.getByText(TEXT)).toHaveCount(0);
+    await expect(question.getByRole('button', { name: 'Keep editing' })).toBeFocused();
     await question.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(notice.getByRole('button', { name: 'Sign in' })).toBeFocused();
     await expect(app.edit.title()).toHaveValue('Half typed, and more');
     await notice.getByRole('button', { name: 'Sign in' }).click();
     await question.getByRole('button', { name: 'Discard' }).click();
@@ -367,20 +382,46 @@ test('Reload of a new version asks before it drops typed text', async ({ server,
   const app = new App(phone, server.app);
   await app.edit.pencil().click();
   await app.edit.title().fill('Typed over, not saved');
-  const index = join(server.ui, 'index.html');
-  const html = readFileSync(index, 'utf-8');
-  const entry = /src="\.\/(assets\/[^"]+\.js)"/.exec(html)![1];
-  cpSync(join(server.ui, entry), join(server.ui, 'assets/entry-newer.js'));
-  writeFileSync(index, html.replace(entry, 'assets/entry-newer.js'));
-  await server.restart();
-  const notice = phone.getByRole('status').filter({ hasText: 'A new version of lif is ready.' });
+  const notice = await newVersion(server, phone);
   await notice.getByRole('button', { name: 'Reload' }).click();
   const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and reload?' });
+  await expect(question.getByRole('button', { name: 'Keep editing' })).toBeFocused();
   await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(notice.getByRole('button', { name: 'Reload' })).toBeFocused();
   await expect(app.edit.title()).toHaveValue('Typed over, not saved');
   await notice.getByRole('button', { name: 'Reload' }).click();
   await question.getByRole('button', { name: 'Discard' }).click();
   await expect(phone.locator('script[src$="entry-newer.js"]')).toHaveCount(1);
+});
+
+test('the question of Reload goes once the text is saved', async ({ server, lif, browser }) => {
+  const id = await lif.create('Saved meanwhile');
+  const phone = await server.phone(browser, `/items?item=${id}`);
+  const app = new App(phone, server.app);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Saved meanwhile, indeed');
+  const notice = await newVersion(server, phone);
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and reload?' });
+  await expect(question).toBeVisible();
+  await app.edit.save().click();
+  await expect(question).toHaveCount(0);
+  await expect(notice).toBeVisible();
+});
+
+test('a notice stays clear of the foot of a wide edit form', async ({ server, lif, page }) => {
+  await page.setViewportSize(SIZES.desktop);
+  const id = await lif.create('Wide form');
+  await page.goto(`${server.app}/items?item=${id}&token=${TOKEN}`);
+  const app = new App(page, server.app);
+  await app.edit.pencil().click();
+  // A desk opens the form over the whole width.
+  await expect(page.getByRole('button', { name: 'Collapse', exact: true })).toBeVisible();
+  await app.edit.title().fill('Wide form, not saved');
+  const line = app.edit.form().getByText('Not saved', { exact: true });
+  await expect(line).toBeVisible();
+  const notice = await newVersion(server, page);
+  await expect.poll(async () => (await line.boundingBox())!.y + (await line.boundingBox())!.height - (await notice.boundingBox())!.y).toBeLessThanOrEqual(0);
 });
 
 test('a phone browser other than iOS shows no install hint', async ({ server, browser }) => {

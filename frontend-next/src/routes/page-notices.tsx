@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
 import { discardUnsaved, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
@@ -31,6 +31,22 @@ export function PageNotices({ phone }: { phone: boolean }) {
   const [asked, setAsked] = useState(false);
   const [later, setLater] = useState<string>();
   const [hint, setHint] = useState(wantsInstallHint);
+  /** After "Keep editing" the button that asked takes the focus again. */
+  const returns = useRef(false);
+  const refocus = useCallback((button: HTMLButtonElement | null) => {
+    if (!button || !returns.current) return;
+    returns.current = false;
+    button.focus();
+  }, []);
+
+  // The question goes with the text it is about: a form that is saved or dropped meanwhile leaves nothing to ask.
+  useEffect(() => {
+    if (!asked) return;
+    const timer = setInterval(() => {
+      if (!hasUnsaved()) setAsked(false);
+    }, LOOK_MS);
+    return () => clearInterval(timer);
+  }, [asked]);
 
   useEffect(() => {
     const back = (event: PageTransitionEvent) => {
@@ -71,7 +87,16 @@ export function PageNotices({ phone }: { phone: boolean }) {
         role="alert"
         actions={
           <>
-            <Button onClick={() => setAsked(false)}>Keep editing</Button>
+            {/* The question takes the place of the button that asked, and its focus. */}
+            <Button
+              autoFocus
+              onClick={() => {
+                returns.current = true;
+                setAsked(false);
+              }}
+            >
+              Keep editing
+            </Button>
             <Button
               appearance="danger"
               onClick={() => {
@@ -90,7 +115,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
   }
   if (signedOut) {
     return stays ? (
-      <PageNotice key="signed-out" danger role="alert" actions={<Button appearance="primary" onClick={reload}>Sign in</Button>}>
+      <PageNotice key="signed-out" danger role="alert" actions={<Button ref={refocus} appearance="primary" onClick={reload}>Sign in</Button>}>
         {stays === 'text' ? 'This device is signed out. Copy your text, then sign in.' : 'This device is signed out.'}
       </PageNotice>
     ) : null;
@@ -101,7 +126,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
         key="version"
         actions={
           <>
-            <Button appearance="primary" onClick={reload}>
+            <Button ref={refocus} appearance="primary" onClick={reload}>
               Reload
             </Button>
             <Button onClick={() => setLater(newer)}>Later</Button>

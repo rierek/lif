@@ -90,7 +90,6 @@ func (s *signIn) listDevices(c *gin.Context) {
 			PairedAt: d.Created, LastUsed: d.LastUsed,
 		})
 	}
-	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, list)
 }
 
@@ -130,7 +129,6 @@ func (s *signIn) createCode(c *gin.Context, address string) {
 	if address != "" {
 		link = address + signInPath + "?code=" + url.QueryEscape(code)
 	}
-	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusCreated, gin.H{
 		"code": code, "url": link, "expires": expires.UTC().Format(time.RFC3339),
 		// The browser counts down with this: its clock may differ from ours.
@@ -144,7 +142,6 @@ func (s *signIn) codeState(c *gin.Context) {
 	if state == devices.PairingUsed {
 		answer["device"] = pairedDevice{ID: device.ID, Name: device.Name}
 	}
-	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, answer)
 }
 

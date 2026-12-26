@@ -119,4 +119,23 @@ describe('checkPage', () => {
     discardUnsaved();
     expect(hasUnsaved()).toBe(false);
   });
+
+  it('reloads a signed-out page brought back from memory, although it reloaded once before', async () => {
+    const { checkPage, reloadSignedOut, pageBack } = await load(['a.js']);
+    fetched.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await checkPage();
+    reloadSignedOut();
+    reload.mockReset();
+    pageBack();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('asks again on a page brought back that counts as signed in, and clears the reload mark first', async () => {
+    const { pageBack, reloadSignedOut } = await load(['a.js']);
+    reloadSignedOut();
+    fetched.mockRejectedValueOnce(new TypeError('gone'));
+    pageBack();
+    expect(fetched).toHaveBeenCalledOnce();
+    expect(reloadSignedOut()).toBe(true);
+  });
 });

@@ -59,7 +59,7 @@ button {
 {{- end}}
 <form method="post" action="signin">
 <label for="code">Pairing code</label>
-<input id="code" name="code" value="{{.Code}}" required autofocus autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>
+<input id="code" name="code" value="{{.Code}}" required autofocus inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>
 <p class="hint" id="hint">On your computer: App settings, Devices, Pair a phone. Or paste the access token.</p>
 <label for="name">Name of this device</label>
 <input id="name" name="name" value="{{.Name}}" maxlength="60" autocomplete="off">

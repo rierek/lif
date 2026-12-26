@@ -44,6 +44,24 @@ export function reloadSignedOut(): boolean {
   return true;
 }
 
+const unmark = () => {
+  try {
+    sessionStorage.removeItem(RELOADED);
+  } catch {
+    // Nothing was stored then.
+  }
+};
+
+/**
+ * The browser brought the page back from its memory: it missed what happened meanwhile, and a mark left from its own reload says
+ * nothing about now. A page that counts as signed out reloads at once, else it asks.
+ */
+export function pageBack(): void {
+  unmark();
+  if (status.signedOut && !hasUnsaved()) reloadSignedOut();
+  else void checkPage();
+}
+
 /** A check without an answer ends here, so that the next one can run. */
 const ASK_MS = 10_000;
 
@@ -52,11 +70,7 @@ async function ask(): Promise<void> {
     const answer = await fetch(document.baseURI, { cache: 'no-cache', signal: AbortSignal.timeout(ASK_MS) });
     if (answer.status === 401) return set({ signedOut: true });
     if (!answer.ok) return;
-    try {
-      sessionStorage.removeItem(RELOADED);
-    } catch {
-      // Nothing was stored then.
-    }
+    unmark();
     const served = assets(new DOMParser().parseFromString(await answer.text(), 'text/html'));
     // The page holds more than it was served with (parts loaded since), never less, unless the server has other files.
     const held = new Set(assets(document));

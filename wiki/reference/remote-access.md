@@ -184,7 +184,7 @@ lif-serve --port 8080 --public-url https://box.example.org/lif
 
 The slash at the end of `proxy_pass http://127.0.0.1:8080/;` is what removes the `/lif/` prefix; without it the server sees `/lif/…` and answers with the page for an unknown path. The `Upgrade` lines are for WebSockets. Every proxy must pass on the `Host` the browser sent; nginx does so only with the `Host` line. Without it lif does not see the public address, and its cookie goes to every path of the host name instead of `/lif` alone. `proxy_read_timeout` keeps idle WebSockets open longer than the 60 s default.
 
-**`--public-url` or `--require-token` is mandatory with nginx.** The proxy guard of the server recognises a proxy by the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and `Tailscale-User-Login`. nginx adds none of them unless you write `proxy_set_header X-Forwarded-For …`. A loopback server without the flag would then serve every client of the proxy with no token and with a terminal, and nothing would warn you.
+**`--public-url` or `--require-token` is mandatory with nginx, and the web UI needs `--public-url`:** `--require-token` alone is not enough for it. The proxy guard of the server recognises a proxy by the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and `Tailscale-User-Login`. nginx adds none of them unless you write `proxy_set_header X-Forwarded-For …`. A loopback server without the flag would then serve every client of the proxy with no token and with a terminal, and nothing would warn you.
 
 ## TLS
 

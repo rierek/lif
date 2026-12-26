@@ -1346,29 +1346,32 @@ func TestDefaultIncludesAgentSection(t *testing.T) {
 	if !strings.Contains(content, "default_mode: act") {
 		t.Error("expected default config to include default_mode: act")
 	}
-	if !strings.Contains(content, "enabled: true") {
-		t.Error("expected default config to include enabled: true")
+	if !strings.Contains(content, "enabled: false") {
+		t.Error("expected default config to include enabled: false")
 	}
 }
 
 func TestIsAgentEnabled(t *testing.T) {
-	// Default config should have agent enabled
+	// The default config has the agent hub off
 	cfg := Default()
-	if !cfg.IsAgentEnabled() {
-		t.Error("expected default config to have agent enabled")
-	}
-
-	// Explicitly disabled
-	f := false
-	cfg.Agent.Enabled = &f
 	if cfg.IsAgentEnabled() {
-		t.Error("expected agent to be disabled when set to false")
+		t.Error("expected default config to have agent disabled")
 	}
 
-	// Nil (unset) should default to true
-	cfg.Agent.Enabled = nil
+	// Explicitly enabled
+	on := true
+	cfg.Agent.Enabled = &on
 	if !cfg.IsAgentEnabled() {
-		t.Error("expected agent to be enabled when Enabled is nil")
+		t.Error("expected agent to be enabled when set to true")
+	}
+
+	// Nil (unset) is off, and so is no config at all
+	cfg.Agent.Enabled = nil
+	if cfg.IsAgentEnabled() {
+		t.Error("expected agent to be disabled when Enabled is nil")
+	}
+	if (*Config)(nil).IsAgentEnabled() {
+		t.Error("expected agent to be disabled without a config")
 	}
 }
 
@@ -2308,8 +2311,8 @@ func TestValueGettersToleratesANilConfig(t *testing.T) {
 	if got := c.GetWorktreeIntegrate(); got != IntegrateModeLocal {
 		t.Errorf("GetWorktreeIntegrate() = %q, want %q", got, IntegrateModeLocal)
 	}
-	if got := c.IsAgentEnabled(); !got {
-		t.Error("IsAgentEnabled() = false, want true")
+	if got := c.IsAgentEnabled(); got {
+		t.Error("IsAgentEnabled() = true, want false")
 	}
 	if got := c.GetDefaultMode(); got != PermissionModeAct {
 		t.Errorf("GetDefaultMode() = %q, want %q", got, PermissionModeAct)

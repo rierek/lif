@@ -3,12 +3,12 @@ title: "Web server"
 description: "lif-serve: the web UI and GraphQL HTTP server."
 ---
 
-`lif-serve` is a separate binary. It serves the web interface, the GraphQL HTTP API and a terminal WebSocket for one Lif store. The web UI itself was read from the code, not run (frontend not built in the test checkout).
+`lif-serve` is a separate binary. It serves the web interface and the GraphQL HTTP API for one Lif store, and a terminal WebSocket when the [agent hub](#files-only-mode) is on. The hub (agent chat, worktree workspaces, terminal, file changes, editor) is **off unless the config file sets `agent.enabled: true`**. The web UI itself was read from the code, not run (frontend not built in the test checkout).
 
 :::caution[Network access, TLS and the terminal [8h4v]]
 Since 0.15 `lif-serve` listens on `127.0.0.1` only, so only this machine can reach it. There is **no authentication on loopback**: every local user of the machine can use the port. A web page cannot: the server refuses a request whose `Host` names a host outside the origin list, and a request that changes something when its `Origin` is neither in the list nor the server's own address.
 
-`--host` with another address opens the server to the network. The server then generates an **access token**, prints it at startup and asks every client for it. The terminal, a **shell as the user running `lif-serve`**, stays off unless you add `--allow-remote-terminal`, and agent sessions, which run commands too, stay off unless you add `--allow-remote-agent`. The token travels in clear text unless the server speaks TLS itself (`--tls-cert`, `--tls-key`) or a proxy in front of it does. A reverse proxy in front of a loopback server needs `--public-url` or `--require-token`, else the server refuses what the proxy forwards. The [Remote access](../remote-access/) guide has a recipe for Tailscale, SSH, Caddy and nginx. Tracked as [8h4v] on the [Known limitations](../../known-limitations/) page.
+`--host` with another address opens the server to the network. The server then generates an **access token**, prints it at startup and asks every client for it. The terminal, a **shell as the user running `lif-serve`**, stays off unless the hub is on and you add `--allow-remote-terminal`, and agent sessions, which run commands too, stay off unless the hub is on and you add `--allow-remote-agent`. The token travels in clear text unless the server speaks TLS itself (`--tls-cert`, `--tls-key`) or a proxy in front of it does. A reverse proxy in front of a loopback server needs `--public-url` or `--require-token`, else the server refuses what the proxy forwards. The [Remote access](../remote-access/) guide has a recipe for Tailscale, SSH, Caddy and nginx. Tracked as [8h4v] on the [Known limitations](../../known-limitations/) page.
 :::
 
 ## What lif-serve is
@@ -46,7 +46,7 @@ What the new options do, in short; [Network and CORS](#network-and-cors) has the
 
 - `--require-token` asks for the access token on loopback too, and applies the terminal and agent rules of a server on the network. Use it behind a proxy.
 - `--public-url <url>` names the address clients use behind a proxy, for example `https://box.tailnet.ts.net/lif`. It implies `--require-token`. The value must be an absolute `http://` or `https://` URL without query or fragment; a trailing `/` is dropped.
-- `--allow-remote-agent` serves agent sessions, worktrees, file changes and the editor although the server is reachable beyond this machine. Without it the server refuses them (see [Server-only capabilities](#server-only-capabilities)).
+- `--allow-remote-agent` serves agent sessions, worktrees, file changes and the editor although the server is reachable beyond this machine. Without it the server refuses them (see [Server-only capabilities](#server-only-capabilities)). Neither it nor `--allow-remote-terminal` turns the hub on: that is the job of the config file (see [Files-only mode](#files-only-mode)).
 - `--token-file <path>` keeps the token across restarts. A missing file is created with mode `0600` and a random token. An existing file must not be readable by group or others (`token file … is accessible by other users (mode 0644); run chmod 600 …`) and must hold at least 32 characters. The environment variable `LIF_SERVE_TOKEN` does the same without a file, with the same length rule; the flag wins. Both apply only when the server asks for a token: on loopback without `--require-token` they are ignored. Together with `--allow-remote-terminal` or `--allow-remote-agent` the server uses a token derived from the stored one (a keyed hash of the two flags), so a token that was valid without the opt-in does not open the server with it.
 - `--tls-cert` and `--tls-key` (PEM files, both or neither) serve HTTPS with TLS 1.2 or newer. Plain HTTP to that port is refused with 400.
 
@@ -60,9 +60,11 @@ Startup output with the defaults:
 [lif] GraphQL Playground: http://127.0.0.1:8080/playground
 [lif] Allowed origins: http://localhost:8080, http://127.0.0.1:8080
 [lif] Hooks: 2 project hooks (1 gates) active
-[lif] Agent: enabled
-[lif] Terminal: enabled
+[lif] Agent: disabled (files-only mode): agent sessions, worktrees, file changes and the editor are off; to turn the hub on, set "enabled: true" under "agent:" in the config file.
+[lif] Terminal: disabled (files-only mode).
 ```
+
+With the hub on, the last two lines are `[lif] Agent: enabled` and `[lif] Terminal: enabled`. The other examples on this page show a server with the hub on.
 
 The `Hooks:` line appears when `.lif.yml` has hooks. It says `OFF` with the reason when they do not run: not allowed yet (`lif hooks allow`, then restart), or `LIF_NO_HOOKS` set. A project hook that is not allowed fails open (the change goes through, the gate is not enforced), so check the line after you edit `.lif.yml`. The web UI and GraphQL show no hook state: there is no query for tasks, hooks or the trust state. A refused write shows its message (a gate block in an alert, the Edit dialog in its error box).
 
@@ -120,7 +122,7 @@ What may use the server depends on the address it listens on.
 - The origin check still applies to requests that change state, and the UI the server serves passes it as its own origin: open `http://192.168.1.50:8080/?token=<token>` and no `--cors-origin` is needed.
 - A page of another origin can use a server on the network only when `--cors-origin` lists its origin and it knows the token. The server answers its preflight without a token and allows the header `Authorization`; the request itself needs `Authorization: Bearer <token>`. The preflight of any other origin gets 403. The answers allow no cookies, so a page of another origin cannot read them with the sign-in of the browser. The cookie itself does not know ports: a browser sends it to every port of the host name (see [Remote access](../remote-access/#an-own-port-for-a-phone)).
 - `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. `--allow-remote-terminal` turns the terminal on; the token is still required.
-- The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. `--allow-remote-agent` turns it on; the token is still required.
+- The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. With the hub on in the config, `--allow-remote-agent` serves it here too; the token is still required.
 - **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the session cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
 - **Behind a proxy.** A proxy connects from loopback, so on its own the server sees only local clients. Two flags make it safe. `--require-token` asks for the token on loopback. `--public-url <url>` also names the address clients use: the server adds its origin (`scheme://host[:port]`) to the origin list, which is also the list of host names it answers to, builds the links in the log and the playground endpoint from it, and sets `Secure` on the cookie when the URL is `https://`.
 - **A forwarded request without the flag.** On loopback without a token, a request that carries one of the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` or `Tailscale-User-Login` gets 403 `this request came through a proxy, but lif-serve runs without an access token. Start it with --public-url <url> or --require-token.` Measured: Caddy (`reverse_proxy`) and `tailscale serve` send such a header. nginx adds none by default, so the server cannot detect it: with nginx the flag is mandatory, not a safety net. Tools that connect to loopback directly (`curl`, the UI dev server of the frontend) send none of these headers and keep working.
@@ -163,7 +165,7 @@ A page of the new web UI comes with a `Content-Security-Policy`: scripts run onl
 | `/playground` | GraphQL Playground. Loads GraphiQL from a CDN, so it needs internet access. |
 | `/api/attachments/:beanId/:filename` | Image attachments of the agent chat. `:beanId` is the item ID. |
 | `/signin`, `/signout`, `/api/devices`, `/api/pairing-code` | See [Sign-in and devices](#sign-in-and-devices). |
-| `/api/terminal` | WebSocket terminal. Starts `$SHELL` (else `/bin/sh`), on Windows `pwsh` (else Windows PowerShell). Needs an `Origin` header. Off when the server listens beyond loopback or asks for a token (`--require-token`, `--public-url`), unless `--allow-remote-terminal` is given. |
+| `/api/terminal` | WebSocket terminal. Starts `$SHELL` (else `/bin/sh`), on Windows `pwsh` (else Windows PowerShell). Needs an `Origin` header. Exists only with the agent hub on; then it is off when the server listens beyond loopback or asks for a token (`--require-token`, `--public-url`), unless `--allow-remote-terminal` is given. |
 | everything else | The embedded single-page app. A path that names a file gets that file. A path with a `.` that matches no file (a missing `.js` or `.css`) gets a plain 404. A path without `.` gets the prerendered page when `<path>.html` exists (`/planning`), else `index.html`. The page refers to its scripts and to the API by relative paths, so the UI works under a path prefix that a proxy removes before it forwards the request (see [Remote access](../remote-access/)). |
 
 Limits: request body 10 MB, 100 concurrent WebSocket upgrades (then 503), 32 open subscriptions per GraphQL WebSocket (the next one fails, the others go on; a subscription without a WebSocket is refused), 200 filters per `itemCountsChanged`, 1,024 bytes per search text, read and write timeout 15 s, idle timeout 60 s. `/api/graphql` has no write timeout: hooks and gates run synchronously inside a mutation, and an after hook can take longer than 15 s. `/api/graphql` subscriptions and `/api/terminal` share the 100 WebSocket slots.
@@ -201,7 +203,7 @@ The server watches the store directory and pushes changes through the `itemChang
 
 ## Server-only capabilities
 
-Only `lif-serve` provides worktrees, agent sessions, terminal sessions and starting or stopping the project run command. In `lif graphql` the same mutations fail:
+Only `lif-serve` provides worktrees, agent sessions, terminal sessions and starting or stopping the project run command, and only with the hub on (`agent.enabled: true`). In `lif graphql` the same mutations fail:
 
 | Call | `lif graphql` | `lif-serve` |
 |---|---|---|
@@ -209,16 +211,23 @@ Only `lif-serve` provides worktrees, agent sessions, terminal sessions and start
 | `stopAgent(itemId:"...")` | `Error: graphql: agent manager not available` | `true` |
 | `writeTerminalInput(...)` | `Error: graphql: terminal support not available` | `true` |
 
-On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Worktree, file-change, editor and agent operations are refused there as well unless `--allow-remote-agent` is given: each call fails with an error that names the flag, and the UI hides the whole hub. The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). `agent.enabled: false` turns the whole hub off on the server, not only in the UI; see [Files-only mode](#files-only-mode). An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
+On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Worktree, file-change, editor and agent operations are refused there as well unless `--allow-remote-agent` is given: each call fails with an error that names the flag, and the UI hides the whole hub. The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). Without `agent.enabled: true` the whole hub is off on the server, not only in the UI; see [Files-only mode](#files-only-mode). An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
 
 Shells in workspaces get the environment variable `LIF_WORKSPACE_PORT` (legacy `BEANS_WORKSPACE_PORT`).
 
 ## Files-only mode
 
-`agent.enabled: false` in `.lif.yml` puts `lif-serve` in files-only mode. The name of the key stays; it now turns off the whole hub: worktrees, agent sessions, the terminal, file changes and the editor. The server then:
+`lif-serve` runs in files-only mode unless the config file turns the agent hub on:
+
+```yaml
+agent:
+    enabled: true
+```
+
+The hub is worktrees, agent sessions, the terminal, file changes and the editor. In files-only mode, that is with `agent.enabled` unset or `false`, the server:
 
 - builds no worktree, agent or terminal part, creates no worktree directory and does not watch the items of worktrees;
-- refuses every hub mutation and subscription, the terminal and run mutations included, with an error that names files-only mode and `agent.enabled`;
+- refuses every hub mutation and subscription, the terminal and run mutations included, with an error that names files-only mode and the lines that turn the hub on;
 - answers every hub query empty (`agentEnabled` is `false`, `worktrees` is an empty list);
 - has no `/api/terminal` and no `/api/attachments/…` route: they answer 404, like any other path under `/api/` without a route;
 - serves item operations (create, update, delete, list, `itemChanged`) as before, and the web UI hides the hub.

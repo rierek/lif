@@ -49,7 +49,7 @@ type serveAccess struct {
 	requireToken        bool // --require-token, or implied by --public-url
 	allowRemoteTerminal bool
 	allowRemoteAgent    bool
-	filesOnly           bool    // agent.enabled is false: the hub is off, the allow flags have no effect
+	filesOnly           bool    // agent.enabled is not true: the hub is off, the allow flags have no effect
 	token               string  // empty unless the server is remote
 	tokenSource         string  // where a token the operator brought comes from; empty for a random one
 	tokenDerived        bool    // token is derived from the one in tokenSource (see deriveToken)
@@ -66,7 +66,7 @@ type serveAccess struct {
 type serveOptions struct {
 	allowRemoteTerminal bool
 	allowRemoteAgent    bool
-	filesOnly           bool // agent.enabled is false in the config
+	filesOnly           bool // the config does not set agent.enabled: true
 	requireToken        bool
 	tokenFile           string   // --token-file
 	envToken            string   // LIF_SERVE_TOKEN
@@ -528,13 +528,13 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 			set  bool
 		}{{"--allow-remote-agent", a.allowRemoteAgent}, {"--allow-remote-terminal", a.allowRemoteTerminal}} {
 			if flag.set {
-				add("%s has no effect: files-only mode (agent.enabled: false) turns the hub off", flag.name)
+				add("%s has no effect: files-only mode (agent.enabled is not true) turns the hub off; %s", flag.name, hubOnHint)
 			}
 		}
 	}
 	switch {
 	case a.filesOnly:
-		add("Agent: disabled (files-only mode: agent.enabled is false): agent sessions, worktrees, file changes and the editor are off.")
+		add("Agent: disabled (files-only mode): agent sessions, worktrees, file changes and the editor are off; %s.", hubOnHint)
 	case !a.remote():
 		add("Agent: enabled")
 	case a.allowRemoteAgent:
@@ -544,7 +544,7 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 	}
 	switch {
 	case a.filesOnly:
-		add("Terminal: disabled (files-only mode: agent.enabled is false).")
+		add("Terminal: disabled (files-only mode).")
 	case !a.remote():
 		add("Terminal: enabled")
 	case a.allowRemoteTerminal:

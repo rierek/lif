@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,36 +14,59 @@ import (
 	coderws "github.com/coder/websocket"
 )
 
-// With agent.enabled: false the server runs in files-only mode: no hub at all,
-// whatever the access rules and the allow flags say. Item operations work, and
-// an item write goes to the main store file also when a worktree of the
-// project holds a copy of the item.
+// Unless the config sets agent.enabled: true the server runs in files-only
+// mode: no hub at all, whatever the access rules and the allow flags say. Item
+// operations work, and an item write goes to the main store file also when a
+// worktree of the project holds an older copy of the item.
 func TestServeFilesOnly(t *testing.T) {
+	const off, unset = "agent:\n  enabled: false\n", "agent:\n  default_mode: act\n"
 	tests := []struct {
-		name string
-		args []string
+		name   string
+		config string
+		args   []string
 	}{
-		{"loopback", nil},
-		{"remote", []string{"--require-token"}},
-		{"remote, allow flags", []string{"--require-token", "--allow-remote-agent", "--allow-remote-terminal"}},
+		{"loopback", off, nil},
+		{"remote", off, []string{"--require-token"}},
+		{"remote, allow flags", off, []string{"--require-token", "--allow-remote-agent", "--allow-remote-terminal"}},
+		{"unset, loopback", unset, nil},
+		{"unset, remote, allow flags", unset, []string{"--require-token", "--allow-remote-agent", "--allow-remote-terminal"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var worktree string
+			var worktree, leftover string
+			var leftoverText []byte
 			p := startServeProcessWith(t, func(project, home string) {
-				if err := os.WriteFile(filepath.Join(project, ".lif.yml"), []byte("agent:\n  enabled: false\n"), 0644); err != nil {
-					t.Fatal(err)
+				git := func(args ...string) {
+					args = append([]string{"-C", project, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)
+					if out, err := exec.Command("git", args...).CombinedOutput(); err != nil {
+						t.Skipf("git %v: %v\n%s", args, err, out)
+					}
 				}
+				write := func(path, text string) {
+					if err := os.WriteFile(path, []byte(text), 0644); err != nil {
+						t.Fatal(err)
+					}
+				}
+				write(filepath.Join(project, ".lif.yml"), tt.config)
+				// A committed item gives the worktree its own copy of it; the
+				// item of the project moves on afterwards.
+				item := filepath.Join(".lif", "old1--plan.md")
+				write(filepath.Join(project, item), "---\ntitle: Older\nstatus: todo\n---\n")
+				git("add", ".lif")
+				git("commit", "-q", "-m", "item")
 				worktree = filepath.Join(home, "existing", "probe")
-				if out, err := exec.Command("git", "-C", project, "worktree", "add", "-q", "-b", "lif/probe", worktree, "main").CombinedOutput(); err != nil {
-					t.Skipf("git worktree add: %v\n%s", err, out)
-				}
+				git("worktree", "add", "-q", "-b", "lif/probe", worktree, "main")
+				write(filepath.Join(project, item), "---\ntitle: Newer\nstatus: todo\n---\n")
 				// git prints the resolved path (on macOS /var is a link to /private/var).
 				resolved, err := filepath.EvalSymlinks(worktree)
 				if err != nil {
 					t.Fatal(err)
 				}
 				worktree = resolved
+				leftover = filepath.Join(worktree, item)
+				if leftoverText, err = os.ReadFile(leftover); err != nil {
+					t.Fatal(err)
+				}
 			}, tt.args...)
 
 			// Startup lines: the worktree is named, the reason is files-only
@@ -60,8 +84,14 @@ func TestServeFilesOnly(t *testing.T) {
 				t.Errorf("last startup line = %q, want the Terminal line", last)
 			}
 			for _, flag := range []string{"--allow-remote-agent", "--allow-remote-terminal"} {
-				if got := strings.Contains(p.log, flag+" has no effect"); got != slicesContains(tt.args, flag) {
-					t.Errorf("notice for %s = %v, want %v:\n%s", flag, got, slicesContains(tt.args, flag), p.log)
+				if got := strings.Contains(p.log, flag+" has no effect"); got != slices.Contains(tt.args, flag) {
+					t.Errorf("notice for %s = %v, want %v:\n%s", flag, got, slices.Contains(tt.args, flag), p.log)
+				}
+			}
+			// The lines name the setting that turns the hub on.
+			for _, line := range lines {
+				if (strings.Contains(line, "is ignored") || strings.Contains(line, "has no effect") || strings.HasPrefix(line, "[lif] Agent: ")) && !strings.Contains(line, hubOnHint) {
+					t.Errorf("startup line lacks the hint %q: %s", hubOnHint, line)
 				}
 			}
 
@@ -75,7 +105,7 @@ func TestServeFilesOnly(t *testing.T) {
 				`mutation { stopRun(workspaceId: "probe") }`,
 				`mutation { writeTerminalInput(sessionId: "s", data: "ls") }`,
 			} {
-				if resp := p.graphql(t, q); !strings.Contains(resp, "files-only mode") || !strings.Contains(resp, "agent.enabled") {
+				if resp := p.graphql(t, q); !strings.Contains(resp, "files-only mode") || !strings.Contains(resp, `under \"agent:\"`) {
 					t.Errorf("%s: %s, want the files-only error", q, resp)
 				}
 			}
@@ -129,27 +159,23 @@ func TestServeFilesOnly(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Errorf("no itemChanged event after createItem")
 			}
-			main := p.itemFile(t, id)
-			copyInWorktree := filepath.Join(worktree, ".lif", filepath.Base(main))
-			if err := os.MkdirAll(filepath.Dir(copyInWorktree), 0755); err != nil {
-				t.Fatal(err)
+			// The item with the leftover copy: the server shows the project's
+			// text, and the edit lands there and nowhere else.
+			if resp := p.graphql(t, `{ item(id: "old1") { title } }`); !strings.Contains(resp, `"title":"Newer"`) {
+				t.Errorf("item before the edit: %s, want the title of the project's store", resp)
 			}
-			before, err := os.ReadFile(main)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(copyInWorktree, before, 0644); err != nil {
-				t.Fatal(err)
-			}
-			if resp := p.graphql(t, `mutation { updateItem(id: "`+id+`", input: {title: "Renamed"}) { title } }`); !strings.Contains(resp, `"title":"Renamed"`) {
+			if resp := p.graphql(t, `mutation { updateItem(id: "old1", input: {title: "Renamed"}) { title } }`); !strings.Contains(resp, `"title":"Renamed"`) {
 				t.Errorf("updateItem: %s", resp)
 			}
 			// The file name follows the title, so the file is looked up again.
-			if got, _ := os.ReadFile(p.itemFile(t, id)); !strings.Contains(string(got), "Renamed") {
+			if got, _ := os.ReadFile(p.itemFile(t, "old1")); !strings.Contains(string(got), "Renamed") {
 				t.Errorf("main store file after updateItem:\n%s", got)
 			}
-			if got, _ := os.ReadFile(copyInWorktree); string(got) != string(before) {
+			if got, _ := os.ReadFile(leftover); string(got) != string(leftoverText) {
 				t.Errorf("the worktree copy changed:\n%s", got)
+			}
+			if files, _ := filepath.Glob(filepath.Join(worktree, ".lif", "*.md")); len(files) != 1 {
+				t.Errorf("item files in the worktree after the edit: %v, want the leftover copy only", files)
 			}
 			if resp := p.graphql(t, `{ items { id title } }`); !strings.Contains(resp, id) {
 				t.Errorf("items: %s, want %s", resp, id)
@@ -171,13 +197,4 @@ func (p *serveProcess) itemFile(t *testing.T, id string) string {
 		t.Fatalf("item file of %s: %v, %v", id, files, err)
 	}
 	return files[0]
-}
-
-func slicesContains(args []string, s string) bool {
-	for _, a := range args {
-		if a == s {
-			return true
-		}
-	}
-	return false
 }

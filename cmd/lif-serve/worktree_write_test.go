@@ -70,7 +70,7 @@ func startServer(t *testing.T, more map[string]string) *server {
 	s := &server{t: t, project: filepath.Join(t.TempDir(), "project")}
 	env := append(os.Environ(), "HOME="+home, "USERPROFILE="+home, "XDG_CONFIG_HOME="+home, "GIT_CONFIG_NOSYSTEM=1", "LIF_NO_HOOKS=1", underTest+"=1",
 		"GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
-	s.write(filepath.Join(s.project, ".lif.yml"), "lif:\n  path: .lif\n  prefix: e2e-\n")
+	s.write(filepath.Join(s.project, ".lif.yml"), "lif:\n  path: .lif\n  prefix: e2e-\nagent:\n  enabled: true\n")
 	s.write(filepath.Join(s.project, ".lif", "e2e-ln01--linked.md"), "---\ntitle: Linked\nstatus: todo\ntype: task\n---\n\nbody\n")
 	for name, content := range more {
 		s.write(filepath.Join(s.project, ".lif", name), content)

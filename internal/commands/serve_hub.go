@@ -45,9 +45,12 @@ func (h *hub) Close() {
 // remote server that does not run with --allow-remote-agent.
 const remoteHubReason = "agent hub is off: the server is reachable from the network; start lif-serve with --allow-remote-agent to serve agent sessions, worktrees, file changes and the editor"
 
+// hubOnHint names the lines of the config file that turn the hub on.
+const hubOnHint = `to turn the hub on, set "enabled: true" under "agent:" in the config file`
+
 // filesOnlyReason is the error of every hub mutation and subscription in
 // files-only mode.
-const filesOnlyReason = "agent hub is off: lif-serve runs in files-only mode (agent.enabled is false); agent sessions, worktrees, file changes, the terminal and the editor are not served"
+const filesOnlyReason = "agent hub is off: lif-serve runs in files-only mode (agent.enabled is not true); agent sessions, worktrees, file changes, the terminal and the editor are not served; " + hubOnHint
 
 // hubGate returns the GraphQL field middleware that refuses the hub fields of
 // a server that does not serve the hub, or nil when it serves them. In
@@ -94,7 +97,7 @@ func ignoredWorktrees() []string {
 	}
 	lines := make([]string, 0, len(wts))
 	for _, wt := range wts {
-		lines = append(lines, fmt.Sprintf("[lif] Worktree %s (%s) is ignored: files-only mode (agent.enabled: false) turns the hub off, and item edits go to the main store", wt.ID, wt.Path))
+		lines = append(lines, fmt.Sprintf("[lif] Worktree %s (%s) is ignored: files-only mode (agent.enabled is not true), item edits go to the main store; %s", wt.ID, wt.Path, hubOnHint))
 	}
 	return lines
 }

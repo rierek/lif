@@ -68,7 +68,7 @@ In the TUI, the key `e` opens the body in `$EDITOR`. See [TUI views](../../refer
 <summary>Details: consistency, concurrency, store lookup</summary>
 
 - All paths use the same store. Lif finds it by a fixed precedence: `--lif-path`, configuration, `LIF_PATH`, current directory. See [`lif path`](../../reference/commands/lif-path/).
-- The server has more capabilities (worktrees, agent sessions, terminal). They exist only in `lif-serve`.
+- The server has more capabilities (worktrees, agent sessions, terminal). They exist only in `lif-serve`, and only when the config file sets `agent.enabled: true`.
 - Direct editing is unrestricted. Lif loads the change without checking it. It watches files only to reload. Run `lif check` afterwards. See [Flexible planning](../project-planning/#limits) for what it covers.
 - For concurrent changes, `--if-match` and GraphQL `ifMatch` protect with an ETag. The configuration `require_if_match` makes it mandatory. The item file is locked from the check to the write, so of two simultaneous processes with the same ETag only one succeeds. Without `--if-match` there is no protection, and Lif does not report an overwritten state.
 

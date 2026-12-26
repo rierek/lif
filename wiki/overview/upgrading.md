@@ -21,6 +21,24 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.24 changes are the latest, then come the 0.23, 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
 
+### lif-serve serves the agent hub only when asked (0.24)
+
+The agent hub (agent chat, worktree workspaces, terminal, file changes, editor) is off unless the config file turns it on. To keep it, add these two lines to `.lif.yml` (or `.beans.yml`) and restart `lif-serve`:
+
+```yaml
+agent:
+    enabled: true
+```
+
+Who must act: a project that uses the hub and whose config file has no `agent.enabled` line. A config file written by `lif init` before 0.24 holds `enabled: true`, so its hub stays on; set it to `false` if you do not use the hub.
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| no `agent.enabled`: hub on | no `agent.enabled`: files-only mode, as `false` | Add the two lines above. |
+| item edits in the web UI go to the worktree that holds the item | with the hub off they go to the project's own store; existing worktrees are ignored and named at start | Nothing is deleted. Merge item changes that exist only in a worktree, or turn the hub on. |
+| `--allow-remote-agent`, `--allow-remote-terminal` serve the hub | with the hub off they have no effect, and the server says so at start | Add the two lines above; the flags can stay. |
+| `lif init` writes `enabled: true` | `lif init` writes `enabled: false` | Set `true` in a new project that needs the hub. |
+
 ### lif-serve signs in each browser (0.24)
 
 Only for a server that asks for the access token (`--require-token`, `--public-url`, `--host`).

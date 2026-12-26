@@ -498,7 +498,8 @@ func isItemFile(name string) bool {
 //
 // ponytail: a change shows by the folder's time. A file system that stamps it
 // by the clock tick (Linux before 6.13) hides a rename in the same tick as the
-// folder's last change; a lock of the store would be the way past that.
+// folder's last change, and a network drive that caches folder times may hide
+// one too; a lock of the store would be the way past the first.
 func (c *Core) walkItemFiles(visit func(path string) error) error {
 	visited := make(map[string]bool)
 	for attempt := 1; ; attempt++ {
@@ -593,11 +594,14 @@ func filesOf(files []string, id string) []string {
 // movedFile is where the file of the item id is now that it is no longer where
 // the store knows it, "" when it is gone.
 func (c *Core) movedFile(id string) string {
-	files := filesOf(c.itemFiles(), id)
-	if len(files) == 0 {
-		return ""
+	// A file renamed there and back during the walk is listed under both names,
+	// so the last one that is still there counts.
+	for _, path := range slices.Backward(filesOf(c.itemFiles(), id)) {
+		if exists(path) {
+			return path
+		}
 	}
-	return files[len(files)-1]
+	return ""
 }
 
 // loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished

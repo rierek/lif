@@ -315,7 +315,9 @@ test.describe('command palette: one item, after the fact', () => {
       // The editor of the description has an Undo of its own.
       await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
       await expect(toast(page, 'Nothing was undone. Save or cancel the changes of the form first.')).toBeVisible();
-      await expect(app.edit.form()).toContainText(box === 'Title' ? 'Title' : 'Alpha typed');
+      // The title is the value of an input, the description the text of an editor.
+      if (box === 'Title') await expect(typed).toHaveValue('Alpha typed');
+      else await expect(typed).toContainText('Alpha typed');
       expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
     });
   }

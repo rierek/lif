@@ -128,6 +128,37 @@ func TestALookupFindsAFileRenamedWhileItsFolderIsListed(t *testing.T) {
 	}
 }
 
+// A file that is renamed and renamed back while the walks run is found under the
+// name it has, not under the one it had in between.
+func TestALookupGivesTheNameAFileHasNotOneItHadBetween(t *testing.T) {
+	c, dir := raceStore(t)
+	first := filepath.Join(dir, raceID+"--race.md")
+	between := filepath.Join(dir, raceID+"--winner.md")
+	past := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(dir, past, past); err != nil {
+		t.Fatal(err)
+	}
+	beforeVisitHook = func(path string) {
+		to := between
+		switch path {
+		case first:
+		case between:
+			to = first
+		default:
+			return
+		}
+		if err := os.Rename(path, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { beforeVisitHook = nil })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if got := c.movedFile(raceID); got != first {
+		t.Errorf("movedFile = %q, want %q", got, first)
+	}
+}
+
 // An item whose file is gone stays "not found".
 func TestAGoneItemStaysNotFound(t *testing.T) {
 	c, dir := raceStore(t)

@@ -84,6 +84,13 @@ export function focusList(id: string | null): HTMLElement | null {
 /** A sheet lies over the list: a modal one or an expanded one, which mark themselves. A docked one stands beside it. */
 export const covered = (): boolean => document.querySelector('[data-sheet-covers]:not([data-closed])') !== null;
 
+/** How many frames a page that shows neither a list nor its title yet is waited for, about ten seconds. */
+const LOAD_FRAMES = 600;
+
+/** Whether the element is on screen or for screen readers: not in a part that is hidden while the next page loads. */
+const drawn = (element: Element) => element.getClientRects().length > 0;
+const firstDrawn = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector)).find(drawn);
+
 /**
  * The focus goes to the cursor row of the list or tree, or the current card, of the view that opened, once it is there; after half
  * a second to what stands in its place: an empty list, the search field, else the page title. Returns how to give up, for a view
@@ -104,14 +111,14 @@ export function focusMain(asked = endFocusMain()): () => void {
     later(() => {
       const at = document.activeElement;
       if (at !== held && at !== document.body) return;
-      if (!row.isConnected) return seek(tries - 1);
+      if (!row.isConnected || !drawn(row)) return seek(tries - 1);
       if (frames > 0) stay(row, held, tries, frames - 1);
     });
   const seek = (tries: number) =>
     later(() => {
       // While the palette is still there it keeps the focus to itself.
       if (dialogOpen(true) && tries > 0) return seek(tries - 1);
-      const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
+      const row = firstDrawn('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
       if (row) {
         // Under a sheet the focus stays in it. The view that opened may dock it a few frames later.
         if (covered()) return tries > 0 ? seek(tries - 1) : undefined;
@@ -119,10 +126,13 @@ export function focusMain(asked = endFocusMain()): () => void {
         return stay(row, document.activeElement, tries);
       }
       if (tries > 0) return seek(tries - 1);
-      if (focusList(null)) return;
-      const title = document.querySelector<HTMLElement>('main h1');
-      if (title) title.tabIndex = -1;
-      title?.focus();
+      const title = firstDrawn('main h1');
+      // A page whose code is still on its way shows no title, and what was there before is hidden: it is waited for, while the
+      // focus lies nowhere.
+      if (!title && tries > -LOAD_FRAMES && document.activeElement === document.body) return seek(tries - 1);
+      if (focusList(null) || !title) return;
+      title.tabIndex = -1;
+      title.focus();
     });
   seek(30);
   return () => {

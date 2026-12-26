@@ -437,3 +437,15 @@ test.describe('where the finder searches', () => {
     expect(new URL(page.url()).searchParams.getAll('in')).toEqual(['title']);
   });
 });
+
+test('Trash takes the focus when the palette opens it, also while its code is slow to arrive', async ({ page, lif, app }) => {
+  await lif.create('One', { status: 'todo' });
+  await page.route('**/assets/trash-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await app.goto('/items');
+  await box(page).click();
+  await option(page, 'Trash').click();
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeFocused();
+});

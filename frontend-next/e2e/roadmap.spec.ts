@@ -36,7 +36,7 @@ test.describe('roadmap', () => {
     await lif.create('Line Old', { type: 'milestone', status: 'completed' });
     lif.run(['archive']);
     await app.goto('/items?view=roadmap');
-    await expect(page.getByTestId('roadmap-archived')).toHaveText('Every milestone is archived. The Archive holds them.');
+    await expect(page.getByTestId('roadmap-archived')).toContainText('Every milestone is archived. The Archive holds them.');
     await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
   });
 

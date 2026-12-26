@@ -5,6 +5,8 @@
 import type { Row } from './live-store';
 import type { OrderConfig, SortKey } from './order';
 import { orderRows } from './order';
+import type { Progress } from './progress';
+import { hiddenInRoadmap, LEAF_RANK } from './scope';
 import type { Workflow } from './workflow';
 
 /** What a node stands for: an item, a group of lines (Unscheduled, a closed status), a run of done siblings, or the leaves of one type. */
@@ -51,14 +53,13 @@ interface Traits {
 
 /** The fixed ranks of the schema (pkg/config): a line is rank 1, ranks 1 to 3 hold work, 4 is the leaf rank. */
 const LINE_RANK = 1;
-const LEAF_RANK = 4;
 
 function traitsOf(workflow: Workflow): Traits {
   // A type without a rank is a leaf (pkg/config RankOf).
   const rank = (type: string) => workflow.type(type).rank ?? LEAF_RANK;
   return {
     rank,
-    hidden: (type) => rank(type) < LEAF_RANK && !workflow.type(type).roadmap,
+    hidden: (type) => hiddenInRoadmap(type, workflow),
     closed: (status) => status !== null && workflow.status(status).archive,
     done: workflow.statuses.find((s) => s.archive)?.name ?? null,
     active: workflow.statuses[0]?.name ?? null,
@@ -274,6 +275,17 @@ export function wayTo(model: RoadmapModel, key: string | null | undefined): stri
 }
 
 export type NoteKind = 'empty' | 'done';
+
+/**
+ * What the row under an open element without rows says. `progress`: the core's numbers of the element; without them nothing is
+ * claimed. What the core counts and the tree does not show is in the archive.
+ */
+export function noteText(note: NoteKind, progress: Pick<Progress, 'total'> | undefined): string {
+  if (note === 'done') return 'Everything here is done';
+  if (!progress) return '';
+  if (progress.total === 0) return 'No items here';
+  return progress.total === 1 ? '1 item is in the archive.' : `All ${progress.total} items are in the archive.`;
+}
 
 export interface RoadmapRow {
   key: string;

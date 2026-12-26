@@ -7,13 +7,19 @@ import { addNotice } from '@/lib/notices';
 import { scopableIds } from '@/lib/scope';
 import type { ViewSearch } from '@/lib/view-url';
 
+/** The view of `search` without search, filters, Ready and the open saved view; the sort, the columns and the settings of the views stay. */
+export const unnarrowed = (search: ViewSearch): URLSearchParams => {
+  const params = new URLSearchParams(search.view ?? '');
+  for (const key of [...params.keys()]) if (/^(q|ready|blocked|blocking|saved|[fx]\..*)$/.test(key)) params.delete(key);
+  return params;
+};
+
 /**
  * The view of the waves of item `root`: the Waves view with it as scope. Search, filters, Ready and the open saved view go; the sort,
  * the columns and the settings of the views stay for the way back to them.
  */
 export const wavesSearch = (search: ViewSearch, root: string): ViewSearch => {
-  const params = new URLSearchParams(search.view ?? '');
-  for (const key of [...params.keys()]) if (/^(q|ready|blocked|blocking|saved|[fx]\..*)$/.test(key)) params.delete(key);
+  const params = unnarrowed(search);
   params.set('view', 'waves');
   params.set('scope', root);
   return { ...search, view: params.toString() };

@@ -1,5 +1,7 @@
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
+import { useEntryFocus } from '@/components/data-table/menu-trigger';
 import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub } from '@/components/ui/dropdown-menu';
+import { focusMain } from '@/lib/use-return-focus';
 import { ITEMS_VIEWS, type ItemsView } from '@/lib/view-url';
 import { shownOf, VIEWS, type ViewMenuProps } from './view-menu';
 
@@ -19,7 +21,15 @@ export interface ViewOption {
   onChange: (checked: boolean) => void;
 }
 
-type ViewMenuPopupProps = Pick<ViewMenuProps, 'view' | 'columns' | 'options'> & {
+/** An entry that does something to the shown view at once. */
+export interface ViewAction {
+  label: string;
+  run: () => void;
+  /** Why it is off; the entry shows it under its label. */
+  disabled?: string;
+}
+
+type ViewMenuPopupProps = Pick<ViewMenuProps, 'view' | 'columns' | 'options' | 'actions'> & {
   /** What the button hands over (`useMenuTrigger`): open, the button, and which entry takes the focus. */
   popup: Omit<PopupProps, 'children' | 'align'>;
 };
@@ -48,10 +58,19 @@ function Checks({ columns, onShow, onReset }: ViewColumns) {
  * The menu of ViewMenu, loaded on the first focus, hover or press of its button. A pick of a view closes it; checks and
  * "Reset columns" keep it open. With a view choice the columns are a submenu, "Columns 5 of 7"; alone they are the menu.
  */
-export function ViewMenuPopup({ popup, view, columns, options = [] }: ViewMenuPopupProps) {
+export function ViewMenuPopup({ popup, view, columns, options = [], actions }: ViewMenuPopupProps) {
   const rest = options.length > 0 || columns !== undefined;
+  const { finalFocus, onFocusEntry } = useEntryFocus(popup.trigger);
+  /** The view changes under the menu: the focus goes to its cursor row, not back to the button. */
+  const act = (run: () => void) => {
+    run();
+    onFocusEntry(() => {
+      focusMain();
+      return true;
+    });
+  };
   return (
-    <MenuPopup {...popup} align="start">
+    <MenuPopup {...popup} align="start" finalFocus={finalFocus}>
       {view && (
         <DropdownMenuRadioGroup
           label="View"
@@ -83,6 +102,12 @@ export function ViewMenuPopup({ popup, view, columns, options = [] }: ViewMenuPo
         <DropdownMenuCheckboxItem key={label} checked={checked} onCheckedChange={onChange}>
           {label}
         </DropdownMenuCheckboxItem>
+      ))}
+      {actions && <DropdownMenuSeparator />}
+      {actions?.map(({ label, run, disabled }) => (
+        <DropdownMenuItem key={label} disabled={disabled} onClick={() => act(run)}>
+          {label}
+        </DropdownMenuItem>
       ))}
     </MenuPopup>
   );

@@ -81,7 +81,7 @@ flowchart LR
 - The view switch is one dropdown button that lists List, Roadmap ("Roadmap" is the word of the terminal interface) and Board. List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`). With a scope the button also lists Waves.
 - The Board has a fixed order, so its toolbar has no Sort; a sort in the address stays for the List. Its count counts cards. "Show containers" in the view button makes milestones and epics cards too.
 - Switching the view is one Back step. A setting (Hide done, fold completed runs, Progress) replaces the entry.
-- The view button holds what tunes the shown view: the views, "Columns" in List and in Board (one per status in the order of the board; the last shown one stays; "Clear all" leaves them as they are; "Reset columns" brings back the default), the options (Hide done, Fold completed runs, Progress) in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). In the Archive it reads "Columns". The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
+- The view button holds what tunes the shown view: the views, "Columns" in List and in Board (one per status in the order of the board; the last shown one stays; "Clear all" leaves them as they are; "Reset columns" brings back the default), the options (Hide done, Fold completed runs, Progress) and "Expand all" / "Collapse all" in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). In the Archive it reads "Columns". The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
 - "Group: …" of the Board groups it by each type that can hold children, milestones included, by priority or by type, and picks the lanes.
 - The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
 - No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
@@ -215,7 +215,7 @@ Waves is a view of this page, so the drawer, New child, the palette, saved views
 
 #### Purpose
 
-An empty project in the Roadmap view: how to create the first line.
+An empty project in the Roadmap view: what to do first, with "New milestone".
 
 #### Preview
 
@@ -391,7 +391,7 @@ The Archive view at `/archive`: the archived items in the table of List.
 
 #### Decisions & Information
 
-The page is the items page with another body. It has no view switch, scope, Ready, saved views or "New item", and no status sections; without a sort the last changed item stands first. Its rows come from a feed and store of their own, open only while the view shows. A row menu offers Copy and Unarchive.
+The page is the items page with another body. It has no view switch, scope, Ready, saved views or "New item", and no status sections; "Show them" of the Roadmap opens it limited to one element (the chip "In: …"); without a sort the last changed item stands first. Its rows come from a feed and store of their own, open only while the view shows. A row menu offers Copy and Unarchive.
 
 ### ArchiveEmpty
 

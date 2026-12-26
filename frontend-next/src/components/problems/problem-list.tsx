@@ -150,7 +150,7 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
           <LoadingNote what="the findings" />
         )
       ) : problems.length === 0 ? (
-        <EmptyState title="No problems" message="lif check finds nothing wrong." />
+        <EmptyState title="No problems" message="Nothing is wrong with the items and their links." />
       ) : (
         [false, true].map((warning) => {
           const groups = grouped(problems, warning);

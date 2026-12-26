@@ -12,6 +12,7 @@ const OTHER_NAMES: Record<string, string> = {
   'go.start': 'today home next ready blocked changed',
   'item.open': 'preview',
   'item.scope': 'scope list to item only children focus',
+  'item.in-roadmap': 'roadmap tree reveal where in the plan',
   'go.waves': 'waves graph dependencies board view go to',
   'item.edit': 'edit item set title description rename',
   'item.complete': 'done finish close',

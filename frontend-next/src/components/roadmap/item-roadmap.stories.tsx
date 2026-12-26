@@ -4,33 +4,42 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { Row } from '@/lib/live-store';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { findColumns } from '@/components/find/find-columns';
-import { buildModel, flatten } from '@/lib/roadmap';
+import { buildModel, flatten, type RoadmapRow } from '@/lib/roadmap';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useFold } from '@/lib/use-fold';
 import { buildWorkflow } from '@/lib/workflow';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
-import { items, workflow as sampleWorkflow } from '@/testing/items';
+import { emptyElements, items, workflow as sampleWorkflow } from '@/testing/items';
 import { progressById } from '@/testing/progress';
-import { ItemRoadmap } from './item-roadmap';
+import { ItemRoadmap, type NoteAction } from './item-roadmap';
 
 const workflow = buildWorkflow(sampleWorkflow);
 
 /** The values the head filters offer, as the page hands them over. */
 const filter = { rows: items, columns: findColumns(workflow, []) };
 
+/** What the core counts where the tree shows no row: the archived items. */
+const archivedCounts: Record<string, number> = { 'demo-x003': 4, 'demo-x004': 1 };
+
 /** Folds rows and keeps the open item and the view, as the roadmap page does. */
-function Stateful({ source, progress, counted, onOpenItem, onHideProgress }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void; onHideProgress: () => void }) {
+function Stateful({ source, progress, counted, onOpenItem, onHideProgress, noteActions }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void; onHideProgress: () => void; noteActions?: (row: RoadmapRow) => readonly NoteAction[] }) {
   const [state, setState] = useState(EMPTY_STATE);
   const model = useMemo(() => buildModel(source, workflow), [source]);
-  // The feature with tasks under it starts open too, so the stories have leaves to open.
-  const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
+  // The feature with tasks under it starts open too, so the stories have leaves to open; the empty elements show their note.
+  const folds = useFold(new Set([...model.expanded, 'demo-f004', ...emptyElements.map((row) => row.id)]), false);
+  const figures = useMemo(() => {
+    const byId = progressById(source);
+    for (const [id, total] of Object.entries(archivedCounts)) if (byId.has(id)) byId.set(id, { id, total, completed: total, percent: 100 });
+    return byId;
+  }, [source]);
   const [selected, setSelected] = useState<string | null>(null);
   const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: state.sort }, folds.expanded), [model, state.sort, folds.expanded]);
   return (
     <ItemRoadmap
       rows={rows}
       progress={progress}
-      figures={counted ? progressById(source) : null}
+      figures={counted ? figures : null}
+      noteActions={noteActions}
       selected={selected}
       locked={false}
       onToggle={(row, open) => folds.setOpen(row.key, open)}
@@ -54,7 +63,7 @@ const meta = {
   args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), state: EMPTY_STATE, onChange: fn(), filter, onHideProgress: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
-    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} onHideProgress={args.onHideProgress} />;
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} onHideProgress={args.onHideProgress} noteActions={args.noteActions} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -133,6 +142,45 @@ export const stateNoNumbersYet: Story = {
     await expect(grid.getByRole('columnheader', { name: 'Progress' })).toBeInTheDocument();
     await expect(grid.getByRole('columnheader', { name: 'Done' })).toBeInTheDocument();
     await expect(grid.queryAllByRole('progressbar')).toHaveLength(0);
+  }
+};
+
+const showThem = fn();
+const newChild = fn();
+/** The buttons of the page: "Show them" where the archive holds items, "New child" where the element is not finished. */
+const noteActions = (off?: string) => (row: RoadmapRow) => [
+  ...(row.node.key in archivedCounts ? [{ label: 'Show them', run: showThem }] : []),
+  ...(row.node.key === 'demo-x004' ? [] : [{ label: 'New child', run: newChild, disabled: off }])
+];
+
+/**
+ * Open elements without rows say the true reason, with their ways out: nothing in it, all in the archive, and a finished one that
+ * takes no child. Enter on the row presses the first button; Tab reaches both.
+ */
+export const stateEmptyElements: Story = {
+  args: { noteActions: noteActions() },
+  parameters: { source: emptyElements },
+  play: async ({ canvasElement }) => {
+    const notes = within(canvasElement).getAllByTestId('roadmap-note');
+    await expect(notes.map((note) => note.textContent)).toEqual(['No items hereNew child', 'All 4 items are in the archive.Show themNew child', '1 item is in the archive.Show them']);
+    notes[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(showThem).toHaveBeenCalledOnce();
+    await userEvent.tab();
+    await expect(document.activeElement).toHaveTextContent('Show them');
+    await userEvent.tab();
+    await expect(document.activeElement).toHaveTextContent('New child');
+    await userEvent.keyboard('{Enter}');
+    await expect(newChild).toHaveBeenCalledOnce();
+  }
+};
+
+/** Offline: "New child" is off with the reason. */
+export const stateEmptyElementsOffline: Story = {
+  args: { noteActions: noteActions('No connection to the server. Changes are paused.') },
+  parameters: { source: emptyElements },
+  play: async ({ canvasElement }) => {
+    for (const button of within(canvasElement).getAllByRole('button', { name: /New child|No connection/ })) await expect(button).toBeDisabled();
   }
 };
 

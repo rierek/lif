@@ -107,10 +107,20 @@ export function focusMain(asked = endFocusMain()): () => void {
       if (!row.isConnected) return seek(tries - 1);
       if (frames > 0) stay(row, held, tries, frames - 1);
     });
+  // A view whose code or data is still on its way (`LoadingNote`) is no reason to give up: those frames do not count, for ten seconds
+  // at most. `waiting` is where the focus was when that wait began: a person who has moved it since keeps it.
+  let frames = 600;
+  let waiting: Element | null = null;
   const seek = (tries: number) =>
     later(() => {
       // While the palette is still there it keeps the focus to itself.
       if (dialogOpen(true) && tries > 0) return seek(tries - 1);
+      if (frames > 0 && document.querySelector('main [data-loading]')) {
+        frames--;
+        waiting ??= document.activeElement;
+        return seek(tries);
+      }
+      if (waiting && document.activeElement !== waiting && document.activeElement !== document.body) return;
       const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
       if (row) {
         // Under a sheet the focus stays in it. The view that opened may dock it a few frames later.

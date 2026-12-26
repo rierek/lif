@@ -52,11 +52,12 @@ export const Default: Story = {
 
 /** The Roadmap: the views and its options, no columns. */
 export const varRoadmap: Story = {
-  args: { view: { value: 'roadmap', onChange }, columns: undefined, options: ['Hide done', 'Fold completed runs', 'Progress'].map((label) => ({ label, checked: label !== 'Hide done', onChange: fn() })) },
+  args: { view: { value: 'roadmap', onChange }, columns: undefined, options: ['Hide done', 'Fold completed runs', 'Progress'].map((label) => ({ label, checked: label !== 'Hide done', onChange: fn() })), actions: ['Expand all', 'Collapse all'].map((label) => ({ label, run: fn() })) },
   play: async ({ canvasElement }) => {
     await open(canvasElement, 'View: Roadmap');
     await expect(screen.getAllByRole('menuitemcheckbox').map((item) => item.textContent)).toEqual(['Hide done', 'Fold completed runs', 'Progress']);
     await expect(screen.queryByRole('menuitem', { name: /^Columns/ })).toBeNull();
+    await expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Expand all', 'Collapse all']);
     await close();
   }
 };

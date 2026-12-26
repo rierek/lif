@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowRightLeft, CircleCheckBig, CircleX, Copy, EllipsisVertical, Focus, PanelRightOpen, Pencil, Plus, Trash2, Waves } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowRightLeft, CircleCheckBig, CircleX, Copy, EllipsisVertical, Flag, Focus, PanelRightOpen, Pencil, Plus, Trash2, Waves } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { useMenuTrigger } from '@/components/data-table/menu-trigger';
@@ -9,7 +9,7 @@ import { placeMenuParts } from '@/lib/menu-at';
 import { cn } from '@/lib/utils';
 
 /** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.show-in': Focus, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.status': ArrowRightLeft, 'item.scrap': CircleX, 'item.create': Plus, 'item.archive': Archive, 'item.unarchive': ArchiveRestore, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId | 'item.show-in', unknown>;
+const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.show-in': Focus, 'item.in-roadmap': Flag, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.status': ArrowRightLeft, 'item.scrap': CircleX, 'item.create': Plus, 'item.archive': Archive, 'item.unarchive': ArchiveRestore, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId | 'item.show-in', unknown>;
 
 const loadPopup = () => placeMenuParts().then(() => ({ Popup: ItemMenuPopup }));
 

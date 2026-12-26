@@ -652,6 +652,46 @@ test.describe('archive', () => {
     expect(archived(lif)).toBe(0);
   });
 
+  test('an "Archive all" whose code does not load leaves the button ready, also the second time', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the columns of the desk board');
+    finished(lif, 2);
+    await lif.waitCount(2);
+    await page.route(/\/item-action-flow-[^/]*\.js$/, (route) => route.abort());
+    await app.goto('/items?view=board');
+    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
+    await all.click();
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await expect(all).toBeEnabled();
+    await all.click();
+    // Two frames: a button that stays busy is drawn so by then, and the look below cannot pass before it.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    await expect(all).toBeEnabled();
+    expect(archived(lif)).toBe(0);
+  });
+
+  test('the end of an earlier "Archive all" leaves a later one busy', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the columns of the desk board');
+    finished(lif, 2);
+    await lif.create('Gone', { status: 'scrapped' });
+    await lif.waitCount(3);
+    // Every batch write waits for its own release, in the order sent.
+    const writes: (() => void)[] = [];
+    await page.route('**/api/graphql**', async (route) => {
+      if (route.request().postData()?.includes('mutation UpdateItems')) await new Promise<void>((resolve) => writes.push(resolve));
+      await route.continue();
+    });
+    await app.goto('/items?view=board');
+    await page.getByRole('button', { name: 'Archive all 2 completed cards' }).click();
+    await expect.poll(() => writes.length).toBe(1);
+    await page.getByRole('button', { name: 'Archive all 1 scrapped cards' }).click();
+    await expect.poll(() => writes.length).toBe(2);
+    writes[0]!();
+    await expect(said(page, 'Archived 2 items.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Archiving…' })).toBeVisible();
+    writes[1]!();
+    await expect.poll(() => archived(lif)).toBe(3);
+  });
+
   test('a refused batch names the item and moves nothing', async ({ lif, app, page }, testInfo) => {
     finished(lif, 3);
     await lif.waitCount(3);

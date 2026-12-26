@@ -84,9 +84,6 @@ export function focusList(id: string | null): HTMLElement | null {
 /** A sheet lies over the list: a modal one or an expanded one, which mark themselves. A docked one stands beside it. */
 export const covered = (): boolean => document.querySelector('[data-sheet-covers]:not([data-closed])') !== null;
 
-/** How many frames a page that shows neither a list nor its title yet is waited for, about ten seconds. */
-const LOAD_FRAMES = 600;
-
 /** Whether the element is on screen or for screen readers: not in a part that is hidden while the next page loads. */
 const drawn = (element: Element) => element.getClientRects().length > 0;
 const firstDrawn = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector)).find(drawn);
@@ -137,9 +134,12 @@ export function focusMain(asked = endFocusMain()): () => void {
       }
       if (tries > 0) return seek(tries - 1);
       const title = firstDrawn('main h1');
-      // A page whose code is still on its way shows no title, and what was there before is hidden: it is waited for, while the
-      // focus lies nowhere.
-      if (!title && tries > -LOAD_FRAMES && document.activeElement === document.body) return seek(tries - 1);
+      // A page whose code is still on its way shows no title, and what was there before is hidden: it is waited for, on the same
+      // count of frames, while the focus lies nowhere.
+      if (!title && frames > 0 && document.activeElement === document.body) {
+        frames--;
+        return seek(tries);
+      }
       if (focusList(null) || !title) return;
       title.tabIndex = -1;
       title.focus();

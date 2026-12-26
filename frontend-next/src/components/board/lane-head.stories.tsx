@@ -61,3 +61,17 @@ export const stateLaneFolded: Story = {
     await expect(within(canvasElement).getByRole('button', { name: `${epic.title}, 21 cards` })).toHaveAttribute('aria-expanded', 'false');
   }
 };
+
+/** Narrow, beside a drawer: the numbers come later than the head, up to seven figures of them, and the menu stays where it is. */
+export const stateNumbersLate: Story = {
+  render: (args) => (
+    <div className="w-100">
+      <LaneHead {...args} width={400} heading={{ ...args.heading, done: undefined, total: undefined }} />
+      <LaneHead {...args} width={400} heading={{ ...args.heading, done: 110, total: 220 }} />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const [late, there] = within(canvasElement).getAllByRole('button', { name: /^Actions for/ });
+    await expect(late!.getBoundingClientRect().x).toBe(there!.getBoundingClientRect().x);
+  }
+};

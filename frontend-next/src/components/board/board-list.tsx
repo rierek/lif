@@ -154,7 +154,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
     strip?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   };
   return (
-    <div ref={setBox} data-board="" className="flex scroll-mt-12 flex-col gap-3 [:root:has(#messages>*)_&]:pb-24" onFocus={focus.onFocus} onBlur={focus.onBlur}>
+    <div ref={setBox} data-board="" className="flex scroll-mt-12 flex-col gap-3 pb-(--messages-cover,0px)" onFocus={focus.onFocus} onBlur={focus.onBlur}>
       <Announce>{heads.said}</Announce>
       {/* Stays under the header of the phone while the cards scroll: they carry no status. */}
       <div className="sticky top-12 z-20 flex items-center gap-1 bg-canvas">

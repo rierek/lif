@@ -149,6 +149,8 @@ test.describe('move by menu', () => {
 
   test('on a phone the submenu stands beside the menu, its long reasons wrapped', async ({ lif, app, page }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
+    // The narrowest phone of the sizes the app promises.
+    await page.setViewportSize({ width: 360, height: 800 });
     const { parent } = await plan(lif);
     await app.goto(`/items?item=${parent}`);
     await rowMenu(app, 'Alpha').click();

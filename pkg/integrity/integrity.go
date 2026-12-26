@@ -176,7 +176,8 @@ func (r *Report) nameConfigFile(cfg *config.Config) {
 		return
 	}
 	for i := range r.Findings {
-		if f := &r.Findings[i]; len(f.ItemIDs) == 0 && f.File == "" {
+		// Skipped commit verification is about the repository, not about a setting.
+		if f := &r.Findings[i]; len(f.ItemIDs) == 0 && f.File == "" && f.Rule != CommitUnverified {
 			f.File = filepath.Base(cfg.ConfigFile())
 		}
 	}

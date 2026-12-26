@@ -326,8 +326,7 @@ test.describe('desk', () => {
     const hall = await lif.create('Book the hall');
     await lif.create('Order the chairs');
     await app.goto('/items?view=board');
-    await card(page, 'Book the hall').focus();
-    await page.keyboard.press('Shift+F10');
+    await card(page, 'Book the hall').click({ button: 'right' });
     await expect(page.getByRole('menu')).toBeVisible();
     lif.run(['delete', hall, '--force']);
     await expect(card(page, 'Order the chairs')).toBeFocused();
@@ -417,7 +416,8 @@ test.describe('desk', () => {
 
 test('on a phone a message at the bottom leaves the end of a column in reach', async ({ page, lif, app }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'phone only');
-  writeFiles(lif, Array.from({ length: 30 }, (_, i) => ({ slug: `p${i}`, title: `Card ${i}`, status: 'completed' })));
+  // Titles long enough that the message takes two rows.
+  writeFiles(lif, Array.from({ length: 30 }, (_, i) => ({ slug: `p${i}`, title: `Card ${i} of a long list of things to book for the fair`, status: 'completed' })));
   await app.goto('/items?view=board');
   const strip = page.getByRole('group', { name: 'Status' });
   await expect(strip.getByRole('button', { name: 'completed 30' })).toBeVisible();
@@ -427,13 +427,17 @@ test('on a phone a message at the bottom leaves the end of a column in reach', a
   await page.getByRole('option', { name: /^Set priority/ }).click();
   await page.getByRole('option', { name: /^high/ }).click();
   await expect(page.locator('#messages').getByRole('button', { name: 'Undo' })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  // Asked of the page, not of a trial press: that one would scroll the button clear by itself.
+  // Asked of the page, not of a trial press: that one would scroll the button clear by itself. Every corner of its box counts.
   for (const name of [/^Show all in the list/, /^Archive all/]) {
-    const clear = await page.getByRole('button', { name }).evaluate((button) => {
-      const box = button.getBoundingClientRect();
-      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
-    });
-    expect(clear, String(name)).toBe(true);
+    await expect
+      .poll(async () => {
+        // The room is there a frame after the message.
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        return page.getByRole('button', { name }).evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          return [box.top + 1, box.bottom - 1].every((y) => button.contains(document.elementFromPoint(box.x + box.width / 2, y)));
+        });
+      }, { message: String(name) })
+      .toBe(true);
   }
 });

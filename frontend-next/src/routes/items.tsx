@@ -31,7 +31,6 @@ import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
-import { takeKeptSaid } from '@/lib/kept-said';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { placeMenuParts, setMenuParts } from '@/lib/menu-at';
 import { preloadWhenIdle } from '@/lib/preload-when-idle';
@@ -325,10 +324,6 @@ export function ItemsPage() {
   // Complete, Scrap, Delete, Archive, Unarchive and the moves: a menu (a row's or the drawer's) asks; the lazy flow opens the dialog or
   // writes, and offers Undo after a delete or a move.
   const [ask, setAsk] = useState<ItemAsk | null>(null);
-  useEffect(() => {
-    const message = takeKeptSaid();
-    if (message) setAsk({ kind: 'said', opener: null, ...message });
-  }, []);
   // An "Archive all" the flow never took up ends here: another request replaced it, or the code of the flow did not load.
   const taken = useRef<ItemAsk | null>(null);
   useEffect(() => {

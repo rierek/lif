@@ -2,9 +2,11 @@
 let wanted: string | null = null;
 let take: ((id: string) => void) | undefined;
 
-export function requestEdit(id: string): void {
+/** Answers whether the items page is there to take it; else it waits for that page. */
+export function requestEdit(id: string): boolean {
   if (take) take(id);
   else wanted = id;
+  return take !== undefined;
 }
 
 /** The items page: `edit` opens the form. Returns the stop function. */

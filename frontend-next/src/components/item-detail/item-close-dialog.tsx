@@ -8,6 +8,7 @@ import { TextField } from '@/components/ui/text-field';
 import { ConflictError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { useItem } from '@/lib/use-items';
+import { useUnsaved } from '@/lib/page-check';
 import { useWorkflow } from '@/lib/workflow';
 
 /** Which close: Complete (an optional summary and commit) or Scrap (a reason). */
@@ -47,6 +48,7 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  useUnsaved([summary, commit, reason].some((text) => text.trim() !== ''));
   const blank = kind === 'scrap' && reason.trim() === '';
   const workflow = useWorkflow();
   // An item in an archive status is closed: the menu offers neither Complete nor Scrap for it.

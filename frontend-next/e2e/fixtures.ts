@@ -220,6 +220,14 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   lifConfigExtra: ['', { option: true }],
 
   lif: async ({ page, lifTemplate, lifConfigExtra }, use, testInfo) => {
+    // A phone page shows the install hint over its foot until it is dismissed; only devices.spec.ts is about it.
+    await page.addInitScript(() => {
+      try {
+        localStorage.setItem('lif.install-hint', 'dismissed');
+      } catch {
+        // A page without storage (about:blank).
+      }
+    });
     const { lif: lifBin, lifServe, uiDir } = getBinaries();
 
     // Fresh git repo per test (needed for worktree operations)

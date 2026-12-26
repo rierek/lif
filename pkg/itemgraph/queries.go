@@ -86,7 +86,7 @@ func (r *CoreResolver) ItemIDs(ctx context.Context, filter *model.ItemFilter) ([
 func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
 	bySearch := map[string][]int{}
 	for i, filter := range filters {
-		if r.checkFilterIDs(filter) != nil {
+		if r.checkFilter(filter) != nil {
 			continue
 		}
 		var search string
@@ -120,7 +120,7 @@ func (r *CoreResolver) ItemCounts(filters []*model.ItemFilter) []*int {
 // that filter.Search was set, so the order is the search relevance order.
 func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, searched bool, err error) {
 	if filter != nil {
-		if err := r.checkFilterIDs(filter); err != nil {
+		if err := r.checkFilter(filter); err != nil {
 			return nil, false, err
 		}
 	}
@@ -136,9 +136,17 @@ func (r *CoreResolver) filtered(filter *model.ItemFilter) (items []*item.Item, s
 	return ApplyFilter(items, filter, r.Core), searched, nil
 }
 
-// checkFilterIDs answers an error naming the field and the ID for the first
-// item ID in filter that does not exist.
-func (r *CoreResolver) checkFilterIDs(filter *model.ItemFilter) error {
+// MaxSearchBytes is the longest search text a filter may carry: the cost of a
+// search grows with the number of its words.
+const MaxSearchBytes = 1024
+
+// checkFilter answers an error for a search text over MaxSearchBytes, and one
+// naming the field and the ID for the first item ID in filter that does not
+// exist.
+func (r *CoreResolver) checkFilter(filter *model.ItemFilter) error {
+	if filter != nil && filter.Search != nil && len(*filter.Search) > MaxSearchBytes {
+		return fmt.Errorf("search text has %d bytes; the limit is %d", len(*filter.Search), MaxSearchBytes)
+	}
 	known := func(field, id string) error {
 		if id == "" {
 			return nil

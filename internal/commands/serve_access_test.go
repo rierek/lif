@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -733,6 +734,9 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 	}
 	get := func(target string, mod func(*http.Request)) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("GET", "http://192.168.1.50:8080"+target, nil)
+		if strings.Contains(target, "token=") { // the printed address, which a person opens
+			req.Header.Set("Accept", "text/html")
+		}
 		if mod != nil {
 			mod(req)
 		}
@@ -752,9 +756,10 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 	t.Run("wrong credentials", func(t *testing.T) {
 		for name, mod := range map[string]func(*http.Request){
 			"bearer":          func(r *http.Request) { r.Header.Set("Authorization", "Bearer nope") },
-			"cookie":          func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "lif_token_8080", Value: "nope"}) },
+			"cookie":          func(r *http.Request) { r.AddCookie(&http.Cookie{Name: access.signIn.cookie, Value: "nope.nope"}) },
 			"query":           func(r *http.Request) { r.URL.RawQuery = "token=nope" },
-			"another port":    func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "lif_token_9090", Value: access.token}) },
+			"old cookie":      func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "lif_token_8080", Value: access.token}) },
+			"token as cookie": func(r *http.Request) { r.AddCookie(&http.Cookie{Name: access.signIn.cookie, Value: access.token}) },
 			"empty bearer":    func(r *http.Request) { r.Header.Set("Authorization", "Bearer ") },
 			"token as scheme": func(r *http.Request) { r.Header.Set("Authorization", access.token) },
 		} {
@@ -775,8 +780,8 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 		}
 	})
 
-	t.Run("printed address sets the cookie and hides the token", func(t *testing.T) {
-		rec := get("/page?item=abc&token="+access.token, nil)
+	t.Run("printed address signs in and hides the token", func(t *testing.T) {
+		rec := get("/page?item=abc&token="+access.token, func(r *http.Request) { r.AddCookie(&http.Cookie{Name: "lif_token_8080", Value: access.token}) })
 		if rec.Code != http.StatusSeeOther {
 			t.Fatalf("status %d, want 303", rec.Code)
 		}
@@ -786,12 +791,16 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 			t.Errorf("Location %q, want ./page?item=abc", loc)
 		}
 		cookies := rec.Result().Cookies()
-		if len(cookies) != 1 {
-			t.Fatalf("got %d cookies, want 1", len(cookies))
+		if len(cookies) != 2 || cookies[1].Name != "lif_token_8080" || cookies[1].MaxAge != -1 {
+			t.Fatalf("cookies %v, want the session and the end of the old cookie", cookies)
 		}
 		c := cookies[0]
-		if c.Name != "lif_token_8080" || c.Value != access.token || !c.HttpOnly || c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/" {
-			t.Errorf("cookie %+v: want name lif_token_8080, the token, HttpOnly, not Secure (no TLS), SameSite=Lax, Path=/", c)
+		if !regexp.MustCompile(`^lif_session_[0-9a-f]{8}$`).MatchString(c.Name) || !regexp.MustCompile(`^[0-9a-f]{16}\.[\w-]{43}$`).MatchString(c.Value) ||
+			strings.Contains(c.Value, access.token) || !c.HttpOnly || c.Secure || c.SameSite != http.SameSiteLaxMode || c.Path != "/" || c.MaxAge != 2592000 {
+			t.Errorf("cookie %+v: want lif_session_<hash> with <id>.<secret>, HttpOnly, not Secure (no TLS), SameSite=Lax, Path=/, 30 days", c)
+		}
+		if rec.Header().Get("Cache-Control") != "no-store" {
+			t.Error("the answer that sets the cookie may be stored")
 		}
 		if rec := get("/page", func(r *http.Request) { r.AddCookie(c) }); rec.Code != 200 {
 			t.Errorf("with the cookie: status %d, want 200", rec.Code)
@@ -825,10 +834,10 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 		}
 	})
 
-	t.Run("a query token on a mutation does not redirect", func(t *testing.T) {
+	t.Run("a query token on a mutation does not count", func(t *testing.T) {
 		req := httptest.NewRequest("POST", "http://192.168.1.50:8080/api/graphql?token="+access.token, strings.NewReader("{}"))
-		if rec := do(req); rec.Code != 200 {
-			t.Errorf("status %d, want 200", rec.Code)
+		if rec := do(req); rec.Code != 401 || len(rec.Result().Cookies()) != 0 {
+			t.Errorf("status %d, cookies %v; want 401 without one", rec.Code, rec.Result().Cookies())
 		}
 	})
 
@@ -864,16 +873,14 @@ func TestNetworkListenerRequiresTheToken(t *testing.T) {
 		}
 	})
 
-	// A page of another origin cannot use a server on the network, and
-	// nothing here is meant to change that: the preflight carries no
-	// credentials and gets 401, and the browser sends neither the cookie nor an
-	// Authorization header across origins. Only the UI the server serves works.
-	t.Run("a preflight needs the token too", func(t *testing.T) {
+	// The origin list is empty: a page of another origin cannot use a server on
+	// the network, and its preflight says so.
+	t.Run("a preflight of a foreign origin is refused", func(t *testing.T) {
 		req := httptest.NewRequest("OPTIONS", "http://192.168.1.50:8080/api/graphql", nil)
 		req.Header.Set("Origin", "http://localhost:5173")
 		req.Header.Set("Access-Control-Request-Method", "POST")
-		if rec := do(req); rec.Code != 401 {
-			t.Errorf("preflight without token: status %d, want 401", rec.Code)
+		if rec := do(req); rec.Code != 403 {
+			t.Errorf("preflight of a foreign origin: status %d, want 403", rec.Code)
 		}
 	})
 
@@ -1082,7 +1089,7 @@ func TestStartupLinesNameTheRealBindAddress(t *testing.T) {
 		}{
 			{"loopback", mustAccess(t, "127.0.0.1", false), "[lif] Agent: enabled"},
 			{"network", mustAccess(t, "0.0.0.0", false), "[lif] Agent: disabled (the server is reachable from the network): agent sessions, worktrees, file changes and the editor are off. Add --allow-remote-agent to enable them."},
-			{"network, opted in", mustAccessOpts(t, "0.0.0.0", serveOptions{allowRemoteAgent: true}), "[lif] Agent: enabled (--allow-remote-agent). WARNING: a client with the access token can run commands through agent sessions as the user running lif-serve."},
+			{"network, opted in", mustAccessOpts(t, "0.0.0.0", serveOptions{allowRemoteAgent: true}), "[lif] Agent: enabled (--allow-remote-agent). WARNING: every signed-in device can run commands through agent sessions as the user running lif-serve. After you lose one, change the token and check this machine."},
 		}
 		for _, tt := range cases {
 			lines := tt.a.startupLines(nil, machine)

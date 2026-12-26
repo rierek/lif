@@ -67,7 +67,7 @@ test.describe('live rows', () => {
     await instrument(page);
     let blockedRequests = 0;
     page.on('request', (req) => {
-      if (req.url().includes('operationName=BlockedIds')) blockedRequests++;
+      if (req.postData()?.includes('"operationName":"BlockedIds"')) blockedRequests++;
     });
     await page.goto(`${lif.baseURL}/items`);
     await expect(page.getByRole('status').filter({ hasText: /2000 items/ })).toBeVisible();

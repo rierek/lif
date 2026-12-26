@@ -28,13 +28,14 @@ import { Stack } from '@/components/ui/stack';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
+import { isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
 import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
-import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useSingleKeys } from '@/lib/single-keys';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { ConnectionNote } from '@/components/connection-note';
@@ -290,6 +291,13 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
+  // A page that ended with an edit form opens it again; the form of a new item is in the address itself.
+  const loaded = useStoreLoaded();
+  useEffect(() => {
+    if (!loaded) return;
+    const id = sheet.creating ? newId(search.parent) : top !== null && all.has(top) ? top : null;
+    if (reopens(id) && !isNew(id!)) setEditing(id);
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows
   /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
   const edit = (id: string, from?: number) => {
     if (id === top) return setEditing(id);

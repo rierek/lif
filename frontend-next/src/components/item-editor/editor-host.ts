@@ -33,7 +33,9 @@ export type HostAction =
   | { type: 'reload' }
   | { type: 'deleted' }
   /** A deleted item exists again. */
-  | { type: 'found' };
+  | { type: 'found' }
+  /** Text typed over `base` before the page ended. */
+  | { type: 'restored'; base: Version; draft: string };
 
 const GONE: HostState = { base: { body: '', etag: '' }, draft: '', conflict: false, deleted: true, unseen: false, own: [] };
 
@@ -58,6 +60,11 @@ function receive(state: HostState, item: Version, mine = false): HostState {
 
 /** `null` until the item is loaded. */
 export function reduce(state: HostState | null, action: HostAction): HostState | null {
+  if (action.type === 'restored') {
+    const restored: HostState = { base: action.base, draft: action.draft, conflict: false, deleted: false, unseen: false, own: [] };
+    // The server's version may be here already: it meets the restored text as one that arrives.
+    return state && !state.deleted ? receive(restored, state.base) : restored;
+  }
   if (action.type === 'server') {
     if (action.item.etag !== action.rowEtag) return state;
     const item = lf(action.item);

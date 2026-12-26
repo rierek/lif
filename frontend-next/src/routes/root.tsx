@@ -14,6 +14,7 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
 import { focusSearch } from '@/lib/focus-search';
+import { PageNotices } from '@/routes/page-notices';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
@@ -221,6 +222,7 @@ export function Root() {
           {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} view={shownView(router.state.location)} />}
           {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
           {copy && <copy.CopyHost />}
+          <PageNotices phone={variant === 'phone'} />
         </Suspense>
       }
     />

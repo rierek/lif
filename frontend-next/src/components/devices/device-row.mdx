@@ -1,0 +1,68 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './device-row.stories';
+
+<Meta of={Stories} />
+
+# DeviceRow
+
+## Purpose
+
+One signed-in device with the way to end it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DeviceRow["DeviceRow (Molecule)"]:::self
+  Text["Text (Atom)"]
+  Text -->|"variant=label, variant=meta"| DeviceRow
+  Timestamp["Timestamp (Atom)"]
+  Timestamp --> DeviceRow
+  DevicePanel["DevicePanel (Organism)"]
+  DeviceRow --> DevicePanel
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The last use is `now` while a page of the device is open.
+
+## Variants
+
+None.
+
+## States
+
+### Connected
+
+#### Purpose
+
+A page of the device is open.
+
+#### Preview
+
+<Canvas of={Stories.stateConnected} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+The action is a button with its own name.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

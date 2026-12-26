@@ -71,7 +71,7 @@ export function ItemEditForm({ banner, bannerFocus, facts = CALM, onShowMessage,
         </>
       }
     >
-      <ItemFormFields {...fields} saving={facts.saving} />
+      <ItemFormFields {...fields} saving={facts.saving} restored={facts.restored} />
     </Form>
   );
 }

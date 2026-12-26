@@ -1,12 +1,18 @@
 package commands
 
 import (
+	"context"
+	"log"
+	"net"
 	"net/http"
-	"strings"
+	"runtime/debug"
 	"sync"
 	"time"
 
+	"github.com/99designs/gqlgen/graphql"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/gin-gonic/gin"
+	"github.com/vektah/gqlparser/v2/ast"
 )
 
 const (
@@ -23,6 +29,11 @@ const (
 	// WebSocket endpoints. Each one holds a file descriptor and a goroutine for
 	// its whole lifetime, so an unbounded count is a way to exhaust both.
 	maxWebSocketConnections = 100
+
+	// maxSubscriptionsPerSocket caps the open subscriptions of one GraphQL
+	// WebSocket. The server recomputes each of them after every change; a page
+	// of the web UI holds three.
+	maxSubscriptionsPerSocket = 32
 )
 
 // maxBodyMiddleware bounds how much of a request body a handler can read.
@@ -37,9 +48,11 @@ func maxBodyMiddleware(limit int64) gin.HandlerFunc {
 	}
 }
 
-// connLimiter caps the number of concurrently open WebSocket connections. One
-// limiter is shared by every upgrade endpoint, because the resource they
-// compete for — this process's file descriptors — is shared too.
+// connLimiter caps a number of concurrently open things. One limiter for the
+// WebSocket connections is shared by every upgrade endpoint, because the
+// resource they compete for — this process's file descriptors — is shared too;
+// each GraphQL WebSocket has one for its subscriptions (see
+// withSubscriptionSlots).
 type connLimiter struct {
 	max  int
 	mu   sync.Mutex
@@ -91,12 +104,70 @@ func (l *connLimiter) Middleware() gin.HandlerFunc {
 	}
 }
 
-// isWebSocketUpgrade reports whether the request asks for a WebSocket upgrade.
-func isWebSocketUpgrade(r *http.Request) bool {
-	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
-		return false
+type subscriptionSlotsKey struct{}
+
+// withSubscriptionSlots gives each GraphQL WebSocket its own limiter; it runs
+// once per connection, as the InitFunc of the transport.
+func withSubscriptionSlots(ctx context.Context, _ transport.InitPayload) (context.Context, *transport.InitPayload, error) {
+	return context.WithValue(ctx, subscriptionSlotsKey{}, newConnLimiter(maxSubscriptionsPerSocket)), nil, nil
+}
+
+// limitSubscriptions refuses a subscription while its WebSocket holds
+// maxSubscriptionsPerSocket others; those go on. A subscription sent without a
+// WebSocket is refused too: gqlgen would answer a POST with the first event,
+// whenever that comes, past the limits and the removal of the device.
+func limitSubscriptions(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
+	if graphql.GetOperationContext(ctx).Operation.Operation == ast.Subscription {
+		slots, ok := ctx.Value(subscriptionSlotsKey{}).(*connLimiter)
+		if !ok {
+			return graphql.OneShot(graphql.ErrorResponse(ctx, "a subscription needs a WebSocket"))
+		}
+		if !slots.acquire() {
+			return graphql.OneShot(graphql.ErrorResponse(ctx, "this connection holds %d subscriptions, the most it may have", maxSubscriptionsPerSocket))
+		}
+		context.AfterFunc(ctx, slots.release) // the context ends with the subscription
 	}
-	return strings.Contains(strings.ToLower(r.Header.Get("Connection")), "upgrade")
+	return next(ctx)
+}
+
+// isWebSocketUpgrade reports whether the request may become a WebSocket: it
+// has an Upgrade header, whatever that holds. The WebSocket libraries accept
+// more spellings of the handshake than one check here could follow, and a
+// socket the guards take for a plain request would escape the limits and the
+// removal of its device.
+func isWebSocketUpgrade(r *http.Request) bool {
+	return len(r.Header.Values("Upgrade")) > 0
+}
+
+type netConnKey struct{}
+
+// endedSocketGrace is how long the client of an ended WebSocket has to answer
+// the close, before its connection is cut.
+const endedSocketGrace = 500 * time.Millisecond
+
+// endable gives the handler of a WebSocket a context that end cancels, and
+// cuts the connection of a client that does not close it in time.
+func endable(r *http.Request) (_ *http.Request, end func()) {
+	ctx, cancel := context.WithCancel(r.Context())
+	return r.WithContext(ctx), func() {
+		cancel()
+		if conn, ok := ctx.Value(netConnKey{}).(net.Conn); ok {
+			time.AfterFunc(endedSocketGrace, func() { _ = conn.Close() })
+		}
+	}
+}
+
+// recoverPanic answers a handler that panicked with 500 and logs where. Unlike
+// gin.Recovery it never logs the request headers: they carry the session
+// cookie.
+func recoverPanic(c *gin.Context) {
+	defer func() {
+		if reason := recover(); reason != nil {
+			log.Printf("[lif] panic in %s %q: %v\n%s", c.Request.Method, c.Request.URL.Path, reason, debug.Stack())
+			c.AbortWithStatus(http.StatusInternalServerError)
+		}
+	}()
+	c.Next()
 }
 
 // newHTTPServer builds the server with the timeouts and header limit the
@@ -109,6 +180,9 @@ func newHTTPServer(addr string, handler http.Handler) *http.Server {
 		WriteTimeout:   15 * time.Second,
 		IdleTimeout:    60 * time.Second,
 		MaxHeaderBytes: maxHeaderBytes,
+		ConnContext: func(ctx context.Context, conn net.Conn) context.Context {
+			return context.WithValue(ctx, netConnKey{}, conn)
+		},
 	}
 }
 

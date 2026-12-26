@@ -55,7 +55,7 @@ test.describe('live store', () => {
     page.on('websocket', (ws) => ws.on('framereceived', (f) => frames.push(String(f.payload))));
     const bodyRequests: string[] = [];
     page.on('request', (r) => {
-      if (r.url().includes('operationName=ItemBody')) bodyRequests.push(r.url());
+      if (r.postData()?.includes('"operationName":"ItemBody"')) bodyRequests.push(r.url());
     });
 
     await page.goto(`${lif.baseURL}/items`);

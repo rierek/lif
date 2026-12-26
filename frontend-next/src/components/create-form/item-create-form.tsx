@@ -106,6 +106,7 @@ export function ItemCreateForm({ label, prefix, onPrefixChange, prefixError, fac
       }
     >
       <ItemFormFields
+        restored={facts.restored}
         key={round}
         {...fields}
         status={fields.values.status}

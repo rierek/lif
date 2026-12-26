@@ -1,4 +1,6 @@
 import { useContext, useEffect } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { Smartphone } from 'lucide-react';
 import { THEME_CHOICES, useThemeChoice, writeThemeChoice, type ThemeChoice } from '@/components/theme-control/theme-store';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
@@ -22,6 +24,7 @@ type AppSettingsPopupProps = {
  * for single-key shortcuts; they only store the choice. "Keys and legend" opens the help dialog.
  */
 export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
+  const router = useRouter();
   const theme = useThemeChoice(THEME.storageKey);
   const coloured = useColouredTypeIcons();
   const singleKeys = useSingleKeys();
@@ -46,6 +49,9 @@ export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
         Single-key shortcuts
       </DropdownMenuCheckboxItem>
       <DropdownMenuSeparator />
+      <DropdownMenuItem glyph={Smartphone} onClick={() => void router.navigate({ to: '/devices' })}>
+        Devices
+      </DropdownMenuItem>
       {/* After the menu is gone and the cog has the focus back: the dialog returns it there. */}
       <DropdownMenuItem keys="?" keyHint={singleKeys ? '?' : undefined} onClick={() => setTimeout(openHelp, 50)}>
         Keys and legend

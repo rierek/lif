@@ -70,7 +70,7 @@ The first line is the address the listener really got [9a66]. With `--host 0.0.0
 
 ```text
 [lif] Listening on [::]:8080 (ALL network interfaces: reachable from the network)
-[lif] WARNING: anyone who can reach this port and has the access token can read and change items and run agent sessions as the user running lif-serve. There is no TLS, so the token travels in clear text. Prefer the default loopback address with an SSH tunnel or a VPN.
+[lif] WARNING: anyone who can reach this port and has the access token can read and change items. There is no TLS, so the token travels in clear text. Prefer the default loopback address with an SSH tunnel or a VPN.
 [lif] Access token: <token>
 [lif] Open the UI: http://192.168.1.50:8080/?token=<token>
 [lif] GraphQL Playground: http://192.168.1.50:8080/playground?token=<token>
@@ -86,7 +86,7 @@ Behind a proxy (`--public-url https://box.tailnet.ts.net/lif` on loopback) the s
 ```text
 [lif] Listening on 127.0.0.1:8080 (loopback only: reachable from this machine only)
 [lif] Access: token required (--require-token or --public-url)
-[lif] WARNING: anyone who can reach this port and has the access token can read and change items and run agent sessions as the user running lif-serve. Prefer the default loopback address with an SSH tunnel or a VPN.
+[lif] WARNING: anyone who can reach this port and has the access token can read and change items. Prefer the default loopback address with an SSH tunnel or a VPN.
 [lif] Access token: <token>
 [lif] Open the UI: https://box.tailnet.ts.net/lif/?token=<token>
 [lif] GraphQL Playground: https://box.tailnet.ts.net/lif/playground?token=<token>
@@ -113,16 +113,47 @@ What may use the server depends on the address it listens on.
 
 **Beyond loopback** a script can send any header, so the checks above prove nothing against it. The server asks for the access token instead:
 
-- Every request needs the token, the UI and the playground included: as `Authorization: Bearer <token>` for scripts, or in the cookie `lif_token_<port>` for the browser. Without it the answer is 401.
-- Open the address printed at startup once (`http://<address>:<port>/?token=<token>`). The server sets the cookie (`HttpOnly`, `SameSite=Lax`, until the browser closes; `Secure` under TLS or an `https://` `--public-url`) and answers 303 with `Location: ./`, which leads to the same page without the token, also under a path prefix a proxy removes. The token is new on every start, unless `--token-file` or `LIF_SERVE_TOKEN` brings one (see [Starting the server](#starting-the-server)). It is in the server log, so protect the log like a password. The cookie name carries the port (`lif_token_<port>`), so servers on one host do not mix.
+- A script sends the token with every request, as `Authorization: Bearer <token>`. A browser signs in once and gets a session of its own, in the cookie `lif_session_<hash of the store>`; the cookie never holds the token. See [Sign-in and devices](#sign-in-and-devices).
+- Without a sign-in a browser that opens a page gets the sign-in page, and lands on the page it asked for afterwards. Everything else answers 401. Six paths answer without a sign-in: `/signin`, `/manifest.webmanifest` and the four icons under `/icons/` that a phone reads for its home screen.
+- Open the address printed at startup once (`http://<address>:<port>/?token=<token>`). The server signs the browser in as a manager and answers 303 with `Location: ./`, which leads to the same page without the token, also under a path prefix a proxy removes. `?token=` works only for a GET of a page that accepts `text/html`, as a browser sends it: for a script, under `/api/`, on a WebSocket and with any other method the answer is 401. The token is new on every start, unless `--token-file` or `LIF_SERVE_TOKEN` brings one (see [Starting the server](#starting-the-server)). It is in the server log, so protect the log like a password.
 - The `Host` header does not matter there: the token is the protection.
 - The origin check still applies to requests that change state, and the UI the server serves passes it as its own origin: open `http://192.168.1.50:8080/?token=<token>` and no `--cors-origin` is needed.
-- A page of another origin cannot use a server on the network, and that is by design. Its preflight carries no credentials and gets 401, and a browser sends neither the cookie nor an `Authorization` header across origins. Only the UI the server serves, and scripts that send the Bearer header, work.
+- A page of another origin can use a server on the network only when `--cors-origin` lists its origin and it knows the token. The server answers its preflight without a token and allows the header `Authorization`; the request itself needs `Authorization: Bearer <token>`. The preflight of any other origin gets 403. The answers allow no cookies, so a page of another origin cannot read them with the sign-in of the browser. The cookie itself does not know ports: a browser sends it to every port of the host name (see [Remote access](../remote-access/#an-own-port-for-a-phone)).
 - `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. `--allow-remote-terminal` turns the terminal on; the token is still required.
 - The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. `--allow-remote-agent` turns it on; the token is still required.
-- **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the token cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
+- **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the session cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
 - **Behind a proxy.** A proxy connects from loopback, so on its own the server sees only local clients. Two flags make it safe. `--require-token` asks for the token on loopback. `--public-url <url>` also names the address clients use: the server adds its origin (`scheme://host[:port]`) to the origin list, which is also the list of host names it answers to, builds the links in the log and the playground endpoint from it, and sets `Secure` on the cookie when the URL is `https://`.
 - **A forwarded request without the flag.** On loopback without a token, a request that carries one of the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` or `Tailscale-User-Login` gets 403 `this request came through a proxy, but lif-serve runs without an access token. Start it with --public-url <url> or --require-token.` Measured: Caddy (`reverse_proxy`) and `tailscale serve` send such a header. nginx adds none by default, so the server cannot detect it: with nginx the flag is mandatory, not a safety net. Tools that connect to loopback directly (`curl`, the UI dev server of the frontend) send none of these headers and keep working.
+
+### Sign-in and devices
+
+A server that asks for the token keeps a list of the browsers that signed in, its devices.
+
+- **Manager.** A browser that signed in with the access token, by the printed address or on the sign-in page. It may pair and remove devices. A script with `Authorization: Bearer` counts as one.
+- **Paired device.** A browser that signed in with a pairing code. It can do all else a manager can, but it sees only itself in the list and can only sign itself out. So a stolen phone cannot let in another device. **Exception:** with `--allow-remote-terminal` or `--allow-remote-agent` a paired device can do everything the account that runs `lif-serve` can. It can read the token file, change the device list or leave a program running, so its removal is not enough: change the token too, and check the machine.
+- **Pairing code.** Eight digits, valid once and for five minutes. A new code ends the one before, and so does the removal of the device that asked for it. Five wrong tries end it too; whoever reaches the sign-in page can do that and hold up pairing, but not the sign-in with the access token. The link `/signin?code=<code>` only fills the field; the code is used when the form is sent.
+- **Lifetime.** A device stays signed in for 30 days after its last use. Every page, every request and an open page count as a use. The list holds 100 devices; for one more, managers that were never used after their sign-in go first, then the longest unused device.
+- **Removal.** The device is taken out of the file first, then its WebSockets end within a second and its next request gets 401.
+- **Storage.** With `--token-file` or `LIF_SERVE_TOKEN` the list survives a restart and a change of the port. It lies in `~/.lif/devices/<hash of the store>.json` with mode 0600, never in the project, and holds hashes, not the secrets. A file that other users can read stops the start. With a random token the list is in memory only and ends with the process. So it is without a home folder that the server can write to; the log says that then. Such a run does not read the list of earlier runs: those devices are not shown and not signed in, but not removed either. They are back when the server starts with the file and the same token again, so remove a lost device then, or change the token.
+- **Sign everyone out.** Change the token (delete the token file and restart), or delete the device file. A start with another token drops the devices of the old one for good. Adding or removing `--allow-remote-terminal` or `--allow-remote-agent` changes the token too, so every device pairs again and no phone gains a shell silently.
+- **Two servers on one store.** With the same token they share the devices; a removal at one ends the sockets at the other within a minute. With two tokens each start signs the devices of the other out, and one browser cannot stay signed in at both under one host name. Give them the same token file and the same remote flags.
+
+| Request | Who | Answer |
+|---|---|---|
+| `GET /signin[?code=<code>]` | anyone | the sign-in page; 303 to the start page when signed in |
+| `POST /signin` | anyone, own origin | form with `code` (pairing code or access token), `name`, `next`; 303 with the cookie, or 401 |
+| `POST /signout` | a device | 303, the device is removed |
+| `GET /api/devices` | signed in | `access`, `canManage`, `persistent` and `devices`; a paired device gets only itself |
+| `DELETE /api/devices/<id>` | a manager, or the device itself | 204, 403, 404; 500 when the file cannot be written, and then nothing is removed |
+| `POST /api/pairing-code` | a manager | 201 with `code`, `url`, `expires` and `expiresIn` (seconds); `url` is empty when the server does not know its address |
+| `GET /api/pairing-code` | a manager | `state`: `none`, `waiting`, `used` (with `device`), `locked` or `expired` |
+| `DELETE /api/pairing-code` | a manager | 204, the code stops working |
+
+On a server without a token `/signin` leads to the start page, `access` is `open` and the list is empty.
+
+### Content security policy
+
+A page of the new web UI comes with a `Content-Security-Policy`: scripts run only from the server itself, so markup in an item file cannot run one, and no other page can show lif in a frame. Pictures, media and PDF files may come from any host, after the click that loads them. The Svelte UI and the playground, which loads its scripts from a CDN, get no policy.
 
 ## Routes
 
@@ -131,10 +162,11 @@ What may use the server depends on the address it listens on.
 | `/api/graphql` | GraphQL over WebSocket, OPTIONS, GET, POST. See [GraphQL](../graphql/). |
 | `/playground` | GraphQL Playground. Loads GraphiQL from a CDN, so it needs internet access. |
 | `/api/attachments/:beanId/:filename` | Image attachments of the agent chat. `:beanId` is the item ID. |
+| `/signin`, `/signout`, `/api/devices`, `/api/pairing-code` | See [Sign-in and devices](#sign-in-and-devices). |
 | `/api/terminal` | WebSocket terminal. Starts `$SHELL` (else `/bin/sh`). Needs an `Origin` header. Off when the server listens beyond loopback or asks for a token (`--require-token`, `--public-url`), unless `--allow-remote-terminal` is given. |
 | everything else | The embedded single-page app. A path that names a file gets that file. A path with a `.` that matches no file (a missing `.js` or `.css`) gets a plain 404. A path without `.` gets the prerendered page when `<path>.html` exists (`/planning`), else `index.html`. The page refers to its scripts and to the API by relative paths, so the UI works under a path prefix that a proxy removes before it forwards the request (see [Remote access](../remote-access/)). |
 
-Limits: request body 10 MB, 100 concurrent WebSocket upgrades (then 503), read and write timeout 15 s, idle timeout 60 s. `/api/graphql` has no write timeout: hooks and gates run synchronously inside a mutation, and an after hook can take longer than 15 s. `/api/graphql` subscriptions and `/api/terminal` share the 100 WebSocket slots.
+Limits: request body 10 MB, 100 concurrent WebSocket upgrades (then 503), 32 open subscriptions per GraphQL WebSocket (the next one fails, the others go on; a subscription without a WebSocket is refused), 200 filters per `itemCountsChanged`, 1,024 bytes per search text, read and write timeout 15 s, idle timeout 60 s. `/api/graphql` has no write timeout: hooks and gates run synchronously inside a mutation, and an after hook can take longer than 15 s. `/api/graphql` subscriptions and `/api/terminal` share the 100 WebSocket slots.
 
 ## Web UI
 

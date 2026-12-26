@@ -3,6 +3,7 @@ import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Ve
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError, PartialWriteError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
+import { type ItemCopy, readCopy, useFormCopy } from '@/lib/form-copy';
 import { addNotice } from '@/lib/notices';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { toLf, withEndings } from '@/lib/line-endings';
@@ -32,6 +33,8 @@ export interface ItemEdit {
     remove: (key: string, stored: boolean) => void;
     keep: (key: string, stored: string | undefined) => void;
   };
+  /** The form holds what it held when the page ended. */
+  restored: boolean;
   /** A save runs. */
   saving: boolean;
   /** A way out waits for the write that runs. */
@@ -91,6 +94,8 @@ export interface ItemEdit {
   dismiss: () => void;
 }
 
+/** A create of the new parent without an answer may have written it: sending it again could create it twice. */
+const parentMayExist = (title: string) => `No answer from the server. “${title}” may exist already: pick it from the list, or create it again.`;
 /** A way out waits this long for the answer of a write before it asks. */
 const ANSWER_MS = 10_000;
 /** The reducer of the description, which also forgets it when the form closes. */
@@ -119,6 +124,9 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   // The editor works with LF only: each version's own text, by its LF form, gives the untouched lines their endings back.
   const raws = useRef(new Map<string, string>());
   const [saved, setSaved] = useState(false);
+  const [restored, setRestored] = useState(false);
+  // A new parent whose create got no answer, until another parent is chosen.
+  const [mayExist, setMayExist] = useState<string | null>(null);
   const [attention, setAttention] = useState(0);
   const [added, setAdded] = useState<readonly string[]>([]);
   // The typed values of removed keys, for their Undo.
@@ -135,6 +143,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setWanted(null);
     setAsking(null);
     setSaved(false);
+    setRestored(false);
+    setMayExist(null);
     setAdded([]);
     removed.current = new Map();
     dispatch({ type: 'closed' });
@@ -180,9 +190,31 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     stayed: () => host.current.stayed()
   });
 
+  const name = useRef(id);
+  if (write.row) name.current = write.row.title;
+  // A parent that may exist is kept too: a reload aborts the create before the page says so.
+  const copy = useFormCopy<ItemCopy>(id, editing, dirty || (editing && mayExist !== null), () => {
+    const draft = itemWriter.draft(id);
+    const { body: _, ...patch } = draft?.patch ?? {};
+    return { title: name.current, baseEtag: draft?.baseEtag ?? '', patch, text: textDirty ? { base: text.base, draft: text.draft } : null, newParent, mayExist: saving && newParent ? newParent.title : mayExist, added };
+  });
+
   useEffect(() => {
     if (!editing) return;
     kept.current = false;
+    // The page ended with this form open: what it held comes back. Without the row there is nothing to put it on.
+    const stored = itemWriter.version(id) === undefined ? undefined : readCopy<ItemCopy>(id);
+    if (stored) {
+      if (Object.keys(stored.patch).length > 0) itemWriter.restore(id, stored.patch, stored.baseEtag);
+      if (stored.mayExist !== null) {
+        setMayExist(stored.mayExist);
+        setError(parentMayExist(stored.mayExist));
+        setAttention((n) => n + 1);
+      } else setNewParent(stored.newParent);
+      setAdded(stored.added);
+      if (stored.text) dispatch({ type: 'restored', ...stored.text });
+      setRestored(true);
+    }
     return () => {
       if (!kept.current) itemWriter.dismiss(id);
       dispatch({ type: 'closed' });
@@ -190,6 +222,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   }, [editing, id]);
 
   const leave = (keepChange: boolean) => {
+    copy.drop();
     kept.current = keepChange;
     holding.current = false;
     if (!keepChange) write.reload();
@@ -198,6 +231,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     setUnanswered(false);
     setAsking(null);
     setSaved(false);
+    setRestored(false);
+    setMayExist(null);
     setAdded([]);
     removed.current.clear();
     dispatch({ type: 'closed' });
@@ -287,7 +322,8 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
           if (!(failure instanceof NoAnswerError)) throw failure;
           // Sending it again could create it twice: the person looks, then picks or creates it.
           setNewParent(null);
-          throw new Error(`No answer from the server. “${newParent.title}” may exist already: pick it from the list, or create it again.`);
+          setMayExist(newParent.title);
+          throw new Error(parentMayExist(newParent.title));
         });
         created = `The new parent “${newParent.title}” (${made.id}) was created`;
         setNewParent(null);
@@ -337,6 +373,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
         return false;
       }
       setAdded((all) => all.filter((key) => !keys.includes(key))); // stored keys now
+      setRestored(false);
       if (stay || changes.current !== sent) {
         kept.current = false;
         setSaved(changes.current === sent);
@@ -389,12 +426,16 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     shownText: (value) => dispatch({ type: 'shown', value }),
     gone: () => dispatch({ type: 'deleted' }),
     saved,
+    restored,
     attention,
     error,
     asking: inFlight ? (slow && (wanted !== null || answer !== null) ? 'unanswered' : null) : (asking ?? (answer ? 'navigation' : null)),
     change(patch) {
       touch();
-      if (patch.parent !== undefined) setNewParent(null);
+      if (patch.parent !== undefined) {
+        setNewParent(null);
+        setMayExist(null);
+      }
       // Taking out a link the server's refusal names takes its message along.
       const unlinked = [...(patch.removeBlockedBy ?? []), ...(patch.removeBlocking ?? [])];
       if (unlinked.some((other) => error?.includes(other))) setError(null);
@@ -402,6 +443,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     },
     createParent(title, type) {
       touch();
+      setMayExist(null);
       setNewParent({ title, type });
     },
     showMessage: () => setAttention((n) => n + 1),

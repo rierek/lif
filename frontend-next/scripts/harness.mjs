@@ -34,13 +34,13 @@ export function buildBinaries(dir) {
  * stays silent for `timeoutMs` or answers no request.
  * @param {string} lifServe
  * @param {string[]} args
- * @param {{ cwd: string, port?: number, timeoutMs?: number }} opts
+ * @param {{ cwd: string, port?: number, timeoutMs?: number, env?: Record<string, string> }} opts
  */
 export async function startServe(lifServe, args, opts) {
   const timeoutMs = opts.timeoutMs ?? 20_000;
   const server = spawn(lifServe, ['--port', String(opts.port ?? 0), ...args], {
     cwd: opts.cwd,
-    env: { ...process.env, GIN_MODE: 'release' },
+    env: { ...process.env, GIN_MODE: 'release', ...opts.env },
     stdio: 'pipe'
   });
   let out = '';
@@ -73,7 +73,9 @@ export async function startServe(lifServe, args, opts) {
     const deadline = Date.now() + 10_000;
     for (;;) {
       try {
-        if ((await fetch(`http://127.0.0.1:${port}/`)).ok) return { server, port };
+        // A server that asks for a token answers 401, which is an answer too.
+        const { ok, status } = await fetch(`http://127.0.0.1:${port}/`);
+        if (ok || status === 401) return { server, port };
       } catch {
         // not accepting yet
       }

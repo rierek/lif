@@ -1,0 +1,54 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './external-link.stories';
+
+<Meta of={Stories} />
+
+# ExternalLink
+
+## Purpose
+
+A link that leaves the app.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ExternalLink["ExternalLink (Atom)"]:::self
+  DevicePanel["DevicePanel (Organism)"]
+  ExternalLink --> DevicePanel
+  EmptyState["EmptyState (Molecule)"]
+  ExternalLink --> EmptyState
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It opens in a new tab, so that the app and a half-typed text stay.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A native link, at least as high as a control under a coarse pointer.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -118,6 +118,9 @@ func tokenRouter(a serveAccess) *gin.Engine {
 
 func tokenGet(router http.Handler, target string, mod func(*http.Request)) *httptest.ResponseRecorder {
 	req := httptest.NewRequest("GET", "http://127.0.0.1:8080"+target, nil)
+	if strings.Contains(target, "token=") { // the printed address, which a person opens
+		req.Header.Set("Accept", "text/html")
+	}
 	if mod != nil {
 		mod(req)
 	}
@@ -126,10 +129,12 @@ func tokenGet(router http.Handler, target string, mod func(*http.Request)) *http
 	return rec
 }
 
-// A restart with the same token file gives the same token, so the cookie a
-// browser got from the first start still opens the server.
+// A restart with the same token file gives the same token and the same device
+// list, so the session a browser got from the first start still opens the
+// server.
 func TestPersistentTokenKeepsTheBrowserSession(t *testing.T) {
-	opts := serveOptions{requireToken: true, tokenFile: filepath.Join(t.TempDir(), "token")}
+	t.Setenv("HOME", t.TempDir())
+	opts := serveOptions{requireToken: true, tokenFile: filepath.Join(t.TempDir(), "token"), storeRoot: t.TempDir()}
 
 	first := mustAccessOpts(t, "127.0.0.1", opts)
 	rec := tokenGet(tokenRouter(first), "/page?token="+first.token, nil)
@@ -220,13 +225,23 @@ func TestFilesOnlyIgnoresTheAllowFlagsForTheToken(t *testing.T) {
 	}
 }
 
-// A remote files-only server does not claim that a token holder can run agent
-// sessions.
-func TestFilesOnlyWarningNamesNoAgentSessions(t *testing.T) {
-	a := mustAccessOpts(t, "10.0.0.9", serveOptions{filesOnly: true})
-	log := strings.Join(a.startupLines(nil, nil), "\n")
-	if !strings.Contains(log, "has the access token can read and change items.") || strings.Contains(log, "run agent sessions") {
-		t.Errorf("files-only warning:\n%s", log)
+// The token warning claims agent sessions only where a token holder can run
+// them.
+func TestTokenWarningNamesAgentSessionsOnlyWhenServed(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		opts serveOptions
+		want bool
+	}{
+		{"plain", serveOptions{}, false},
+		{"terminal only", serveOptions{allowRemoteTerminal: true}, false},
+		{"agent", serveOptions{allowRemoteAgent: true}, true},
+		{"files-only", serveOptions{filesOnly: true, allowRemoteAgent: true}, false},
+	} {
+		log := strings.Join(mustAccessOpts(t, "10.0.0.9", tt.opts).startupLines(nil, nil), "\n")
+		if !strings.Contains(log, "has the access token can read and change items") || strings.Contains(log, "run agent sessions") != tt.want {
+			t.Errorf("%s: warning names agent sessions, want %v:\n%s", tt.name, tt.want, log)
+		}
 	}
 }
 

@@ -26,6 +26,8 @@ flowchart LR
   LoadFailed["LoadFailed (Molecule)"]:::self
   Button["Button (Atom)"]
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
+  PageNotice["PageNotice (Molecule)"]
+  PageNotice -->|"danger=true, role=alert"| LoadFailed
   Items["Items (Page)"]
   LoadFailed --> Items
   Root["Root (Page)"]

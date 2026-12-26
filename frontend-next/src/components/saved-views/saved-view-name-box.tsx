@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { useUnsaved } from '@/lib/page-check';
 import { cn } from '@/lib/utils';
 
 export interface SavedViewNameBoxProps {
@@ -29,6 +30,7 @@ export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off,
   const [problem, setProblem] = useState<string>();
   const [pending, setPending] = useState(false);
   const disabled = pending || off !== null;
+  useUnsaved(name.trim() !== '' && name.trim() !== initial);
   const submit = async () => {
     if (disabled) return;
     setPending(true);

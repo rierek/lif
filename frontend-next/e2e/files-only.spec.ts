@@ -19,7 +19,7 @@ function watchOperations(page: Page): string[] {
   };
   page.on('request', (req) => {
     if (!new URL(req.url()).pathname.endsWith('/api/graphql')) return;
-    take(req.method() === 'GET' ? new URL(req.url()).searchParams.get('query') ?? undefined : req.postDataJSON()?.query);
+    take(req.postDataJSON()?.query);
   });
   page.on('websocket', (ws) =>
     ws.on('framesent', ({ payload }) => {

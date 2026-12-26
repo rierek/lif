@@ -2,6 +2,7 @@ package itemgraph
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
@@ -72,5 +73,25 @@ func TestItemsSearchKeepsTheIDFirst(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].ID != "zz99" {
 		t.Errorf("Items = %v, want zz99 first", got)
+	}
+}
+
+// A search text over the limit is refused by name; one at the limit is not.
+func TestSearchTextHasALimit(t *testing.T) {
+	r := newTestResolver(t)
+	ctx := context.Background()
+	at, over := strings.Repeat("a", MaxSearchBytes), strings.Repeat("a", MaxSearchBytes+1)
+	if _, err := r.Items(ctx, &model.ItemFilter{Search: &at}); err != nil {
+		t.Errorf("Items with %d bytes: %v", len(at), err)
+	}
+	if _, err := r.Items(ctx, &model.ItemFilter{Search: &over}); err == nil || !strings.Contains(err.Error(), "1024") {
+		t.Errorf("Items over the limit: error %v, want one that names 1024", err)
+	}
+	if _, err := r.ItemIDs(ctx, &model.ItemFilter{Search: &over}); err == nil || !strings.Contains(err.Error(), "1024") {
+		t.Errorf("ItemIDs over the limit: error %v, want one that names 1024", err)
+	}
+	counts := r.ItemCounts([]*model.ItemFilter{{Search: &over}, {}})
+	if counts[0] != nil || counts[1] == nil {
+		t.Errorf("ItemCounts = %v, want nil for the refused text and a number for the other filter", counts)
 	}
 }

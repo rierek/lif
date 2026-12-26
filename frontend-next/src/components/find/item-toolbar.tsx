@@ -9,6 +9,7 @@ import { Stack } from '@/components/ui/stack';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
+import { useSlow } from '@/lib/use-slow';
 
 export interface ItemToolbarProps {
   /** The data view state the toolbar edits: search, facets, sort, Ready and scope. */
@@ -23,6 +24,8 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
+  /** The server has not answered the search yet: after a second the count says that it searches, not the old or unfiltered numbers. */
+  pending?: boolean;
   /** The server refused the search or filter. The toolbar says so in its own words, never the server's. */
   error: string | undefined;
   /** With `error`: the list still shows an earlier result of the server; without it nothing narrowed the list. */
@@ -85,7 +88,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -99,7 +102,11 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
-  const labels = useMemo(() => labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), [filtered, relevance, unit, state.sort]);
+  const searching = useSlow(pending);
+  const labels = useMemo(
+    () => ({ ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), ...(searching && { result: () => 'Searching…' }) }),
+    [filtered, relevance, unit, state.sort, searching]
+  );
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
     if (typed) {

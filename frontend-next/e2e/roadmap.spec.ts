@@ -16,6 +16,17 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('roadmap', () => {
+  test('does not say that everything is done while an item outside the lines is open', async ({ lif, app, page }) => {
+    const line = await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    await lif.create('Old Work', { type: 'task', status: 'completed', parent: line });
+    const loose = await lif.create('Loose Work', { type: 'task', status: 'todo' });
+    await app.goto('/items?view=roadmap');
+    await expect(app.roadmap.row('Unscheduled')).toBeVisible();
+    await expect(page.getByTestId('all-done')).toHaveCount(0);
+
+    lif.run(['update', loose, '--status', 'completed']);
+    await expect(page.getByTestId('all-done')).toBeVisible({ timeout: 15_000 });
+  });
   test('the active line opens with its active epic; the closed line waits in its group; the done count is in the row', async ({ lif, app, page }) => {
     await seed(lif);
     await app.goto('/items?view=roadmap');

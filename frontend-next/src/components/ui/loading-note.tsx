@@ -1,8 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Text } from '@/components/ui/text';
+import { SLOW_MS } from '@/lib/use-slow';
 
-/** A wait that is shorter than this says nothing; the content only appears. */
-const SLOW_MS = 1000;
 /** What the note that just left was showing: the note that takes its place (code, then data) goes on at once, without a blink. */
 let left: string | undefined;
 

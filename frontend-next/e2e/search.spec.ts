@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { ItemToolbarPage, refuseSearch } from './pages';
+import { holdFeed, ItemToolbarPage, refuseSearch } from './pages';
 import { instrument } from './perf';
 
 const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
@@ -9,6 +9,22 @@ const shown = (page: Page) => find(page).count();
 const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('search', () => {
+  test('says that it searches while the server has not answered, and not before a second', async ({ page, lif }) => {
+    await lif.create('Needle');
+    await lif.create('Hay');
+    const feed = await holdFeed(page);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(row(page, /Hay/)).toBeVisible();
+
+    feed.hold();
+    await (await find(page).openSearch()).fill('needle');
+    // A quick answer must not flicker: at first the count stays.
+    await page.waitForTimeout(600);
+    await expect(shown(page)).not.toHaveText('Searching…');
+    await expect(shown(page)).toHaveText('Searching…');
+    feed.release();
+    await expect(shown(page)).toHaveText('1 of 2');
+  });
   test('narrows to the server result, follows live changes and shows all again when cleared', async ({ page, lif }) => {
     const hay = await lif.create('Hay');
     await lif.create('Needle one');

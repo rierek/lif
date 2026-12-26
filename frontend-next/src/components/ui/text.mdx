@@ -97,13 +97,13 @@ flowchart LR
   ItemRoadmap["ItemRoadmap (Organism)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
-  Text -->|"variant=id"| ItemRow
+  Text -->|"variant=id, keepEnd=true"| ItemRow
   ItemSideSheet["ItemSideSheet (Organism)"]
   Text -->|"variant=description, variant=body, role=status"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
   Text -->|"variant=meta"| ItemsList
   ItemTable["ItemTable (Organism)"]
-  Text -->|"variant=id, tone=dim, truncate=true"| ItemTable
+  Text -->|"variant=id, tone=dim, keepEnd=true"| ItemTable
   ItemWaves["ItemWaves (Organism)"]
   Text -->|"variant=title, truncate=true, variant=body"| ItemWaves
   LaneHead["LaneHead (Molecule)"]
@@ -175,6 +175,7 @@ flowchart LR
 
 - Text roles come from type tokens (heading, description, id, ...); no role-specific atoms such as IdText (owner, 2026-12-19). IdText merged into `variant="id"`.
 - `truncate` makes the text fill its cell on one line and end in an ellipsis (a long ID in the Items table); it comes with a `title` that holds the whole text (beans-rc65).
+- `keepEnd` is for an ID in a narrow column (Items table, Roadmap): it cuts the end of the prefix and keeps the part after the last hyphen (beans-ti09). `CopyButton` uses the same split (`splitId`). An ID that fits looks as without it.
 
 ### Information
 

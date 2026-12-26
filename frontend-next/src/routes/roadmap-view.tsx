@@ -77,7 +77,8 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
     return true;
   };
 
-  const allDone = !model.open.length && model.groups.some((g) => g.status !== null) && !hideDone;
+  // Done means no open item at all, in a line or outside of one (Unscheduled).
+  const allDone = !hideDone && model.rows.length > 0 && model.rows.every((row) => workflow.status(row.status).archive);
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (

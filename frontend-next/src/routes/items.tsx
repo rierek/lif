@@ -373,6 +373,7 @@ export function ItemsPage() {
               unit={board ? 'card' : undefined}
               defaultOrder={archive ? ARCHIVE_ORDER : roadmap ? ROADMAP_ORDER : FLAT_ORDER}
               relevance={!roadmap && !board && state.search.trim() !== ''}
+              pending={found.pending}
               error={found.error}
               // An ID set was answered before: the list still shows it under the refusal.
               kept={found.ids !== undefined}

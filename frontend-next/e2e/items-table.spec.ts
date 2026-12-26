@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
@@ -254,5 +254,58 @@ test.describe('items table', () => {
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+test.describe('long IDs and titles', () => {
+  const PREFIX = 'harbor-ledger-';
+  const longPrefix = (projectDir: string) => {
+    const config = join(projectDir, '.lif.yml');
+    writeFileSync(config, readFileSync(config, 'utf-8').replace(/^(\s*prefix:).*$/m, `$1 ${PREFIX}`));
+  };
+
+  test('an ID wider than its column loses the end of its prefix, never the part after it; the whole ID stays for copy and screen readers', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the phone list hides the ID column');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    longPrefix(lif.projectDir);
+    const line = await lif.create('Long Line', { type: 'milestone', status: 'in-progress' });
+    const id = await lif.create('Long task', { type: 'task', status: 'todo', parent: line });
+    expect(id.startsWith(PREFIX)).toBe(true);
+
+    for (const view of ['', '?view=roadmap']) {
+      await page.goto(`${lif.baseURL}/items${view}`);
+      const row = page.getByRole('row', { name: /Long task/ });
+      const cell = row.getByRole('gridcell').filter({ hasText: id });
+      await expect(cell).toHaveAccessibleName(id);
+      const cut = await cell.evaluate((el) => {
+        const head = el.querySelector<HTMLElement>('[aria-hidden] > span')!;
+        const tail = head.nextSibling!;
+        const last = document.createRange();
+        last.selectNodeContents(tail);
+        getSelection()!.selectAllChildren(el);
+        const copied = getSelection()!.toString();
+        getSelection()!.removeAllRanges();
+        return { copied, headCut: head.scrollWidth > head.clientWidth, tail: tail.textContent, past: last.getBoundingClientRect().right - el.getBoundingClientRect().right };
+      });
+      expect(cut.headCut, view).toBe(true);
+      expect(cut.tail).toBe(id.slice(id.lastIndexOf('-')));
+      expect(cut.past, view).toBeLessThanOrEqual(0.5);
+      expect(cut.copied, view).toBe(id);
+    }
+  });
+
+  test('in a list up to 412 px wide the title has at least 60 % of the row', async ({ page, lif }) => {
+    await lif.create('A title that is long enough to be cut by any column beside it in a narrow list', { status: 'todo', type: 'task' });
+    for (const width of [360, 412, 440]) {
+      await page.setViewportSize({ width, height: 915 });
+      await page.goto(`${lif.baseURL}/items`);
+      const row = page.getByRole('row', { name: /A title that is long/ });
+      const share = async () => {
+        const cell = (await row.getByRole('gridcell').filter({ has: page.getByTestId('title') }).boundingBox())!;
+        const whole = (await row.boundingBox())!;
+        return whole.width <= 412 ? cell.width / whole.width : 1;
+      };
+      await expect.poll(share, { message: `title share at ${width}` }).toBeGreaterThanOrEqual(0.6);
+    }
   });
 });

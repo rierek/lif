@@ -7,7 +7,7 @@ import * as Stories from './side-sheet.stories';
 
 ## Purpose
 
-A panel of details at the side of the page, on the FEK `Drawer`: docked in the side column of a SplitView on a wide screen, a modal bottom sheet on a phone. It can expand to the whole width.
+A panel of details at the side of the page, on the FEK `Drawer`: docked in the side column of a SplitView on a wide screen, a modal bottom sheet on a phone. Docked, it can expand to the whole width; the bottom sheet has no Expand button.
 
 Use it for the details of one thing picked from a list beside it. `ItemSideSheet` is the side sheet of an item.
 
@@ -93,7 +93,7 @@ None recorded.
 
 ## Accessibility
 
-The sheet is a dialog named by its heading. The heading takes the focus on open and shows the focus ring only for keyboard focus. Close, Expand and Collapse are named buttons; the head is the sheet's own markup, so the DOM and Tab order is the visual order (the lead with its copy button, Expand, Close, the heading); Escape closes, except in a text field of a docked sheet.
+The sheet is a dialog named by its heading. The heading takes the focus on open and shows the focus ring only for keyboard focus. Close and, docked, Expand and Collapse are named buttons; the head is the sheet's own markup, so the DOM and Tab order is the visual order (the lead with its copy button, Expand, Close, the heading); Escape closes, except in a text field of a docked sheet.
 
 ## Properties
 

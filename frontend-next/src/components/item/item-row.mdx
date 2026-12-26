@@ -39,7 +39,7 @@ flowchart LR
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel --> ItemRow
   Text["Text (Atom)"]
-  Text -->|"variant=id"| ItemRow
+  Text -->|"variant=id, keepEnd=true"| ItemRow
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemRow
   ItemList["ItemList (Organism)"]

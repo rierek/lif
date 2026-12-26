@@ -139,7 +139,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         </>
       )}
       <GridCell width="id" title={row.id}>
-        <Text variant="id" tone={dim ? 'dim' : undefined}>
+        <Text variant="id" tone={dim ? 'dim' : undefined} keepEnd>
           {row.id}
         </Text>
       </GridCell>

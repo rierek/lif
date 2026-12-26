@@ -30,6 +30,8 @@ flowchart LR
   Text -->|"variant=body, role=status"| ConnectionNote
   Items["Items (Page)"]
   ConnectionNote --> Items
+  ProblemsView["ProblemsView (Page)"]
+  ConnectionNote -->|"sections=true"| ProblemsView
   classDef self stroke-width:3px
 ```
 
@@ -42,7 +44,19 @@ flowchart LR
 
 ## Variants
 
-None.
+### Sections
+
+#### Purpose
+
+A page with sections and no list (Start, Problems).
+
+#### Preview
+
+<Canvas of={Stories.varSections} />
+
+#### Decisions & Information
+
+"The page fills when it answers."
 
 ## States
 

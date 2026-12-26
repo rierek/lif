@@ -8,10 +8,12 @@ const AFTER_MS = 10_000;
 type ConnectionNoteProps = {
   /** How long the connection has to be gone before the line shows, in milliseconds; 10 s. */
   after?: number;
+  /** The page shows sections, not a list (Start, Problems): the first load then says that the page fills. */
+  sections?: boolean;
 };
 
-/** One line at the list once the server has not answered for a while. The app connects again by itself, so it offers no button. */
-export function ConnectionNote({ after = AFTER_MS }: ConnectionNoteProps) {
+/** One line at the list or page once the server has not answered for a while. The app connects again by itself, so it offers no button. */
+export function ConnectionNote({ after = AFTER_MS, sections = false }: ConnectionNoteProps) {
   const stale = useConnectionState() === 'stale';
   const loaded = useStoreLoaded();
   const [late, setLate] = useState(false);
@@ -24,7 +26,7 @@ export function ConnectionNote({ after = AFTER_MS }: ConnectionNoteProps) {
     stale &&
     late && (
       <Text variant="body" role="status">
-        No connection to lif-serve. {loaded ? 'Changes are paused until it answers.' : 'The list appears when it answers.'}
+        No connection to lif-serve. {loaded ? 'Changes are paused until it answers.' : sections ? 'The page fills when it answers.' : 'The list appears when it answers.'}
       </Text>
     )
   );

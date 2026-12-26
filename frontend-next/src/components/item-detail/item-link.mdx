@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemLink["ItemLink (Molecule)"]:::self
+  FindingRow["FindingRow (Molecule)"]
+  ItemLink -->|"inline=true"| FindingRow
   ItemContent["ItemContent (Organism)"]
   ItemLink --> ItemContent
   classDef self stroke-width:3px

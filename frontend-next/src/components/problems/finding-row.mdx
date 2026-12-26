@@ -1,0 +1,131 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './finding-row.stories';
+
+<Meta of={Stories} />
+
+# FindingRow
+
+## Purpose
+
+One finding of the integrity report: its glyph, one sentence and at most one way out. It is no row of an item list.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  FindingRow["FindingRow (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| FindingRow
+  CopyButton["CopyButton (Molecule)"]
+  CopyButton --> FindingRow
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> FindingRow
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| FindingRow
+  ItemLink["ItemLink (Molecule)"]
+  ItemLink -->|"inline=true"| FindingRow
+  Text["Text (Atom)"]
+  Text -->|"variant=id, variant=body, variant=meta"| FindingRow
+  FindingGroup["FindingGroup (Molecule)"]
+  FindingRow --> FindingGroup
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The page never prints a rule name; a rule it does not know shows the words of the server.
+- "Copy text" and "Copy path" are the only ways out where the browser cannot fix.
+
+## Variants
+
+### Warning
+
+#### Purpose
+
+A finding that does not make `lif check` fail.
+
+#### Preview
+
+<Canvas of={Stories.varWarning} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NoWrite
+
+#### Purpose
+
+A file that cannot be read.
+
+#### Preview
+
+<Canvas of={Stories.varNoWrite} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+### Off
+
+#### Purpose
+
+The declaring item takes no write.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Saving
+
+#### Purpose
+
+The write is on its way.
+
+#### Preview
+
+<Canvas of={Stories.stateSaving} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Narrow
+
+#### Purpose
+
+A phone.
+
+#### Preview
+
+<Canvas of={Stories.stateNarrow} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Titles are links, the button names its finding ("Remove link: …") and is 44 px high under a coarse pointer. Tab goes through titles and buttons in reading order.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

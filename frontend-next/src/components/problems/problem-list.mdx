@@ -1,0 +1,151 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './problem-list.stories';
+
+<Meta of={Stories} />
+
+# ProblemList
+
+## Purpose
+
+The body of the Problems page with every state of it.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ProblemList["ProblemList (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner"| ProblemList
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline"| ProblemList
+  EmptyState["EmptyState (Molecule)"]
+  EmptyState -->|"title=No problems, message=lif check finds nothing wrong."| ProblemList
+  FindingGroup["FindingGroup (Molecule)"]
+  FindingGroup --> ProblemList
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the findings"| ProblemList
+  Section["Section (Molecule)"]
+  Section -->|"level=part"| ProblemList
+  Stack["Stack (Layout)"]
+  Stack --> ProblemList
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| ProblemList
+  ProblemsView["ProblemsView (Page)"]
+  ProblemList --> ProblemsView
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Errors before warnings, a half or group without findings is not shown, the order within is that of the server.
+- When the row the person is on leaves, the focus goes to a button of the next row, else to the page title; after the drawer, back to what opened it.
+
+## Variants
+
+None.
+
+## States
+
+### Checking
+
+#### Purpose
+
+The first report is not there.
+
+#### Preview
+
+<Canvas of={Stories.stateChecking} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NoFindings
+
+#### Purpose
+
+Nothing is wrong.
+
+#### Preview
+
+<Canvas of={Stories.stateNoFindings} />
+
+#### Decisions & Information
+
+None recorded.
+
+### OneFinding
+
+#### Purpose
+
+One error.
+
+#### Preview
+
+<Canvas of={Stories.stateOneFinding} />
+
+#### Decisions & Information
+
+None recorded.
+
+### ManyFindings
+
+#### Purpose
+
+300 findings.
+
+#### Preview
+
+<Canvas of={Stories.stateManyFindings} />
+
+#### Decisions & Information
+
+None recorded.
+
+### CheckFailed
+
+#### Purpose
+
+The server cannot answer.
+
+#### Preview
+
+<Canvas of={Stories.stateCheckFailed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### WritesOff
+
+#### Purpose
+
+Offline or read-only.
+
+#### Preview
+
+<Canvas of={Stories.stateWritesOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Headings: errors and warnings are `h2`, the groups `h3`. No arrow keys: Tab goes through titles and buttons.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

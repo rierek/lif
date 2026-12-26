@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Archive, CircleQuestionMark, Compass, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, Compass, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -32,6 +32,7 @@ import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import { readPage, searchToView, viewToSearch, withPage, type ItemsView } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import type { ItemAsk } from './item-action-flow';
+import type { FindingStep, PaletteStep } from '@/lib/app-overlays';
 import { noItem, usePaletteItem, type Entry, type ItemStep, type Said } from './palette-item';
 import { usePaletteSelection } from './palette-selection';
 
@@ -96,7 +97,7 @@ type PaletteFlowProps = {
     text: string;
     from: Element | null;
     /** Open at a step of one item (a menu entry asked for it): Escape and the arrow back then close. */
-    at?: { id: string; step: 'parent' };
+    at?: { id: string; step: PaletteStep; finding?: FindingStep };
   };
   onClose: () => void;
   onHelp: () => void;
@@ -113,9 +114,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const workflow = useWorkflow();
   const location = useRouterState({ select: (state) => state.location });
   const onItems = location.pathname.endsWith('/items');
-  // The Archive view and Start are the items page with another body: their drawer and edit form work as there.
+  // The pages with a list to search; Start and Problems have the drawer and the edit form without one.
   const onList = onItems || location.pathname.endsWith('/archive');
-  const onPage = onList || location.pathname.endsWith('/start');
+  const onPage = onList || location.pathname.endsWith('/start') || location.pathname.endsWith('/problems');
   const search = location.search as Parameters<typeof readPage>[0] & { item?: readonly string[] };
   const { rows } = useSnapshot();
   const connection = useConnectionState();
@@ -183,9 +184,10 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     focusMain: phone && onPage && search.item?.length ? focusDrawer : focusMain,
     close,
     leave: go,
-    ask: (asked) => setAsked({ ...asked, opener: ask.from as HTMLElement | null }),
+    ask: (asked) => setAsked({ ...asked, announce: !!ask.at?.finding, opener: ask.from as HTMLElement | null }),
     // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
-    onMoved: ask.at && ((id) => afterPalette(() => focus.back(id, !!search.item?.length))),
+    finding: ask.at?.finding,
+    onMoved: ask.at && !ask.at.finding ? (id) => afterPalette(() => focus.back(id, !!search.item?.length)) : undefined,
     say: tell,
     onItems,
     onPage,
@@ -232,6 +234,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
     action('go.archive', Archive, () => go(() => navigate({ to: '/archive' }), focusMain)),
+    action('go.problems', TriangleAlert, () => go(() => navigate({ to: '/problems' }), focusMain)),
     action('go.trash', Trash2, () => go(() => navigate({ to: '/trash' }), focusMain))
   ];
   const appRows: Entry[] = [

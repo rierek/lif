@@ -1,3 +1,4 @@
+import type { Finding } from '@/lib/problems';
 import { DocsContainer } from '@storybook/addon-docs/blocks';
 import type { Decorator, Preview } from '@storybook/react-vite';
 import type { AnyRoute } from '@tanstack/react-router';
@@ -17,7 +18,8 @@ import { parseSearch, stringifySearch } from '@/lib/view-url';
 import { VIEWPORTS } from '@/lib/breakpoints';
 import { NAVIGATION_KEY } from '@/lib/use-navigation-collapsed';
 import { startWorkflowStore } from '@/lib/workflow';
-import { reset } from '@/testing/fake-client';
+import { reset, setFindings } from '@/testing/fake-client';
+import { setIntegrity } from '@/lib/integrity-store';
 import { items } from '@/testing/items';
 import { MdxCode } from './mermaid-docs';
 import './storybook.css';
@@ -52,6 +54,7 @@ const withTheme: Decorator = (Story, context) => {
 interface AppParameters {
   url: string;
   rows?: readonly ItemRowFragment[];
+  findings?: readonly Finding[];
 }
 
 /** The real router on the route tree, with the client; only `@/lib/client` is the fake (main.ts). */
@@ -112,6 +115,8 @@ const preview: Preview = {
     // The shell applies the stored theme choice to <html> and would undo the theme global of Storybook.
     localStorage.setItem(THEME.storageKey, globals.theme);
     reset(app.rows ?? items);
+    setFindings(app.findings ?? []);
+    setIntegrity({});
     const stops = [startLiveStore(), startBlockedStore(client)];
     return () => {
       stops.forEach((stop) => stop());

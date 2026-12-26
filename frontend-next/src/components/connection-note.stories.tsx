@@ -23,6 +23,14 @@ export const Default: Story = {
   }
 };
 
+/** Start and Problems show sections: the line speaks of the page. */
+export const varSections: Story = {
+  args: { sections: true },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('status')).toHaveTextContent('No connection to lif-serve. The page fills when it answers.');
+  }
+};
+
 /** A lost connection with rows on screen: changes wait. */
 export const stateLost: Story = {
   beforeEach: () => {

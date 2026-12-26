@@ -60,6 +60,10 @@ flowchart LR
   Button -->|"appearance=outline, appearance=danger"| EmptyTrashDialog
   ExtraKeysField["ExtraKeysField (Molecule)"]
   Button -->|"size=small, appearance=link, label=Cancel adding a key"| ExtraKeysField
+  FindingGroup["FindingGroup (Molecule)"]
+  Button -->|"appearance=outline, appearance=link"| FindingGroup
+  FindingRow["FindingRow (Molecule)"]
+  Button -->|"appearance=outline"| FindingRow
   FoundNothing["FoundNothing (Molecule)"]
   Button -->|"appearance=outline"| FoundNothing
   GatedMarkdown["GatedMarkdown (Molecule)"]
@@ -108,6 +112,10 @@ flowchart LR
   Button -->|"appearance=link, size=small, appearance=outline"| ParentField
   Popover["Popover (Molecule)"]
   Button -->|"appearance=ghost"| Popover
+  ProblemList["ProblemList (Organism)"]
+  Button -->|"appearance=outline"| ProblemList
+  ProblemsView["ProblemsView (Page)"]
+  Button -->|"appearance=outline"| ProblemsView
   ReadyToggle["ReadyToggle (Molecule)"]
   Button -->|"label=Ready"| ReadyToggle
   RelationField["RelationField (Molecule)"]

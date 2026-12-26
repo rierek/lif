@@ -63,6 +63,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.drawer-spine`     | `ui/drawer-spine.tsx`     | `Atoms/DrawerSpine`     | none | active  |
 | `lif.atom.text-field`       | `ui/text-field.tsx`       | `Atoms/TextField`       | none | active   |
 | `lif.atom.announce` | `ui/announce.tsx` | `Atoms/Announce` | none | active |
+| `lif.atom.count-mark` | `ui/count-mark.tsx` | `Atoms/CountMark` | none | active |
 
 Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
 
@@ -161,6 +162,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.loading-note`         | `ui/loading-note.tsx`            | `Molecules/LoadingNote`         | none | active      |
 | `lif.molecule.dependency-bar`       | `waves/dependency-bar.tsx`       | `Molecules/DependencyBar`       | none | active      |
 | `lif.molecule.wave-legend`          | `waves/wave-legend.tsx`          | `Molecules/WaveLegend`          | none | active      |
+| `lif.molecule.finding-row` | `problems/finding-row.tsx` | `Molecules/FindingRow` | none | active |
+| `lif.molecule.finding-group` | `problems/finding-group.tsx` | `Molecules/FindingGroup` | none | active |
 
 Safe writes (beans-d3bc, packages P3 and P4, owner pick D of beans-o0w9): TextField is the one text box of the app, a native `<input>` or, with `rows`, a `<textarea>` (the FEK `form-field` binds TanStack Form, the markdown editor and Callout, more than a dialog field needs). FormField puts a label above one control (with `htmlFor`) or names a group of controls, with an optional hint the control is described by. ValueMenu is one value of a field as a button that opens the list of its values (DropdownMenu radio group): the status in the drawer head, type and priority in the edit form. TagPicker shows the tags as pills with a remove button and "Add tag", which turns into the FEK combobox over the tags of the store with "Create" for a new one; it emits only the difference. ItemPicker finds one item among thousands by typing (`itemIds`, rows from the live store); ParentPicker narrows it to the eligible parents and says what it leaves out; ParentField is the Parent row of the form with Change (the picker, with create-new) and Remove. RelationField (beans-5unw) is one link list of the form, "Blocked by" or "Blocking", with ✕, Undo and "Add" (ItemPicker); FEK has no field for links between records. ConflictBanner and WriteNotice are banners on the Alert molecule (its `banner` appearance); DifferenceList, the field-by-field and line-by-line view of a conflict, loads with the first "Show differences". DiscardChangesDialog asks before a form with changes closes.
 
@@ -207,6 +210,7 @@ Waves (beans-hr5l): ItemCard is one item as a card of the Waves board (type, ID,
 | `lif.organism.wave-list`         | `waves/wave-list.tsx`               | `Organisms/WaveList`         | none | active  |
 | `lif.organism.item-waves`        | `waves/item-waves.tsx`              | `Organisms/ItemWaves`        | none | active  |
 | `lif.organism.item-board`        | `board/item-board.tsx`              | `Organisms/ItemBoard`        | none | active   |
+| `lif.organism.problem-list` | `problems/problem-list.tsx` | `Organisms/ProblemList` | none | active |
 
 LoadFailed stands where a part of the page that loads on demand could not be loaded (a deploy removed the old files): one line and "Reload", at the foot of the window. `lazyPart` (`src/lib/lazy-part.ts`) puts it in place of such a part.
 

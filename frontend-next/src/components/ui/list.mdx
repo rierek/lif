@@ -28,6 +28,8 @@ flowchart LR
   List["List (Molecule)"]:::self
   DeleteImpact["DeleteImpact (Molecule)"]
   List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
+  FindingGroup["FindingGroup (Molecule)"]
+  List --> FindingGroup
   ItemContent["ItemContent (Organism)"]
   List --> ItemContent
   RelationField["RelationField (Molecule)"]

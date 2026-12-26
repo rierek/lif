@@ -21,7 +21,7 @@ import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
 import { toView } from '@/lib/item-keys';
-import { ARCHIVED_REASON, interaction, keyStep, noParentReason, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { ARCHIVED_REASON, interaction, keyStep, stepOff, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
 import { useArchivedTarget } from '@/lib/use-archived-target';
@@ -126,7 +126,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     const step = ask.at?.step;
     // A finding knows that its step can act, and may ask for an item that is not listed yet.
     if (!step || ask.at!.finding) return { target, step: step ?? null };
-    const off = (id: string) => !rows.has(id) || heldBack(id) || (step === 'parent' && noParentReason(rows.get(id)!.type, workflow.types));
+    const off = (id: string) => stepOff(step, rows.get(id), heldBack(id), workflow.types);
     return { target, step: keyStep(step, target, connection === 'live', off) };
   };
   const [aimed, setAimed] = useState(aim);

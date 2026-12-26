@@ -160,6 +160,12 @@ export function keyStep<Step extends string>(step: Step, target: ActionTarget, l
   return target.kind === 'selection' || !off(target.id) ? step : null;
 }
 
+/** Why the one item takes no step now, as `keyStep` asks: it is not listed, a write holds it, or its type takes no parent. */
+export function stepOff(step: string, row: { type: string } | undefined, held: unknown, types: Parameters<typeof noParentReason>[1]): unknown {
+  if (!row) return true;
+  return held || (step === 'parent' && noParentReason(row.type, types));
+}
+
 /** The one item `e` opens the form of: the target, or the one checked row; `undefined` where nothing can be edited now. */
 export function editTarget(target: ActionTarget, live: boolean, off: (id: string) => unknown): string | undefined {
   const ids = target.kind === 'item' ? [target.id] : target.kind === 'selection' ? target.ids : [];

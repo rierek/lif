@@ -86,7 +86,8 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       }}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
-      <DrawerContent container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
+      {/* Modal or over the whole width it covers the list: keys do not reach behind it (`covered`). */}
+      <DrawerContent data-sheet-covers={!docked || expanded ? '' : undefined} container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
         {/* The head is this sheet's own markup, not the FEK DrawerHeader: the DOM order is the visual order (the lead with its copy button, Expand,
             Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls. */}
         <div

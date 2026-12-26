@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { allowed, editTarget, INTERACTIONS, itemActions, keyStep, keyText, noParentReason, targetOf } from './interactions';
+import { allowed, editTarget, INTERACTIONS, itemActions, keyStep, keyText, noParentReason, stepOff, targetOf } from './interactions';
 
 const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
 
@@ -16,6 +16,17 @@ describe('an item key', () => {
     expect(keyStep('parent', item, true, () => 'Saving…')).toBeNull();
     // Checked rows say in the step itself why a row is held.
     expect(keyStep('status', rows, true, () => 'Saving…')).toBe('status');
+  });
+
+  it('takes no step on an item that is held or not listed, and no parent step where its type has no parent', () => {
+    const types = [{ name: 'root', rank: 0, allowedParents: null }, { name: 'leaf', rank: 1, allowedParents: null }];
+    const leaf = { type: 'leaf' };
+    expect(stepOff('status', leaf, undefined, types)).toBeFalsy();
+    expect(stepOff('status', leaf, 'Saving…', types)).toBeTruthy();
+    expect(stepOff('status', undefined, undefined, types)).toBeTruthy();
+    expect(stepOff('parent', leaf, undefined, types)).toBeFalsy();
+    expect(stepOff('parent', { type: 'root' }, undefined, types)).toBeTruthy();
+    expect(stepOff('status', { type: 'root' }, undefined, types)).toBeFalsy();
   });
 
   it('edits one item that can be edited now', () => {

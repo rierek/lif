@@ -23,18 +23,16 @@ export const loadCopy = () =>
     return loaded;
   });
 
-/** Keys that are held on their own; no chord ends with one. */
-const HELD_KEYS = /^(Shift|Control|Alt|AltGraph|Meta|CapsLock)$/;
-
 /**
- * Runs `run` with that code. While it loads, the next key belongs to the chord: it is held back (`y u` must not run Undo) and
- * pressed again once the chord waits for it. A moved focus or a press of the pointer ends that, as they end the chord.
+ * Runs `run` with that code; `run` says whether the chord waits for its second key. While the code loads, a next letter belongs
+ * to the chord: it is held back (`y u` must not run Undo) and pressed again once the chord waits. Other keys and keys with Mod
+ * go through; a moved focus or a press of the pointer ends the hold, as they end the chord.
  */
-export function withCopy(run: (flow: Flow) => void): void {
-  if (flow) return run(flow);
+export function withCopy(run: (flow: Flow) => unknown): void {
+  if (flow) return void run(flow);
   let second: KeyboardEvent | undefined;
   const hold = (event: KeyboardEvent) => {
-    if (HELD_KEYS.test(event.key)) return;
+    if (event.key.length !== 1 || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
     // A held `y` is not the second one.
@@ -55,8 +53,7 @@ export function withCopy(run: (flow: Flow) => void): void {
   void loadCopy().then(
     (loaded) => {
       release();
-      run(loaded);
-      if (second) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', second));
+      if (run(loaded) === true && second) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', second));
     },
     (error) => {
       release();

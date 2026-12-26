@@ -94,6 +94,8 @@ export const varArchiveAll: Story = {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'completed, 26 cards, column menu' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive all 26' }));
     await expect(archiveRun).toHaveBeenCalled();
+    // The menu has gone, with the focus guards it brought.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
   }
 };
 

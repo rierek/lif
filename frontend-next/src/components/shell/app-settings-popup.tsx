@@ -1,6 +1,8 @@
+import { useRouter } from '@tanstack/react-router';
+import { Smartphone } from 'lucide-react';
 import { THEME_CHOICES, useThemeChoice, writeThemeChoice, type ThemeChoice } from '@/components/theme-control/theme-store';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
-import { DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { DropdownMenuCheckboxItem, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { setColouredTypeIcons, useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { THEME } from './theme';
 
@@ -18,6 +20,7 @@ type AppSettingsPopupProps = {
  * code stays out of the first load. The theme is the first entry (FEK `theme-store.ts`), the switch for coloured type icons the second; both only store the choice.
  */
 export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
+  const router = useRouter();
   const theme = useThemeChoice(THEME.storageKey);
   const coloured = useColouredTypeIcons();
   return (
@@ -33,6 +36,10 @@ export function AppSettingsPopup({ popup, align }: AppSettingsPopupProps) {
       <DropdownMenuCheckboxItem checked={coloured} onCheckedChange={setColouredTypeIcons}>
         Coloured type icons
       </DropdownMenuCheckboxItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem glyph={Smartphone} onClick={() => void router.navigate({ to: '/devices' })}>
+        Devices
+      </DropdownMenuItem>
     </MenuPopup>
   );
 }

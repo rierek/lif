@@ -14,7 +14,7 @@ const LAZY = { timeout: 10000 };
 const meta = {
   title: 'Molecules/AppSettingsMenu',
   component: AppSettingsMenu,
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', router: { url: '/items' } },
   argTypes: { align: { control: 'radio', options: ['start', 'end'] } },
   // The story picks a theme: it puts the stored choice back afterwards, so the theme of Storybook stays.
   beforeEach: () => {

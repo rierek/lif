@@ -42,6 +42,9 @@ const archiveRoute = createRoute({ getParentRoute: () => rootRoute, path: 'archi
 // The trash page loads on first use: it brings the write documents with it. A plain `lazyPart` is enough (the route's own loader costs 0.5 KB).
 const trashRoute = createRoute({ getParentRoute: () => rootRoute, path: 'trash', component: lazyPart(() => import('@/routes/trash').then((m) => m.TrashPage)) });
 
+// The Devices page loads on first use: the pairing and the requests of the device list are not part of the first load.
+const devicesRoute = createRoute({ getParentRoute: () => rootRoute, path: 'devices', component: lazyPart(() => import('@/routes/devices').then((m) => m.DevicesPage)) });
+
 // The Roadmap is a view of the items page; an old `/roadmap` link lands there with its search keys.
 const roadmapRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -53,7 +56,7 @@ const roadmapRoute = createRoute({
 });
 
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, startRoute, itemsRoute, archiveRoute, trashRoute, roadmapRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, startRoute, itemsRoute, archiveRoute, trashRoute, roadmapRoute, devicesRoute]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

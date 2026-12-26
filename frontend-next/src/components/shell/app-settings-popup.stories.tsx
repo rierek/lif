@@ -22,7 +22,7 @@ function Open({ align }: { align: 'start' | 'end' }) {
 const meta = {
   title: 'Molecules/AppSettingsPopup',
   component: AppSettingsPopup,
-  parameters: { layout: 'padded' },
+  parameters: { layout: 'padded', router: { url: '/items' } },
   argTypes: { align: { control: 'radio', options: ['start', 'end'] }, popup: { control: false } },
   args: { align: 'start', popup: { open: true, onOpenChange: fn(), trigger: { current: null }, highlight: null } },
   render: (args) => <Open align={args.align} />
@@ -39,6 +39,7 @@ export const Default: Story = {
     await expect(options.map((o) => o.textContent)).toEqual(['Light', 'Dark', 'System']);
     await expect(options.filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);
     await expect(screen.getByRole('menuitemcheckbox', { name: 'Coloured type icons' })).toBeVisible();
+    await expect(screen.getByRole('menuitem', { name: 'Devices' })).toBeVisible();
   }
 };
 

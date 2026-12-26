@@ -30,8 +30,8 @@ flowchart LR
   Button -->|"appearance=title"| ViewTitleMenu
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| ViewTitleMenu
-  SavedViewNameBox["SavedViewNameBox (Molecule)"]
-  SavedViewNameBox --> ViewTitleMenu
+  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]
+  ViewTitleMenuItems --> ViewTitleMenu
   SavedViewHeader["SavedViewHeader (Organism)"]
   ViewTitleMenu --> SavedViewHeader
   classDef self stroke-width:3px
@@ -45,7 +45,7 @@ flowchart LR
 - "Changed" is an amber `Badge` (`solid`, `warning`), not red: nothing is wrong.
 - A long name takes two lines at most; a name that is cut has its whole self as tooltip. The chevron stays beside the name, and the mark goes below them when the line has no room for it. Neither shrinks.
 - An entry that moves the focus itself (Rename…, "Save as new view…", "Discard changes") keeps the closing menu from taking it back.
-- The menu loads when the page is idle, at the latest with its first use.
+- The menu loads a few seconds after the first load once the page is idle, with the first change of the list, or with its first use.
 
 ### Information
 

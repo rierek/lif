@@ -44,7 +44,7 @@ flowchart LR
 ## Decisions & Information
 
 - "Differs" means search, filters, Ready, scope, sort, columns, List or Roadmap and the Roadmap settings; the open item does not count. Lists compare without their order.
-- The menu loads when the page is idle, at the latest with its first use. The name box and the note under the title are `SavedViewActions`, which loads with the first change.
+- The menu loads a few seconds after the first load once the page is idle, with the first change of the list, or with its first use. The name box and the note under the title are `SavedViewActions`, which loads with the first change.
 - "Rename…" and "Save as new view…" put the name box in place of the title; the `h1` stays for a screen reader.
 - A status, type or priority the project no longer has leaves the list, and the view shows as changed, so one Save repairs it; a tag stays.
 - The messages stand in the message region of the page for ten seconds.

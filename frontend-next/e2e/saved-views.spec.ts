@@ -815,9 +815,14 @@ test.describe('title menu', () => {
 
   test('the menu code is there once the page was idle: the entries of an unchanged view say why, also with the server gone', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING]);
+    // Not with the first load, a few seconds later.
+    const pending = new Set<unknown>();
+    page.on('request', (request) => request.url().endsWith('.js') && pending.add(request));
+    page.on('requestfinished', (request) => pending.delete(request));
+    const loaded = page.waitForRequest(/view-title-menu-items/);
     await app.goto('/items?f.status=in-progress&saved=doing');
-    await expect(titleButton(page)).toBeVisible();
-    await page.waitForLoadState('networkidle');
+    await loaded;
+    await expect.poll(() => pending.size).toBe(0);
     await lif.stopServer();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'stale', { timeout: 15_000 });
     await titleButton(page).click();

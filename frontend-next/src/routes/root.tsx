@@ -9,6 +9,7 @@ import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
 import { LoadFailedNotice } from '@/components/ui/load-failed';
+import { preloadWhenIdle } from '@/lib/preload-when-idle';
 import { AppOverlaysContext, type AppOverlays, type FindingStep, type PaletteStep } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
@@ -32,8 +33,6 @@ const loadPalette = () => import('@/routes/palette-flow');
 const PaletteFlow = lazyPart(() => loadPalette().then((m) => m.default));
 // Copy too: with its code there a server that is gone is reported as such.
 const preloadPalette = () => void Promise.all([loadPalette(), loadCopy()]).catch(() => {});
-/** Well after the first load, so that it neither counts into it nor slows it. */
-const PRELOAD_AFTER_MS = 3000;
 
 // The saved views load after the first paint, with their request.
 const SavedViewSection = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewSection));
@@ -94,10 +93,7 @@ export function Root() {
     if (tries === 30) document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     if (tries > 0) requestAnimationFrame(() => openPalette(tries - 1));
   };
-  useEffect(() => {
-    const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
-    return () => clearTimeout(timer);
-  }, []);
+  useEffect(() => preloadWhenIdle(preloadPalette), []);
   // The count beside "Problems" is live from the first paint on; its feed stays out of the first load.
   useEffect(() => {
     let stop: (() => void) | undefined;

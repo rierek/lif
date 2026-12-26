@@ -414,3 +414,26 @@ test.describe('desk', () => {
     expect(await drawn.count()).toBeLessThan(100);
   });
 });
+
+test('on a phone a message at the bottom leaves the end of a column in reach', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  writeFiles(lif, Array.from({ length: 30 }, (_, i) => ({ slug: `p${i}`, title: `Card ${i}`, status: 'completed' })));
+  await app.goto('/items?view=board');
+  const strip = page.getByRole('group', { name: 'Status' });
+  await expect(strip.getByRole('button', { name: 'completed 30' })).toBeVisible();
+  await strip.getByRole('button', { name: 'completed 30' }).click();
+  await page.locator('[data-board-item][aria-posinset="1"] [data-board-target]').focus();
+  await page.keyboard.press('Control+k');
+  await page.getByRole('option', { name: /^Set priority/ }).click();
+  await page.getByRole('option', { name: /^high/ }).click();
+  await expect(page.locator('#messages').getByRole('button', { name: 'Undo' })).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  // Asked of the page, not of a trial press: that one would scroll the button clear by itself.
+  for (const name of [/^Show all in the list/, /^Archive all/]) {
+    const clear = await page.getByRole('button', { name }).evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    });
+    expect(clear, String(name)).toBe(true);
+  }
+});

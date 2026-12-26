@@ -24,7 +24,7 @@ export function SavedViewNav({ collapsed, current, children }: SavedViewNavProps
   const [asked, setAsked] = useState(false);
   if (!collapsed) {
     return (
-      <nav aria-label="Views" className="mt-3 flex min-h-0 flex-col">
+      <nav aria-label="Views" className="mt-3 flex min-h-32 flex-col">
         <Text variant="meta" render={<h2 className="shrink-0 truncate px-3.5 pb-1" />}>
           Views
         </Text>

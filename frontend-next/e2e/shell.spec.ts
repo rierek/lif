@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { DESKTOP_REM, SIZES, TABLET_REM } from '../src/lib/breakpoints';
 import { DESTINATIONS } from '../src/components/shell/destinations';
 import { test, expect } from './app';
@@ -155,6 +157,21 @@ test.describe('touch tablet', () => {
       expect(box.height, name).toBeGreaterThanOrEqual(MIN_TOUCH);
     }
   });
+
+  // Safari takes a part of the 393 px of a phone in landscape for its own bars.
+  for (const height of [SIZES.phone.width, 340]) {
+    test(`in a window ${height} px high every entry of the navigation column takes a tap`, async ({ page, lif, app }) => {
+      writeFileSync(join(lif.lifPath, 'views.yml'), 'views:\n  - id: mine\n    name: "Mine"\n    query: "status:todo"\n');
+      await page.setViewportSize({ width: SIZES.phone.height, height });
+      await app.goto('/items');
+      const column = app.shell.collapsedSidebar();
+      await expect(column.getByRole('button', { name: /views/i })).toBeAttached();
+      const entries = await column.locator('a, button').all();
+      expect(entries.length).toBeGreaterThanOrEqual(8);
+      // A trial click scrolls to the entry and fails while something else lies over it.
+      for (const entry of entries) await entry.click({ trial: true, timeout: 5000 });
+    });
+  }
 });
 
 test.describe('system Back', () => {

@@ -129,9 +129,13 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const reveal = useRouterState({ select: (s) => s.location.state.reveal });
   const revealAt = useRouterState({ select: (s) => s.location.state.revealAt }) ?? 0;
   const target = reveal !== undefined && model.byKey.has(reveal) ? reveal : undefined;
+  // Once per ask: a drawer opened and closed brings the entry with `reveal` back, and the folds made meanwhile stay.
+  const opened = useRef<number>(undefined);
   useEffect(() => {
-    if (target === undefined) return;
-    const full = flatten(model, workflow, view, EVERY);
+    if (target === undefined || opened.current === revealAt) return;
+    opened.current = revealAt;
+    // The whole tree: the address of the ask can still be on its way, with the view before narrowed.
+    const full = flatten(model, workflow, { ...view, filtering: false, hideDone: false, scope: null }, EVERY);
     let at = full.findIndex((row) => row.key === target);
     if (at < 0) return;
     const keys = [target];
@@ -197,9 +201,10 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const again = useRetryFocus(archived.retry, archived.error !== undefined, !asked);
   const [headOpen, setHeadOpen] = useState(false);
   // While a head menu is open the head stays: a cleared filter must not turn into the "done" note before its rows are there.
-  const notice = rows.length > 0 || (headOpen && !filtering && model.rows.length > 0) ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
-  // Under a scope only its element is missing, or the one above it that is done: the rest of the project may hold open work.
-  const doneInScope = way.map((key) => model.byKey.get(key)!).find((node) => node.row && workflow.status(node.row.status).archive);
+  // Under a scope only its element is missing, or the one above it that is done: the rest of the project may hold open work, and
+  // an open line above it shows without saying why the element does not.
+  const doneInScope = hideDone && !filtering ? way.map((key) => model.byKey.get(key)!).find((node) => node.row && workflow.status(node.row.status).archive) : undefined;
+  const notice = (rows.length > 0 && !doneInScope) || (headOpen && !filtering && model.rows.length > 0) ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
     <>

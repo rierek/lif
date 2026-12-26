@@ -94,7 +94,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
     </GridCell>
   );
   const labels = chips.length > 0 && (
-    <GridCell width="chips">
+    <GridCell width="labels">
       {chips.map((chip) => {
         const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
         return (

@@ -7,8 +7,8 @@ type Data = { [data: `data-${string}`]: string | number | boolean | undefined };
 
 // Written out in full: Tailwind finds a class only as a whole string.
 const TONE = { default: 'text-text', muted: 'text-text-muted', dim: 'text-text-dim', faint: 'text-text-faint' } as const;
-// The x of the toggle centre of a level: where its guide line runs.
-const guideX = (level: number) => `calc(0.5rem + ${level} * 1.5rem + 0.75rem)`;
+// The x of the toggle centre of a level: where its guide line runs. `--indent` is the step of one level (the row sets it).
+const guideX = (level: number) => `calc(0.5rem + ${level} * var(--indent) + 0.75rem)`;
 
 /** The section lines of a tree row (`src/lib/roadmap.ts` marks them): where a line starts, runs through and ends. */
 export interface RowGuides {
@@ -113,7 +113,8 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
           : 'h-(--row-height)',
         joined && 'border-b-0',
         onOpen && (section ? 'cursor-pointer' : 'cursor-pointer hover:bg-wash'),
-        tree ? 'pl-[calc(0.5rem+var(--depth)*1.5rem)]' : 'pl-3',
+        // Beside a drawer the Roadmap can be 17rem narrow: the levels then stand closer, so that a title keeps its room.
+        tree ? '[--indent:1.5rem] md:@max-[22rem]:[--indent:0.75rem] md:@max-[18.5rem]:[--indent:0.5rem] pl-[calc(0.5rem+var(--depth)*var(--indent))]' : 'pl-3',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring',
         current && 'bg-wash-current hover:bg-wash-current',
         TONE[tone]
@@ -159,18 +160,23 @@ const WIDTH = {
   lead: 'min-w-0 flex-[1_1_8rem] truncate @max-sm:flex-auto',
   // Small labels after the title ("empty", a count): they keep their width, the title truncates before them.
   chips: 'flex shrink-0 items-center gap-1',
+  // The labels of a tree row ("all done"): like the percentage they give way where the title needs the room.
+  labels: 'flex shrink-0 items-center gap-1 md:@max-[38rem]:[[role=treegrid]_&]:hidden',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
   // Status and flag shrink to their glyph below 48rem, in a tree grid below 56rem: wider, its title would get under 200 px.
+  // Below that a tree grid lets columns go so that a title two levels deep keeps 160 px, 135 px at the narrowest (from `md` on: a phone has no drawer beside
+  // its tree): the progress bar below 56rem, the ID below 45rem, the percentage below 38rem, the count below 28rem, Blocked below
+  // 23rem. The status glyph stays, it is what people scan a tree for, and so does the row menu: touch has no other way to it.
   // A longer ID loses the end of its prefix (`Text keepEnd`; the full ID is the cell's tooltip) and never reaches the status cell.
   // A head button reaches a little past its cell: the cell of the header row does not cut its ground.
-  id: 'block shrink-0 w-24 truncate [&[role=columnheader]]:overflow-visible @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
+  id: 'block shrink-0 w-24 truncate [&[role=columnheader]]:overflow-visible @max-2xl:[[role=treegrid]_&]:hidden md:@max-[45rem]:[[role=treegrid]_&]:hidden @max-sm:hidden',
   status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only [[role=treegrid]_&]:@max-4xl:w-4 [[role=treegrid]_&]:@max-4xl:[&_[data-slot=status-name]]:sr-only md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
-  flag: 'flex shrink-0 items-center w-20 text-xs text-text-muted @max-3xl:w-4 [[role=treegrid]_&]:@max-4xl:w-4 md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10',
+  flag: 'flex shrink-0 items-center w-20 text-xs text-text-muted @max-3xl:w-4 [[role=treegrid]_&]:@max-4xl:w-4 md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10 md:@max-[23rem]:[[role=treegrid]_&]:hidden',
   meter: 'flex shrink-0 items-center w-16',
-  bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
-  percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
-  count: 'flex shrink-0 items-center justify-end w-16 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current',
+  bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden md:@max-4xl:[[role=treegrid]_&]:hidden',
+  percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden md:@max-[38rem]:[[role=treegrid]_&]:hidden',
+  count: 'flex shrink-0 items-center justify-end w-16 @max-xs:w-10 font-mono text-id tabular-nums text-text-muted group-data-[tone]/row:text-current md:@max-md:[[role=treegrid]_&]:hidden',
   // A list row with numbers: a short bar and the fraction before the ID, so that ID and status keep the columns of the
   // other lists; the title keeps the room, and on a phone the fraction stands alone.
   mini: 'flex shrink-0 items-center w-10 @min-2xl:w-16 @max-md:hidden',
@@ -181,7 +187,7 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 5rem (one glyph under a word header with its marks; in a narrow tree with a header row both take 2.5rem between 42rem and 56rem, room for the glyph and ⌄ of the head), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
+   * its name), `flag` 5rem (one glyph under a word header with its marks; in a narrow tree with a header row both take 2.5rem between 42rem and 56rem, room for the glyph and ⌄ of the head), `chips` its content, `labels` the same for the badges after a title (a narrow tree grid leaves them out), `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */

@@ -273,12 +273,71 @@ test('Sign out removes the copies of another tab too', async ({ server, lif, bro
   expect(await copies()).toEqual([]);
 });
 
+/** A form with typed text in one tab, and the Devices page in another of the same browser. */
+async function twoTabs(server: Server, browser: Browser, id: string) {
+  const phone = await server.phone(browser, `/items?item=${id}`);
+  const app = new App(phone, server.app);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed in a tab, private');
+  const other = await phone.context().newPage();
+  return { phone, app, other };
+}
+const copiesOf = (page: Page) => page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')));
+async function signOutHere(server: Server, page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(signInPage(page)).toBeVisible();
+}
+/** Signs the browser in again in `page` and shows that nothing of the old text is left, and that new text is kept again. */
+async function nothingLeft(server: Server, page: Page, app: App, id: string) {
+  const { code } = await (await server.call('POST', '/api/pairing-code')).json();
+  await signIn(page, code);
+  await page.goto(`${server.app}/items?item=${id}`);
+  await expect(app.items.drawerTitle('Typed in a tab')).toBeVisible();
+  await expect(app.edit.form()).toHaveCount(0);
+  await expect(page.getByText('Unsaved text in')).toHaveCount(0);
+  await expect.poll(() => copiesOf(page)).toEqual([]);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed after signing in');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(app.edit.title()).toHaveValue('Typed after signing in');
+}
+
+test('Sign out with a slow answer leaves another tab nothing', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  await other.goto(`${server.app}/devices`);
+  // The server signs out at once; the tab that asked hears of it late.
+  await other.route(/\/signout$/, async (route) => {
+    const response = await route.fetch({ maxRedirects: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    await route.fulfill({ response });
+  });
+  await signOutHere(server, other);
+  await expect(signInPage(phone)).toBeVisible();
+  await nothingLeft(server, phone, app, id);
+});
+
+test('Sign out reaches a tab that slept meanwhile', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  phone.once('dialog', (dialog) => void dialog.accept());
+  await phone.goto('about:blank');
+  await other.goto(`${server.app}/devices`);
+  await signOutHere(server, other);
+  await phone.goto(`${server.app}/items?item=${id}`);
+  await expect(signInPage(phone)).toBeVisible();
+  await nothingLeft(server, phone, app, id);
+});
+
 test.describe('signed out', () => {
   const removePhone = async (server: Server) => {
     const { devices } = await (await server.call('GET', '/api/devices')).json();
     await server.call('DELETE', `/api/devices/${devices[0].id}`);
   };
   const TEXT = 'This device is signed out. Copy your text, then sign in.';
+  const KEPT_LINE = 'Unsaved text in this tab comes back after you sign in. Keep the tab open.';
 
   /** A phone with a changed title in the open form. */
   async function typed(server: Server, browser: Browser, id: string) {
@@ -296,6 +355,7 @@ test.describe('signed out', () => {
     await removePhone(server);
     await expect(signInPage(phone)).toBeVisible();
     await expect(phone.getByText('Seen on the phone')).toHaveCount(0);
+    await expect(phone.getByText(KEPT_LINE)).toBeHidden();
   });
 
   test('with text that has a copy the page reloads by itself, and the same item and form come back', async ({ server, lif, browser }) => {
@@ -308,6 +368,7 @@ test.describe('signed out', () => {
     await expect(signInPage(phone)).toBeVisible();
     await expect(phone.getByText('Half typed')).toHaveCount(0);
     expect(asked).toEqual([]);
+    await expect(phone.getByText(KEPT_LINE)).toBeVisible();
     const { code } = await (await server.call('POST', '/api/pairing-code')).json();
     await signIn(phone, code);
     await expect(phone).toHaveURL(`${server.app}/items?item=${id}`);

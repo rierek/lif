@@ -8,8 +8,6 @@ import type { Device } from '@/lib/devices';
 type RemoveDeviceDialogProps = {
   /** The device to sign out; `undefined`: the dialog is closed. The device that asks signs itself out. */
   device?: Pick<Device, 'name' | 'manager' | 'current'>;
-  /** This device holds typed text that was not saved: signing it out deletes it, and the question says so. */
-  unsaved?: boolean;
   /** Cancel, Escape and the close button. */
   onCancel: () => void;
   /** "Remove" or "Sign out": the host signs the device out. */
@@ -17,7 +15,7 @@ type RemoveDeviceDialogProps = {
 };
 
 /** Asks before a device is signed out: getting back in takes a new code or the access token. The focus starts on Cancel. */
-export function RemoveDeviceDialog({ device, unsaved = false, onCancel, onRemove }: RemoveDeviceDialogProps) {
+export function RemoveDeviceDialog({ device, onCancel, onRemove }: RemoveDeviceDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
   const action = device?.current ? 'Sign out' : 'Remove';
   return (
@@ -39,7 +37,7 @@ export function RemoveDeviceDialog({ device, unsaved = false, onCancel, onRemove
       }
     >
       <Text variant="body" render={<DialogPrimitive.Description />}>
-        {device?.current ? `You need a new code from your computer to sign in again.${unsaved ? ' Unsaved text on this device is deleted.' : ''}` : `It is signed out at once and must ${device?.manager ? 'sign in' : 'pair'} again.`}
+        {device?.current ? 'You need a new code from your computer to sign in again. Unsaved text on this device is deleted.' : `It is signed out at once and must ${device?.manager ? 'sign in' : 'pair'} again.`}
       </Text>
     </Dialog>
   );

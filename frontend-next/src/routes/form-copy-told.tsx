@@ -47,7 +47,7 @@ export function FormCopyTold({ id, more, title, says, open, text, gone = false }
       >
         {more > 0 ? `${says} ${more} more after this one.` : says}
       </PageNotice>
-      {asking && <DiscardChangesDialog open stored gone={gone} creates={isNew(id)} title={title} onKeep={() => setAsking(false)} onDiscard={discard} />}
+      {asking && <DiscardChangesDialog open stored={gone && !text ? 'changes' : 'text'} gone={gone} creates={isNew(id)} title={title} onKeep={() => setAsking(false)} onDiscard={discard} />}
     </>
   );
 }

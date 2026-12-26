@@ -13,8 +13,8 @@ type DiscardChangesDialogProps = {
   unanswered?: boolean;
   /** The form is of a new item: what is lost is that it gets created. */
   creates?: boolean;
-  /** No form is open: the text is kept in the background, and the button that keeps it says so. */
-  stored?: boolean;
+  /** No form is open: what was typed is kept in the background, and the button that keeps it names it. */
+  stored?: 'text' | 'changes';
   /** What the text belongs to is gone: the question says so. */
   gone?: boolean;
   /** Keep editing, Escape or the Close button: the form stays with its changes. */
@@ -24,7 +24,7 @@ type DiscardChangesDialogProps = {
 };
 
 /** Asks once before a form closes and something could be lost: keeping (the focus starts here) or going (danger). */
-export function DiscardChangesDialog({ open, title, unanswered = false, creates = false, stored = false, gone = false, onKeep, onDiscard }: DiscardChangesDialogProps) {
+export function DiscardChangesDialog({ open, title, unanswered = false, creates = false, stored, gone = false, onKeep, onDiscard }: DiscardChangesDialogProps) {
   const keep = useRef<HTMLButtonElement>(null);
   return (
     <Dialog
@@ -36,7 +36,7 @@ export function DiscardChangesDialog({ open, title, unanswered = false, creates 
       footer={
         <>
           <Button ref={keep} onClick={onKeep}>
-            {unanswered ? 'Stay' : stored ? 'Keep text' : 'Keep editing'}
+            {unanswered ? 'Stay' : stored ? `Keep ${stored}` : 'Keep editing'}
           </Button>
           <Button appearance="danger" onClick={onDiscard}>
             {unanswered ? 'Leave' : 'Discard'}

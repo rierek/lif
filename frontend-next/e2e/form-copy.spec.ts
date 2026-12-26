@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 import type { LifCLI } from './fixtures';
@@ -211,16 +211,17 @@ test.describe('the edit form', () => {
     await app.goto('/items');
     await expect(notice(page)).toContainText('“demo-priority” no longer exists. Its unsaved changes cannot be restored.');
     await expect(notice(page).getByRole('button', { name: 'Copy text' })).toHaveCount(0);
+    await notice(page).getByRole('button', { name: 'Discard' }).click();
+    await expect(app.edit.discardDialog().getByRole('button', { name: 'Keep changes' })).toBeVisible();
   });
 
   test('of another shape or version is ignored and removed', async ({ page, lif, app }) => {
     const id = await lif.create('demo-shape');
     await app.goto('/items');
-    const { projectName } = await lif.graphql<{ projectName: string }>('{ projectName }');
-    await page.evaluate(([id, project]) => {
-      sessionStorage.setItem(`lif.form:1:/lif/:${encodeURIComponent(project)}:${id}`, '{"patch":null,"added":[]}');
+    await page.evaluate((id) => {
+      sessionStorage.setItem(`lif.form:1:/lif/:${id}`, '{"patch":null,"added":[]}');
       sessionStorage.setItem(`lif.form:/lif/:${id}`, '{"patch":{},"added":[]}');
-    }, [id, projectName] as const);
+    }, id);
     await openForm(app, 'demo-shape', id);
     await expect(app.edit.title()).toHaveValue('demo-shape');
     await expect(notice(page)).toHaveCount(0);
@@ -283,6 +284,7 @@ test.describe('the edit form', () => {
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('words worth keeping');
     await notice(page).getByRole('button', { name: 'Discard' }).click();
     await expect(app.edit.discardDialog()).toContainText('“demo-gone” no longer exists. Its unsaved changes go for good.');
+    await expect(app.edit.discardDialog().getByRole('button', { name: 'Keep text' })).toBeVisible();
     await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
     await expect(notice(page)).toHaveCount(0);
     expect(await stored(page)).toEqual([]);
@@ -426,6 +428,51 @@ test.describe('the copies of new items', () => {
     await expect(notice(page)).toContainText(`Unsaved text in the new item “${other}”.`);
     await expect(notice(page)).not.toContainText('more');
     expect(await stored(page)).toHaveLength(1);
+  });
+});
+
+test.describe('the name of the project', () => {
+  const asksName = (request: Request) => `${request.url()}${request.postData() ?? ''}`.includes('ProjectName');
+  /** Answers the query for the name with `answer`, which may also abort or never come. */
+  const onName = (page: Page, answer: (route: Route) => unknown) => page.route(/\/api\/graphql/, (route) => (asksName(route.request()) ? answer(route) : route.fallback()));
+
+  test('failed once, the typed text is back after a reload', async ({ page, lif, app }) => {
+    let asked = 0;
+    await onName(page, (route) => (asked++ === 0 ? route.abort() : route.fallback()));
+    const id = await lif.create('demo-offline');
+    await openForm(app, 'demo-offline', id);
+    await expect.poll(() => asked).toBe(1);
+    await app.edit.title().fill('demo-offline typed');
+    await reload(page);
+    await expect(app.edit.title()).toHaveValue('demo-offline typed');
+  });
+
+  test('never answered, the new item form opens and its copy is written', async ({ page, app }) => {
+    await onName(page, () => new Promise(() => {}));
+    await app.goto('/items?new=1');
+    await newTitle(app).fill('demo-waiting');
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
+    expect(await stored(page)).toHaveLength(1);
+  });
+
+  test('that differs from the one of the copy hides it, without removing it', async ({ page, lif, app }) => {
+    let name = 'demo-one';
+    await onName(page, (route) => route.fulfill({ json: { data: { projectName: name } } }));
+    const id = await lif.create('demo-named');
+    const named = page.waitForResponse((response) => asksName(response.request()));
+    await openForm(app, 'demo-named', id);
+    await named;
+    await app.edit.title().fill('demo-named typed');
+    name = 'demo-two';
+    page.once('dialog', (dialog) => void dialog.accept());
+    const other = page.waitForResponse((response) => asksName(response.request()));
+    await app.goto('/items');
+    await other;
+    await expect(notice(page)).toHaveCount(0);
+    expect(await stored(page)).toHaveLength(1);
+    name = 'demo-one';
+    await page.reload();
+    await expect(notice(page)).toContainText('Unsaved text in “demo-named”.');
   });
 });
 

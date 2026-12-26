@@ -6,7 +6,8 @@ const meta = {
   title: 'Molecules/DiscardChangesDialog',
   component: DiscardChangesDialog,
   parameters: { layout: 'padded' },
-  args: { open: true, title: 'Rate limit per token', onKeep: fn(), onDiscard: fn() }
+  args: { open: true, title: 'Rate limit per token', onKeep: fn(), onDiscard: fn() },
+  argTypes: { stored: { control: 'radio', options: ['text', 'changes'] } }
 } satisfies Meta<typeof DiscardChangesDialog>;
 export default meta;
 

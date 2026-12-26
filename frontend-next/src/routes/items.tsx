@@ -29,7 +29,6 @@ import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
 import { isNew, newId, reopens } from '@/lib/form-copy';
-import { useProject } from '@/lib/use-project';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
@@ -292,12 +291,11 @@ export function ItemsPage() {
   }
   // A page that ended with an edit form opens it again; the form of a new item is in the address itself.
   const loaded = useStoreLoaded();
-  const project = useProject();
   useEffect(() => {
-    if (!loaded || project === undefined) return;
+    if (!loaded) return;
     const id = sheet.creating ? newId(search.parent) : top !== null && all.has(top) ? top : null;
     if (reopens(id) && !isNew(id!)) setEditing(id);
-  }, [loaded, project]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows and the name
+  }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows
   /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
   const edit = (id: string, from?: number) => {
     if (id === top) return setEditing(id);
@@ -550,8 +548,7 @@ export function ItemsPage() {
         </Stack>
       }
       side={
-        // The form of a new item starts with its copy, which the project's name finds.
-        sheet.creating && project !== undefined ? (
+        sheet.creating ? (
           <Suspense fallback={null}>
             <ItemCreate
               sheet={sheet}

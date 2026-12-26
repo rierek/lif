@@ -52,9 +52,6 @@ const subscribe = (listener: () => void) => {
 const held = new Set<string>();
 /** The writers of the open forms; `false`: the text could not be stored. */
 const keepers = new Set<() => boolean>();
-/** The person signed out: nothing more is kept. */
-let off = false;
-
 /**
  * Every key of a copy starts so. The number is the version of the shape, and copies of another number are removed unread: whoever
  * raises it migrates the old copies, or makes Reload ask before it goes.
@@ -62,15 +59,34 @@ let off = false;
 const ALL = 'lif.form:';
 const VERSIONED = `${ALL}1:`;
 
-/** The project's name is part of every key: two projects can use one port one after the other. Without it nothing is read or written. */
+const path = () => new URL(document.baseURI).pathname;
+const prefix = () => `${VERSIONED}${path()}:`;
+
+/** What a stored copy carries beside what its form holds. */
+type Origin = {
+  /** The name of the project, if it was known: a copy of another project at this address is not shown. */
+  project?: string;
+  /** When the page that wrote it was loaded: a sign-out after that takes the copy. */
+  page: number;
+};
+
+/** The project's name, once the server said it; nothing waits for it. */
 let project: string | undefined;
-export const currentProject = (): string | undefined => project;
 export function setProject(name: string): void {
   project = name;
   notify();
 }
-export const useProjectName = (): string | undefined => useSyncExternalStore(subscribe, currentProject);
-const prefix = () => `${VERSIONED}${new URL(document.baseURI).pathname}:${encodeURIComponent(project!)}:`;
+
+/** When this device was last signed out of this lif, in `localStorage`, which every tab reads, also one that slept meanwhile. */
+const signedOut = () => `${ALL}signed-out:${path()}`;
+/** Whether this device was signed out after the page of that load time was loaded. Without storage nobody knows. */
+function outdated(page: number): boolean {
+  try {
+    return page < Number(window.localStorage.getItem(signedOut()));
+  } catch {
+    return false;
+  }
+}
 
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -83,6 +99,7 @@ const isPatch = (value: unknown) =>
 /** Whether `copy` has the whole shape of the copy of `id`: a form takes its values as they are. */
 function isCopy(id: string, copy: unknown): boolean {
   if (!isObject(copy) || !isPatch(copy.patch) || !isTexts(copy.added)) return false;
+  if (typeof copy.page !== 'number' || (copy.project !== undefined && !isText(copy.project))) return false;
   if (isNew(id)) {
     const { prefix, parent, start, sent } = copy;
     return isText(prefix) && (parent === undefined || isText(parent)) && isObject(start) && (sent === undefined || (isObject(sent) && isText(sent.title) && isTexts(sent.before)));
@@ -99,15 +116,20 @@ function isCopy(id: string, copy: unknown): boolean {
 
 // Storage may be blocked (every access throws) or full: the form then works without a copy.
 
-/** `undefined` also for a stored value this version cannot read; it is removed. */
+/**
+ * `undefined` also for a copy of another project, and for a stored value this version cannot read or that a sign-out took: those
+ * two are removed.
+ */
 export function readCopy<T extends ItemCopy | NewCopy>(id: string): T | undefined {
-  if (project === undefined) return undefined;
   try {
     const stored = window[PLACE].getItem(prefix() + id);
     if (stored === null) return undefined;
     try {
       const copy: unknown = JSON.parse(stored);
-      if (isCopy(id, copy)) return copy as T;
+      if (isCopy(id, copy)) {
+        const origin = copy as T & Origin;
+        if (!outdated(origin.page)) return origin.project && project && origin.project !== project ? undefined : origin;
+      }
     } catch {
       // Not JSON.
     }
@@ -129,11 +151,11 @@ export function removeCopy(id: string): void {
 
 /** `false`: the copy is not stored. */
 export function writeCopy(id: string, copy: ItemCopy | NewCopy): boolean {
-  // After "Sign out" there is nothing to keep.
-  if (off) return true;
-  if (project === undefined) return false;
+  // A page that was there before the sign-out keeps nothing: the copy would be taken at the next read.
+  if (outdated(performance.timeOrigin)) return false;
   try {
-    window[PLACE].setItem(prefix() + id, JSON.stringify(copy));
+    const origin: Origin = { project, page: performance.timeOrigin };
+    window[PLACE].setItem(prefix() + id, JSON.stringify({ ...copy, ...origin }));
     notify();
     return true;
   } catch {
@@ -148,27 +170,56 @@ export const keepCopies = (): boolean => Array.from(keepers, (keep) => keep()).e
 
 const keys = () => Array.from({ length: window[PLACE].length }, (_, i) => window[PLACE].key(i)!).filter((key) => key.startsWith(ALL));
 
-function wipe(): void {
-  off = true;
+/** Whether this tab holds a copy that would be offered. */
+export function holdsCopy(): boolean {
   try {
-    for (const key of keys()) window[PLACE].removeItem(key);
+    return keys().some((key) => key.startsWith(prefix()) && readCopy(key.slice(prefix().length)) !== undefined);
+  } catch {
+    return false;
+  }
+}
+
+/** Removes the copies this tab holds of this lif. */
+export function dropTabCopies(): void {
+  try {
+    for (const key of keys()) if (key.startsWith(prefix())) window[PLACE].removeItem(key);
   } catch {
     // Nothing is stored then.
   }
 }
-// The other tabs of this browser hold copies of their own.
-const tabs = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('lif.form') : null;
-if (tabs) tabs.onmessage = wipe;
 
-/** The person signed out: every copy goes, in every tab, and no more are written. */
-export function clearCopies(): void {
-  wipe();
-  tabs?.postMessage(null);
+/** "Sign out" is on its way from this tab. */
+let asked = false;
+export const askSignOut = (on: boolean): void => void (asked = on);
+/**
+ * This page finds itself signed out. The server closes its sockets before it answers "Sign out", so that answer may never be
+ * read: if the request is on its way, the sign-out is marked now.
+ */
+export const foundSignedOut = (): void => {
+  if (asked) markSignedOut();
+};
+
+/** The person signed this device out: every copy goes, in every tab. */
+export function markSignedOut(): void {
+  try {
+    window.localStorage.setItem(signedOut(), String(Date.now()));
+  } catch {
+    // Without storage the other tabs keep theirs.
+  }
+  dropTabCopies();
+}
+
+/** Calls `leave` when another tab signed this device out; returns the stop. */
+export function onSignedOut(leave: () => void): () => void {
+  const heard = (event: StorageEvent) => {
+    if (event.key === signedOut()) leave();
+  };
+  addEventListener('storage', heard);
+  return () => removeEventListener('storage', heard);
 }
 
 /** The copies no form is open for. */
 function waiting(): string[] {
-  if (project === undefined) return [];
   try {
     const start = prefix();
     const ids: string[] = [];

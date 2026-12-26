@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reduce } from '@/components/item-editor/editor-host';
-import { type NewCopy, readCopy, removeCopy, setProject, writeCopy } from '@/lib/form-copy';
+import { markSignedOut, type NewCopy, readCopy, removeCopy, setProject, writeCopy } from '@/lib/form-copy';
 
 const copy: NewCopy = { patch: { title: 'demo-a' }, prefix: '', added: [], parent: undefined, start: {} };
 
@@ -10,6 +10,10 @@ function fakeStorage() {
     map,
     full: false,
     getItem: (key: string) => map.get(key) ?? null,
+    get length() {
+      return map.size;
+    },
+    key: (i: number) => [...map.keys()][i] ?? null,
     setItem(key: string, value: string) {
       if (this.full) throw new DOMException('full', 'QuotaExceededError');
       map.set(key, value);
@@ -19,23 +23,53 @@ function fakeStorage() {
 }
 
 let storage: ReturnType<typeof fakeStorage>;
+let local: ReturnType<typeof fakeStorage>;
 beforeEach(() => {
-  setProject('demo');
+  setProject('');
   storage = fakeStorage();
+  local = fakeStorage();
   vi.stubGlobal('document', { baseURI: 'http://host/lif/' });
-  vi.stubGlobal('window', { sessionStorage: storage });
+  vi.stubGlobal('window', { sessionStorage: storage, localStorage: local });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the copy of a form', () => {
   it('is kept per server path and item', () => {
     writeCopy('new:', copy);
-    expect([...storage.map.keys()]).toEqual(['lif.form:1:/lif/:demo:new:']);
+    expect([...storage.map.keys()]).toEqual(['lif.form:1:/lif/:new:']);
     vi.stubGlobal('document', { baseURI: 'http://host/other/' });
     expect(readCopy('new:')).toBeUndefined();
-    vi.stubGlobal('document', { baseURI: 'http://host/lif/' });
-    setProject('another');
+  });
+
+  it('is hidden, not removed, only when both project names are known and differ', () => {
+    setProject('one');
+    writeCopy('new:', copy);
+    setProject('two');
     expect(readCopy('new:')).toBeUndefined();
+    setProject('');
+    expect(readCopy('new:')).toMatchObject({ patch: copy.patch });
+    writeCopy('new:', copy);
+    setProject('two');
+    expect(readCopy('new:')).toMatchObject({ patch: copy.patch });
+  });
+
+  it('goes with a sign-out after its page was loaded, which then keeps nothing; another path stays', () => {
+    writeCopy('new:', copy);
+    storage.map.set('lif.form:1:/other/:new:', storage.map.get('lif.form:1:/lif/:new:')!);
+    local.map.set('lif.form:signed-out:/lif/', String(Date.now()));
+    expect(readCopy('new:')).toBeUndefined();
+    expect(writeCopy('new:', copy)).toBe(false);
+    expect([...storage.map.keys()]).toEqual(['lif.form:1:/other/:new:']);
+    vi.stubGlobal('document', { baseURI: 'http://host/other/' });
+    expect(readCopy('new:')).toMatchObject({ patch: copy.patch });
+    markSignedOut();
+    expect(storage.map.size).toBe(0);
+  });
+
+  it('is written again by a page loaded after the sign-out', () => {
+    local.map.set('lif.form:signed-out:/lif/', String(performance.timeOrigin - 1));
+    expect(writeCopy('new:', copy)).toBe(true);
+    expect(readCopy('new:')).toMatchObject({ patch: copy.patch });
   });
 
   it('drops the older copy when the storage is full', () => {
@@ -47,7 +81,7 @@ describe('the copy of a form', () => {
 
   it('ignores and removes what it cannot read', () => {
     for (const value of ['not json', '{"other":true}', 'null', '{"patch":null,"added":[],"prefix":"","start":{}}', '{"patch":{"title":1},"added":[],"prefix":"","start":{}}']) {
-      storage.map.set('lif.form:1:/lif/:demo:new:', value);
+      storage.map.set('lif.form:1:/lif/:new:', value);
       expect(readCopy('new:')).toBeUndefined();
       expect(storage.map.size).toBe(0);
     }

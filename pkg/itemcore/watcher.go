@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -168,7 +169,7 @@ func (c *Core) Watch(onChange func()) error {
 	}
 
 	if err := watcher.Add(c.root); err != nil {
-		watcher.Close()
+		closeWatcher(watcher)
 		c.mu.Unlock()
 		return err
 	}
@@ -228,7 +229,7 @@ func (c *Core) unwatchLocked() error {
 
 // watchLoop processes filesystem events with debouncing.
 func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
-	defer watcher.Close()
+	defer closeWatcher(watcher)
 
 	var debounceTimer *time.Timer
 	var pendingMu sync.Mutex
@@ -319,6 +320,27 @@ func (c *Core) watchLoop(watcher *fsnotify.Watcher) {
 			_ = err // In production, you might want to log this
 		}
 	}
+}
+
+// closeWatcher closes a watcher whose events nobody reads any more.
+//
+// fsnotify 1.10.1 goes on with the events it has read while it closes. For a
+// folder that was moved, that has two faults on Linux: it removes the watch by
+// descriptor number, which by then can belong to a watcher opened meanwhile, so
+// that one misses changes from then on; and it waits, holding its lock, until
+// somebody reads the error of a watch that is gone already.
+func closeWatcher(w *fsnotify.Watcher) {
+	if runtime.GOOS == "linux" {
+		go func() {
+			for range w.Errors { // ends when w is closed
+			}
+		}()
+		// Without a watch of its own it removes none.
+		for _, path := range w.WatchList() {
+			_ = w.Remove(path)
+		}
+	}
+	_ = w.Close()
 }
 
 // handleChanges processes only the files that changed, updating state incrementally.

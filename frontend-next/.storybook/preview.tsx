@@ -6,6 +6,7 @@ import { createMemoryHistory, createRootRoute, createRoute, createRouter, Router
 import { createContext, use, useEffect, useState, type ReactNode } from 'react';
 import { GLOBALS_UPDATED } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
+import { configure } from 'storybook/test';
 import { themes } from 'storybook/theming';
 import { Provider } from 'urql';
 import { DESTINATIONS } from '@/components/shell/destinations';
@@ -23,6 +24,9 @@ import { setIntegrity } from '@/lib/integrity-store';
 import { items } from '@/testing/items';
 import { MdxCode } from './mermaid-docs';
 import './storybook.css';
+
+// The code of a menu loads with its first use, which takes more than the default second while the whole set runs.
+configure({ asyncUtilTimeout: 10000 });
 
 const root = document.documentElement;
 // First paint: the URL carries the theme global (`globals=theme:dark`). After that the `.dark` class on <html> holds the theme; it survives the remount of a docs page.

@@ -95,6 +95,7 @@ test.describe('phone', () => {
 
   test('every status of the strip can be reached, also with seven of them', async ({ page, lif, app }) => {
     writeFiles(lif, ['in-progress', 'todo', 'draft', 'completed', 'scrapped', 'accepted', 'to-review'].map((status, i) => ({ slug: `s${i}`, title: `Card ${i}`, status })));
+    await lif.waitCount(7);
     for (const width of [360, 390]) {
       await page.setViewportSize({ width, height: 844 });
       await app.goto('/items?view=board');

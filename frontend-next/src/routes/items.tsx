@@ -282,9 +282,8 @@ export function ItemsPage() {
     wasCounting.current = counting;
     if (was && !counting) requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>('[data-view-button]')?.focus());
   }, [counting]);
-  // A phone's Roadmap stands under 28rem (30rem with the padding of the page), where `grid-row.tsx` lets the counts, the last of the
-  // progress columns, go: the switch would do nothing there.
-  const countless = useNarrowArea(area, 30) && !sheet.desk;
+  // Under 28rem `grid-row.tsx` lets the counts, the last of the progress columns, go: on a phone the switch would do nothing there.
+  const countless = useNarrowArea(area, 28) && !sheet.desk;
   const viewOptions = waves
     ? [
         { label: 'Critical path', checked: page.path, onChange: (on: boolean) => setSettings({ path: on }) },

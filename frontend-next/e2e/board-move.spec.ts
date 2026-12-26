@@ -620,6 +620,29 @@ test.describe('archive', () => {
     expect(archived(lif)).toBe(1);
   });
 
+  test('an "Archive all" that another request replaces before its code is there leaves the button ready', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'the columns of the desk board');
+    await lif.create('Alpha');
+    finished(lif, 2);
+    await lif.waitCount(3);
+    let load = () => {};
+    const held = new Promise<void>((resolve) => (load = resolve));
+    await page.route(/\/item-action-flow-[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await app.goto('/items?view=board');
+    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
+    await all.click();
+    await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
+    await entry(page, 'Complete').click();
+    load();
+    await expect(page.getByRole('dialog', { name: /Complete/ })).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+    await expect(all).toBeEnabled();
+    expect(archived(lif)).toBe(0);
+  });
+
   test('a refused batch names the item and moves nothing', async ({ lif, app, page }, testInfo) => {
     finished(lif, 3);
     await lif.waitCount(3);

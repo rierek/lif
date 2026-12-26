@@ -115,9 +115,11 @@ export default function BoardView({ state, onChange, found, settings, onSettings
     busy: (rows) => !!archiving && rows.some((row) => archiving.has(row.id)),
     run: (ids, opener) => {
       const column = board.columns.findIndex((each) => each.status.name === all.get(ids[0]!)?.status);
-      setArchiving(new Set(ids));
+      const mine = new Set(ids);
+      setArchiving(mine);
       archiveAll(ids, opener, (done) => {
-        setArchiving(undefined);
+        // A later "Archive all" keeps its own state.
+        setArchiving((now) => (now === mine ? undefined : now));
         // The button left with its cards: the focus goes to the first card of its column, else of the board.
         if (done)
           requestAnimationFrame(() => {

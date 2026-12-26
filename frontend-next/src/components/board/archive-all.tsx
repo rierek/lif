@@ -29,7 +29,7 @@ export function ArchiveAll({ status, count, off, busy, onArchive, say = false }:
       <Button appearance="outline" size="small" aria-disabled={stopped || undefined} title={reason} aria-label={busy ? undefined : `Archive all ${count} ${status} cards`} onClick={stopped ? undefined : (event) => onArchive(event.currentTarget)}>
         {busy ? 'Archiving…' : `Archive all ${count}`}
       </Button>
-      {say && reason && <Text variant="meta">{reason}</Text>}
+      {say && !busy && reason && <Text variant="meta">{reason}</Text>}
     </>
   );
 }

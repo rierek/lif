@@ -24,8 +24,8 @@ import { useWorkflow } from '@/lib/workflow';
 export type ItemAsk = { opener: HTMLElement | null } & (
   /** `onEnd` hears how the Complete or Scrap dialog closed: with the item closed, or not. */
   | { kind: 'complete' | 'scrap' | 'delete'; id: string; onEnd?: (done: boolean) => void }
-  /** `onEnd` hears whether the items left for the archive. */
-  | { kind: 'archive'; ids: readonly string[]; onEnd?: (done: boolean) => void }
+  /** `onEnd` hears whether the items left for the archive; `ran`: the flow has taken the request up. */
+  | { kind: 'archive'; ids: readonly string[]; onEnd?: (done: boolean) => void; ran?: boolean }
   | { kind: 'unarchive'; id: string; title?: string }
   | { kind: 'place'; id: string; position: Placement }
   | { kind: 'unparent'; id: string }
@@ -134,6 +134,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   useEffect(() => {
     if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
     ran.current = ask;
+    if (ask.kind === 'archive') ask.ran = true;
     const { rows: now } = liveStore.getSnapshot();
     const ids = ask.kind === 'archive' ? ask.ids : [ask.id];
     const command =

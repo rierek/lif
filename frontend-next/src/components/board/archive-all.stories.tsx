@@ -21,10 +21,11 @@ export const Default: Story = {
   }
 };
 
-/** While the cards are on their way. */
+/** While the cards are on their way: they are held meanwhile, which is no reason to write under the button. */
 export const stateBusy: Story = {
-  args: { busy: true },
+  args: { busy: true, say: true, off: 'Saving…' },
   play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByText('Saving…')).toBeNull();
     await expect(within(canvasElement).getByRole('button', { name: 'Archiving…' })).toHaveAttribute('aria-disabled', 'true');
   }
 };

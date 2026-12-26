@@ -7,20 +7,6 @@ import { parseSearch, roadmapRedirect, stringifySearch, type ViewSearch } from '
 
 const rootRoute = createRootRoute({ component: Root });
 
-const indexRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/',
-  // The home page is a saved view, when one is set, else Start. Not a static import: the views come with their own chunk, after the
-  // first paint. Start's chunk loads meanwhile; a failure is the page's to say.
-  beforeLoad: async () => {
-    void import('@/routes/start-view').catch(() => {});
-    const search = await import('@/components/saved-views').then(
-      (m) => m.homeSearch(),
-      () => null
-    );
-    throw redirect(search ? { to: '/items', search, replace: true } : { to: '/start', replace: true });
-  }
-});
 const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
   view: typeof search.view === 'string' && search.view !== '' ? search.view : undefined,
   item: Array.isArray(search.item) && search.item.length > 0 ? search.item.filter((id): id is string => typeof id === 'string' && id !== '') : undefined,
@@ -29,6 +15,22 @@ const validateSearch = (search: Record<string, unknown>): ViewSearch => ({
   parent: search.parent as ViewSearch['parent']
 });
 
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  // The home page is a saved view, when one is set, else Start. Not a static import: the views come with their own chunk, after the
+  // first paint. Start's chunk loads meanwhile; a failure is the page's to say.
+  validateSearch,
+  // The home view carries the drawer of an old `/?item=<id>` link: Start and a saved view are both the items page.
+  beforeLoad: async ({ search: { item } }) => {
+    void import('@/routes/start-view').catch(() => {});
+    const home = await import('@/components/saved-views').then(
+      (m) => m.homeSearch(),
+      () => null
+    );
+    throw redirect(home ? { to: '/items', search: { ...home, item }, replace: true } : { to: '/start', search: { item }, replace: true });
+  }
+});
 // The view state of the items page is the query string as the data-view codec writes it, plus `item` (the open drawer) and `new` (the form
 // of a new item); see `lib/view-url.ts`.
 const itemsRoute = createRoute({ getParentRoute: () => rootRoute, path: 'items', component: ItemsPage, validateSearch });
@@ -58,8 +60,20 @@ const roadmapRoute = createRoute({
   }
 });
 
+// The addresses of the web UI up to 0.23. `?item=<id>` is the one search key it documented; the rest is dropped.
+const oldRoute = <TPath extends string>(path: TPath, to: '/items' | '/start', view?: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    validateSearch,
+    beforeLoad: ({ search: { item } }) => {
+      throw redirect({ to, search: { view, item }, replace: true });
+    }
+  });
+const oldRoutes = [oldRoute('planning', '/items'), oldRoute('planning/board', '/items', 'view=board'), oldRoute('workspace/$itemId', '/start')] as const;
+
 // Exported for the page stories, which build their own router on a memory history.
-export const routeTree = rootRoute.addChildren([indexRoute, startRoute, itemsRoute, archiveRoute, problemsRoute, trashRoute, roadmapRoute, devicesRoute]);
+export const routeTree = rootRoute.addChildren([indexRoute, startRoute, itemsRoute, archiveRoute, problemsRoute, trashRoute, roadmapRoute, devicesRoute, ...oldRoutes]);
 
 // basepath comes from document.baseURI, which lif-serve sets per request.
 export const router = createRouter({ routeTree, basepath, parseSearch, stringifySearch });

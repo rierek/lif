@@ -15,15 +15,19 @@ let parts: () => Promise<unknown> = () => Promise.resolve();
 /** The page says how to put in place what the entries of a row menu open: the edit form and the dialogs (`lazyPart.place`). */
 export const setMenuParts = (place: () => Promise<unknown>): void => void (parts = place);
 
+/** A menu waits this long at most for them: code that hangs must not keep it shut. */
+const WAIT_MS = 500;
+
 /**
  * A row menu waits for them before it opens: a form or dialog then draws at its first pick, and typed letters reach it, not the
  * page. A part that did not load says so where it stands.
  */
 export const placeMenuParts = (): Promise<void> =>
-  parts().then(
-    () => {},
-    () => {}
-  );
+  new Promise((done) => {
+    const open = () => done();
+    setTimeout(open, WAIT_MS);
+    parts().then(open, open);
+  });
 
 let asked: MenuAt | undefined;
 

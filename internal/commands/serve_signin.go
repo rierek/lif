@@ -492,7 +492,13 @@ type signInPage struct {
 	Error string
 
 	CodeWrong bool // the error is about the code field
+	TextKept  bool // the tab that asked holds unsaved text (see textKeptFlag)
 }
+
+// textKeptFlag is the word in the query of the page asked for by which the app
+// says that its tab holds unsaved text (frontend-next, page-notices.tsx). It
+// travels in Next, so it stays over a refused code.
+const textKeptFlag = "text-kept"
 
 // servePage answers with the sign-in page. Under the public address the form
 // goes to the public path and nowhere else: opened as https://host/lif, without
@@ -519,6 +525,9 @@ func serveSignInPage(c *gin.Context, status int, page signInPage) {
 		page.Next = ""
 	}
 	page.CodeWrong = status == http.StatusUnauthorized
+	if u, err := url.Parse(page.Next); err == nil {
+		page.TextKept = u.Query().Has(textKeptFlag)
+	}
 	var body strings.Builder
 	if err := signInTemplate.Execute(&body, page); err != nil {
 		panic(fmt.Errorf("sign-in page: %w", err)) // the template is part of the binary

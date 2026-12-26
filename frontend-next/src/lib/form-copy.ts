@@ -88,6 +88,9 @@ function outdated(page: number): boolean {
   }
 }
 
+/** Whether "Sign out" happened since this page was loaded: it may be a page the browser kept in memory, which heard nothing of it. */
+export const signedOutSinceLoad = (): boolean => outdated(performance.timeOrigin);
+
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === 'string';

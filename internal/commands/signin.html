@@ -39,8 +39,6 @@ input {
 }
 #code { font-variant-numeric: tabular-nums; }
 .hint { margin: .375rem 0 0; color: var(--muted); font-size: .875rem; }
-#text-kept { display: none; }
-#text-kept:target { display: block; }
 .error {
   margin: 0; padding: .625rem .75rem; color: var(--danger); background: var(--danger-soft);
   border-radius: .5rem; overflow-wrap: anywhere;
@@ -59,7 +57,9 @@ button {
 {{- if .Error}}
 <p class="error" id="error" role="alert">{{.Error}}</p>
 {{- end}}
-<p class="hint" id="text-kept">Unsaved text in this tab comes back after you sign in. Keep the tab open.</p>
+{{- if .TextKept}}
+<p class="hint">Unsaved text in this tab comes back after you sign in. Keep the tab open.</p>
+{{- end}}
 <form method="post" action="signin">
 <label for="code">Pairing code</label>
 <input id="code" name="code" value="{{.Code}}" required autofocus inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>

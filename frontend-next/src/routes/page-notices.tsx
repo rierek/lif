@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
 import { ProjectNameDocument } from '@/graphql/views/generated';
 import { client } from '@/lib/client';
-import { dropTabCopies, foundSignedOut, holdsCopy, keepCopies, onSignedOut, setProject, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
+import { dropTabCopies, foundSignedOut, holdsCopy, keepCopies, onSignedOut, setProject, signedOutSinceLoad, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
 import { lazyPart } from '@/lib/lazy-part';
 import { discardUnsaved, hasBoxText, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
@@ -13,17 +13,25 @@ const HINT_KEY = 'lif.install-hint';
 /** How often a signed-out page looks whether the typed text is gone. */
 const LOOK_MS = 500;
 
-/** The sign-in page shows its line about kept text where the address ends so (`internal/commands/signin.html`). */
-const KEPT = '#text-kept';
-// Not a bare fragment: that would resolve against the `<base>` of the page.
-const address = (hash: string) => history.replaceState(history.state, '', `${location.pathname}${location.search}${hash}`);
+/** The sign-in page shows its line about kept text where the query of the address asked for holds this word (`internal/commands/serve_signin.go`). */
+const KEPT = 'text-kept';
+const query = () => location.search.slice(1).split('&').filter(Boolean);
+// The path too: a bare query or fragment would resolve against the `<base>` of the page. Past the router, which would follow the
+// new query on a page that is about to leave.
+const address = (parts: readonly string[]) => History.prototype.replaceState.call(history, history.state, '', `${location.pathname}${parts.length ? `?${parts.join('&')}` : ''}${location.hash}`);
 // Left over from the way through the sign-in page.
-if (typeof location !== 'undefined' && location.hash === KEPT) address('');
+if (typeof location !== 'undefined' && query().includes(KEPT)) address(query().filter((part) => part !== KEPT));
 /** Before a signed-out page reloads: the browser asks nothing about text that has a copy, and the sign-in page is told of it. */
 const toSignIn = () => {
   foundSignedOut();
   discardUnsaved();
-  if (holdsCopy()) address(KEPT);
+  if (holdsCopy() && !query().includes(KEPT)) address([...query(), KEPT]);
+};
+/** After "Sign out" elsewhere: nothing typed here stays, and the page leaves without a question. */
+const leaveSignedOut = () => {
+  dropTabCopies();
+  discardUnsaved();
+  location.reload();
 };
 
 /** Whether all typed text comes back after a reload: the copies are written now, and no box without one holds any. */
@@ -76,16 +84,8 @@ export function PageNotices({ phone }: { phone: boolean }) {
       .toPromise()
       .then(({ data }) => data && setProject(data.projectName));
   }, []);
-  // "Sign out" in another tab: nothing typed here stays, and the page leaves without a question.
-  useEffect(
-    () =>
-      onSignedOut(() => {
-        dropTabCopies();
-        discardUnsaved();
-        location.reload();
-      }),
-    []
-  );
+  // "Sign out" in another tab.
+  useEffect(() => onSignedOut(leaveSignedOut), []);
 
   // The question goes with the text it is about: a form that is saved or dropped meanwhile leaves nothing to ask.
   useEffect(() => {
@@ -98,7 +98,10 @@ export function PageNotices({ phone }: { phone: boolean }) {
 
   useEffect(() => {
     const back = (event: PageTransitionEvent) => {
-      if (event.persisted) pageBack();
+      if (!event.persisted) return;
+      // A page out of the browser's memory heard no "Sign out" either: one from before it goes as the other tabs did.
+      if (signedOutSinceLoad()) leaveSignedOut();
+      else pageBack();
     };
     addEventListener('pageshow', back);
     return () => removeEventListener('pageshow', back);

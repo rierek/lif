@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { listDevices, removeDevice, signOut, type Device, type DeviceList } from '@/lib/devices';
+import { listDevices, removeDevice, signOut, SignOutRefused, type Device, type DeviceList } from '@/lib/devices';
 import { askSignOut, markSignedOut } from '@/lib/form-copy';
 import { apiUrl } from '@/lib/paths';
 
@@ -38,8 +38,9 @@ export function useDevices() {
         await removeDevice(device.id);
         await load();
       }
-    } catch {
-      askSignOut(false);
+    } catch (error) {
+      // Without an answer the server may have signed this device out: the flag stays, and a later 401 writes the mark.
+      if (error instanceof SignOutRefused) askSignOut(false);
       setRefused(device);
     }
   };

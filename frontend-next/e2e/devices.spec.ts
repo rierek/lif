@@ -319,6 +319,22 @@ test('Sign out with a slow answer leaves another tab nothing', async ({ server, 
   await nothingLeft(server, phone, app, id);
 });
 
+test('a sign-out whose answer is lost still takes the text of the other tabs once the tab hears it is signed out', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  await other.goto(`${server.app}/devices`);
+  await other.route(/\/signout$/, (route) => route.abort('connectionreset'));
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await other.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(other.getByRole('alert').filter({ hasText: 'This device is still signed in.' })).toBeVisible();
+  // The server did handle it, after all: the device is gone, and the tabs hear of it now.
+  const { devices } = await (await server.call('GET', '/api/devices')).json();
+  await server.call('DELETE', `/api/devices/${devices[0].id}`);
+  await expect(signInPage(other)).toBeVisible();
+  await expect(signInPage(phone)).toBeVisible();
+  await nothingLeft(server, phone, app, id);
+});
+
 test('Sign out reaches a tab that slept meanwhile', async ({ server, lif, browser }) => {
   const id = await lif.create('Typed in a tab');
   const { phone, app, other } = await twoTabs(server, browser, id);
@@ -368,6 +384,12 @@ test.describe('signed out', () => {
     await expect(signInPage(phone)).toBeVisible();
     await expect(phone.getByText('Half typed')).toHaveCount(0);
     expect(asked).toEqual([]);
+    await expect(phone.getByText(KEPT_LINE)).toBeVisible();
+    await expect(phone.getByLabel('Pairing code')).toBeFocused();
+    // A wrong code keeps the line.
+    await phone.getByLabel('Pairing code').fill('1234 5678');
+    await phone.getByRole('button', { name: 'Sign in' }).click();
+    await expect(phone.getByRole('alert')).toBeVisible();
     await expect(phone.getByText(KEPT_LINE)).toBeVisible();
     const { code } = await (await server.call('POST', '/api/pairing-code')).json();
     await signIn(phone, code);

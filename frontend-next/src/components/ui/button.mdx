@@ -80,6 +80,8 @@ flowchart LR
   Button -->|"size=small"| GridRow
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
+  GroupMenu["GroupMenu (Molecule)"]
+  Button --> GroupMenu
   HelpDialog["HelpDialog (Organism)"]
   Button --> HelpDialog
   ItemBoard["ItemBoard (Organism)"]
@@ -108,8 +110,6 @@ flowchart LR
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
   LaneHead["LaneHead (Molecule)"]
   Button --> LaneHead
-  LaneMenu["LaneMenu (Molecule)"]
-  Button --> LaneMenu
   LoadFailed["LoadFailed (Molecule)"]
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
@@ -166,10 +166,8 @@ flowchart LR
   Button -->|"appearance=outline, size=small"| TrashList
   ValueMenu["ValueMenu (Molecule)"]
   Button --> ValueMenu
-  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
-  Button -->|"label=View settings"| ViewSettingsMenu
-  ViewSwitcher["ViewSwitcher (Molecule)"]
-  Button --> ViewSwitcher
+  ViewMenu["ViewMenu (Molecule)"]
+  Button --> ViewMenu
   WriteNotice["WriteNotice (Molecule)"]
   Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px

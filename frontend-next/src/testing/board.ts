@@ -28,7 +28,7 @@ function row(f: Fixture): ItemRowFragment {
 }
 
 /** The type names a story groups by; the story files may not spell a type name out. */
-export const boardGroup = { epic: 'epic', feature: 'feature' } as const;
+export const boardGroup = { milestone: 'milestone', epic: 'epic', feature: 'feature' } as const;
 /** The status names the play functions look for. */
 export const boardStatus = { progress: 'in-progress', todo: 'todo', draft: 'draft', completed: 'completed', scrapped: 'scrapped' } as const;
 

@@ -111,17 +111,14 @@ export interface BoardSettings {
   filtering: boolean;
 }
 
-/** The types that hold other items below the top type of the hierarchy: the board groups by them. */
-const containerTypes = (workflow: Workflow) => {
-  const top = Math.min(...workflow.types.flatMap((type) => type.rank ?? []));
-  return workflow.types.filter((type) => type.rank !== null && type.rank > top && type.childTypes?.length && type.name !== 'priority' && type.name !== 'type');
-};
+/** The types with a rank that hold other items, the top one too (milestones): the board groups by them. */
+const containerTypes = (workflow: Workflow) => workflow.types.filter((type) => type.rank !== null && type.childTypes?.length && type.name !== 'priority' && type.name !== 'type');
 
 /** "Group by" as the board takes it: a value the project does not know is no group. */
 export const groupingOf = (group: string | null, workflow: Workflow): string | null =>
   group === 'priority' || group === 'type' || containerTypes(workflow).some((type) => type.name === group) ? group : null;
 
-/** The values of "Group by", in the order of the View settings. */
+/** The values of "Group by", in the order of its menu. */
 export const groupChoices = (workflow: Workflow) => [
   { value: '', label: 'None' },
   ...[...containerTypes(workflow).map((type) => type.name), 'priority', 'type'].map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))

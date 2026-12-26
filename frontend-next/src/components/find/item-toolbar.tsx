@@ -38,10 +38,8 @@ export interface ItemToolbarProps {
   relevance?: boolean;
   /** The quick filter Ready; off for a list where nothing can be ready (the archive). Default true. */
   ready?: boolean;
-  /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
+  /** What tunes the view: the view button (`ViewMenu`) and on the Board "Group: …" (`GroupMenu`); it comes after Ready. */
   views?: ReactNode;
-  /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
-  settings?: ReactNode;
   /** The Help button; it ends the bar. */
   help?: ReactNode;
   /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
@@ -82,13 +80,13 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
 
 /**
  * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the quick filter Ready and the scope chip. The controls
- * come in a fixed order, Search, Filter, Sort, Ready, `views`, `settings`, `help`, in groups cut by thin dividers; a page leaves out a slot
+ * come in a fixed order, Search, Filter, Sort, Ready, `views`, `help`, in groups cut by thin dividers; a page leaves out a slot
  * it does not need. Blocked, Blocking and the scope are fields of the Filter menu. Below the bar the filter chips and the scope chip share one style, and one Clear all resets all of
  * them, the scope included. It edits the data-view state; the server filter follows from it (`toItemFilter`).
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -158,10 +156,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         groups={[
           ready && <ReadyToggle on={state.ready} onChange={(on) => change({ ...shown, ready: on })} />,
           views,
-          <>
-            {settings}
-            {help}
-          </>
+          help
         ]}
       />
       {error !== undefined && (

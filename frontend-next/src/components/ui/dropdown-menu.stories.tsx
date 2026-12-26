@@ -60,12 +60,12 @@ export const Default: Story = {
   }
 };
 
-/** Named groups of settings split by a line, as the view settings cog shows them; a setting that cannot change recedes by colour. */
+/** Named groups of settings split by a line, as the view menu shows them; a setting that cannot change recedes by colour. */
 export const varGroups: Story = {
   render: () => (
     <div className="flex justify-end">
       <DropdownMenu>
-        <DropdownMenuTrigger render={<Button icon={Settings} label="View settings" />} />
+        <DropdownMenuTrigger render={<Button icon={Settings} label="Columns" />} />
         <DropdownMenuContent>
           <DropdownMenuGroup label="Columns">
             <DropdownMenuCheckboxItem checked onCheckedChange={run} disabled>
@@ -86,7 +86,7 @@ export const varGroups: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'View settings' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Columns' }));
     const columns = within(await screen.findByRole('group', { name: 'Columns' }, LAZY));
     await expect(columns.getByRole('menuitemcheckbox', { name: 'Title' })).toHaveAttribute('aria-disabled', 'true');
     await expect(columns.getByRole('menuitemcheckbox', { name: 'Tags' })).toHaveAttribute('aria-checked', 'false');
@@ -97,7 +97,7 @@ export const varGroups: Story = {
   }
 };
 
-/** Settings that are on or off (the roadmap's gear): a click flips one and the menu stays open. */
+/** Settings that are on or off (the roadmap's options): a click flips one and the menu stays open. */
 export const varSettings: Story = {
   render: function Settings_() {
     const [hide, setHide] = useState(false);

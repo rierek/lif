@@ -14,8 +14,8 @@ import { findColumns } from '@/components/find/find-columns';
 import { statusColumnsOf } from '@/lib/column-order';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
-import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
-import { ViewSwitcher } from '@/components/find/view-switcher';
+import { columnsOf, ViewMenu } from '@/components/find/view-menu';
+import { checkedOf } from '@/components/data-view-toolbar/data-view-toolbar-model';
 import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -42,7 +42,7 @@ import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
-import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
+import { readPage, searchToView, viewBase, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
 import { focusMain } from '@/lib/use-return-focus';
 import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
@@ -66,7 +66,7 @@ const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.d
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
-const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
+const GroupMenu = lazyPart(() => import('@/components/board/group-menu').then((m) => m.GroupMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
@@ -203,6 +203,46 @@ export function ItemsPage() {
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
   // The columns of the Board: the statuses of the configuration and of the items, in the order of the view.
   const statusColumns = useMemo(() => statusColumnsOf(workflow, all.values(), page.statusOrder).statuses.map(({ name }) => ({ id: name, title: name })), [all, workflow, page.statusOrder.join('\n')]);
+
+  // What "Columns" checks. Board: one column per status; a status the filter takes out cannot be checked.
+  const passes = new Set(checkedOf(state.facets.status, statusColumns.map((column) => column.id)));
+  const boardColumns = columnsOf(
+    statusColumns,
+    (id) => passes.has(id) && !page.hiddenColumns.includes(id),
+    (id) => (passes.has(id) ? undefined : 'Hidden by the Status filter'),
+    (id, on) => setSettings({ hiddenColumns: on ? page.hiddenColumns.filter((each) => each !== id) : [...page.hiddenColumns, id] }),
+    page.hiddenColumns.length > 0 || page.statusOrder.length > 0 ? () => setSettings({ hiddenColumns: [], statusOrder: [] }) : undefined
+  );
+  // List and Archive: the columns of the table, some hidden by the width of the window until a person shows them.
+  const base = viewBase(narrow).hidden;
+  const changed = state.hidden.length !== base.length || state.hidden.some((id) => !base.includes(id));
+  const tableChecks = columnsOf(
+    tableColumns,
+    (id) => !state.hidden.includes(id),
+    () => undefined,
+    (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
+    changed ? () => change({ ...state, hidden: [...base] }) : undefined
+  );
+  const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
+  // "5 of 7 columns" stays while a person has hidden a column; on a phone the view button says it.
+  const hid = list ? state.hidden.some((id) => !base.includes(id)) : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
+  const viewOptions = waves
+    ? [
+        { label: 'Critical path', checked: page.path, onChange: (on: boolean) => setSettings({ path: on }) },
+        // A list has no arrows to draw.
+        ...(sheet.desk && (page.redundant || counted?.redundant)
+          ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
+          : [])
+      ]
+    : roadmap
+    ? [
+        { label: 'Hide done', checked: page.hideDone, onChange: (on: boolean) => setSettings({ hideDone: on }) },
+        { label: 'Fold completed runs', checked: page.fold, onChange: (on: boolean) => setSettings({ fold: on }) },
+        { label: 'Progress', checked: page.progress, onChange: (on: boolean) => setSettings({ progress: on }) }
+      ]
+    : board
+    ? [{ label: 'Show containers', checked: page.containers, onChange: (on: boolean) => setSettings({ containers: on }) }]
+    : undefined;
 
   // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
   const [checked, setChecked] = useState(NONE);
@@ -389,55 +429,29 @@ export function ItemsPage() {
               // An ID set was answered before: the list still shows it under the refusal.
               kept={found.ids !== undefined}
               views={
-                !archive && (
+                archive ? (
+                  <ViewMenu columns={tableChecks} />
+                ) : (
                   <>
-                    <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
-                    {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
-                    {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
-                      <ViewSettingsMenu
-                        text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
-                        columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
-                      />
+                    <ViewMenu view={{ value: page.view, onChange: switchView, offerWaves: state.scope !== null }} columns={viewColumns} options={viewOptions} />
+                    {sheet.desk && hid && viewColumns && (
+                      <ViewMenu text={`${viewColumns.columns.filter((column) => column.shown).length} of ${viewColumns.columns.length} columns`} columns={viewColumns} />
                     )}
-                    {board && counted?.lanes && (
+                    {board && counted?.group && (
                       <Suspense fallback={null}>
-                        <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
+                        <GroupMenu
+                          group={counted.group.value}
+                          options={counted.group.options}
+                          // Another group has other lanes: the picked ones go.
+                          onGroup={(value) => setSettings({ group: value || null, lanes: [] })}
+                          lanes={counted.lanes}
+                          onPick={(lanes) => setSettings({ lanes })}
+                          phone={!sheet.desk}
+                        />
                       </Suspense>
                     )}
                   </>
                 )
-              }
-              settings={
-                <ViewSettingsMenu
-                  // Another group has other lanes: the picked ones go.
-                  choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
-                  columns={
-                    list
-                      ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
-                      : board
-                      ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
-                      : undefined
-                  }
-                  options={
-                    waves
-                      ? [
-                          { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
-                          // A list has no arrows to draw.
-                          ...(sheet.desk && (page.redundant || counted?.redundant)
-                            ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
-                            : [])
-                        ]
-                      : roadmap
-                      ? [
-                          { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
-                          { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
-                          { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
-                        ]
-                      : board
-                      ? [{ label: 'Show containers', checked: page.containers, onChange: (on) => setSettings({ containers: on }) }]
-                      : undefined
-                  }
-                />
               }
               help={<Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
             />

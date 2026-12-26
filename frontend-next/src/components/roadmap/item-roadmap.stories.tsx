@@ -70,7 +70,7 @@ const manyOdd = [
   ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
 
-/** Progress off in the View settings: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
+/** Progress off in the view button: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
 export const varNoProgress: Story = {
   args: { progress: false },
   play: async ({ canvasElement }) => {

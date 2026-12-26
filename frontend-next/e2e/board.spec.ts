@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { ItemToolbarPage } from './pages';
+import { closeColumns, ItemToolbarPage, openColumns, viewButton } from './pages';
 
 // The Board view of the items page against the real server: its columns and cards, the keys and the drawer, live changes and states.
 
@@ -19,7 +19,6 @@ const board = (page: Page) => page.getByRole('region', { name: 'Board' });
 const card = (page: Page, title: string) => board(page).getByRole('button', { name: new RegExp(`^${title}, `) });
 const heads = (page: Page) => page.getByTestId('board-head');
 const drawer = (page: Page) => page.getByRole('dialog');
-const viewSwitch = (page: Page) => page.getByRole('button', { name: /^View: / });
 const view = (page: Page) => new URL(page.url()).searchParams;
 
 test.describe('phone', () => {
@@ -139,15 +138,15 @@ test.describe('desk', () => {
     await lif.create('Print the poster');
     await lif.create('Book the hall', { status: 'in-progress' });
     await app.goto('/items?q=poster');
-    await viewSwitch(page).click();
+    await viewButton(page).click();
     await page.getByRole('menuitemradio', { name: 'Board' }).click();
     await expect(card(page, 'Print the poster')).toBeVisible();
-    await expect(viewSwitch(page)).toBeFocused();
+    await expect(viewButton(page)).toBeFocused();
     await expect(card(page, 'Book the hall')).toHaveCount(0);
     await expect(new ItemToolbarPage(page).search()).toHaveValue('poster');
     await expect(page.locator('[data-slot="result"]')).toHaveText('1 of 2');
     await page.goBack();
-    await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
+    await expect(viewButton(page)).toHaveAccessibleName('View: List');
     await expect(page.getByRole('grid', { name: 'Items' })).toBeVisible();
 
     await page.keyboard.press('ControlOrMeta+k');
@@ -176,7 +175,7 @@ test.describe('desk', () => {
     await expect(board(page).getByRole('list', { name: 'todo, 3 cards' }).locator('[data-board-target]')).toHaveText(['Print the poster', 'Stalls', 'Order the chairs']);
     await expect(card(page, 'Summer fair')).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'View settings' }).click();
+    await viewButton(page).click();
     await page.getByRole('menuitemcheckbox', { name: 'Show containers' }).click();
     await page.keyboard.press('Escape');
     await expect(card(page, 'Summer fair')).toBeVisible();
@@ -197,7 +196,7 @@ test.describe('desk', () => {
     await box.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 12));
     const left = await box.evaluate((el) => el.scrollTop);
     await board(page).getByRole('button', { name: 'Show all in the list' }).click();
-    await expect(viewSwitch(page)).toHaveAccessibleName('View: List');
+    await expect(viewButton(page)).toHaveAccessibleName('View: List');
     expect([view(page).get('q'), view(page).get('f.status'), view(page).get('sort')]).toEqual(['stall', 'completed', '-updated']);
     await expect(app.items.table().getByTestId('title').first()).toHaveText('Stall 22 booked');
     await expect(app.items.table().locator('tr:focus')).toHaveCount(1);
@@ -285,7 +284,7 @@ test.describe('desk', () => {
 
     await card(page, 'Stalls').focus();
     await page.keyboard.press('Shift+W');
-    await expect(viewSwitch(page)).toHaveAccessibleName('View: Waves');
+    await expect(viewButton(page)).toHaveAccessibleName('View: Waves');
     expect(view(page).get('scope')).toBe(stalls);
   });
 
@@ -351,12 +350,11 @@ test.describe('desk', () => {
     await expect(heads(page)).toHaveText([/^draft 0$/, /^todo 1$/, /^completed 0$/, /^scrapped 0$/]);
     await expect(card(page, 'Print the poster')).toBeVisible();
 
-    await page.getByRole('button', { name: 'View settings' }).click();
-    const columns = page.getByRole('group', { name: 'Columns' });
-    await expect(columns.getByRole('menuitemcheckbox', { name: 'in-progress' })).not.toBeChecked();
-    for (const name of ['todo', 'draft', 'completed']) await columns.getByRole('menuitemcheckbox', { name }).click();
-    await expect(columns.getByRole('menuitemcheckbox', { name: 'scrapped' })).toHaveAttribute('aria-disabled', 'true');
-    await page.keyboard.press('Escape');
+    await openColumns(page);
+    await expect(page.getByRole('menuitemcheckbox', { name: 'in-progress' })).not.toBeChecked();
+    for (const name of ['todo', 'draft', 'completed']) await page.getByRole('menuitemcheckbox', { name }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'scrapped' })).toHaveAttribute('aria-disabled', 'true');
+    await closeColumns(page);
     expect(view(page).getAll('hidecol')).toEqual(['completed', 'draft', 'in-progress', 'no-such-status', 'todo']);
     // The one found card stands in a hidden column.
     await expect(page.getByText('1 card is in hidden columns or lanes.')).toBeVisible();

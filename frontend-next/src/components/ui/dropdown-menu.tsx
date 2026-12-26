@@ -73,6 +73,7 @@ function DropdownMenuItem({
   disabled,
   keys,
   keyHint,
+  stays,
   onClick
 }: {
   glyph?: Glyph;
@@ -89,6 +90,8 @@ function DropdownMenuItem({
   keys?: string;
   /** A chord that does the same outside the menu, printed at the end of the row; no touch screen shows it. */
   keyHint?: string;
+  /** The menu stays open after the pick, for one that changes what the other entries show. */
+  stays?: boolean;
   onClick: () => void;
 }) {
   const id = useId();
@@ -101,6 +104,7 @@ function DropdownMenuItem({
       aria-label={reason === undefined ? undefined : children}
       aria-describedby={reason === undefined ? undefined : id}
       aria-keyshortcuts={singleKeysOn() ? keys : undefined}
+      closeOnClick={!stays}
       onClick={onClick}
       className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >
@@ -123,7 +127,7 @@ function DropdownMenuItem({
 }
 
 /** A row that opens a menu of its own beside the menu (catalogue: submenu): click, Enter or the right arrow; the left arrow leaves it. Off like an item, with its reason. */
-function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; label: string; disabled?: string; children: ReactNode }) {
+function DropdownMenuSub({ glyph, label, detail, disabled, children }: { glyph?: Glyph; label: string; /** A short note at the end of the row, such as "5 of 7"; it is part of the entry's name. */ detail?: string; disabled?: string; children: ReactNode }) {
   const id = useId();
   const off = disabled !== undefined;
   return (
@@ -139,7 +143,8 @@ function DropdownMenuSub({ glyph, label, disabled, children }: { glyph?: Glyph; 
         <ItemText off={off} reason={disabled} reasonId={id}>
           {label}
         </ItemText>
-        <span className="ml-auto flex pl-4">
+        <span className="ml-auto flex items-center gap-2 pl-4">
+          {detail !== undefined && <Text variant="meta">{detail}</Text>}
           <Icon glyph={ChevronRight} size="small" />
         </span>
       </Menu.SubmenuTrigger>

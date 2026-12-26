@@ -38,6 +38,8 @@ flowchart LR
   Button -->|"appearance=primary, label=New item"| Items
   ConnectionNote["ConnectionNote (Molecule)"]
   ConnectionNote --> Items
+  GroupMenu["GroupMenu (Molecule)"]
+  GroupMenu --> Items
   ItemActionFlow["ItemActionFlow (Page)"]
   ItemActionFlow --> Items
   ItemCreate["ItemCreate (Page)"]
@@ -48,8 +50,6 @@ flowchart LR
   ItemsList --> Items
   ItemToolbar["ItemToolbar (Organism)"]
   ItemToolbar --> Items
-  LaneMenu["LaneMenu (Molecule)"]
-  LaneMenu --> Items
   LoadFailed["LoadFailed (Molecule)"]
   LoadFailed --> Items
   LoadingNote["LoadingNote (Molecule)"]
@@ -66,10 +66,8 @@ flowchart LR
   Stack --> Items
   StartView["StartView (Page)"]
   StartView --> Items
-  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
-  ViewSettingsMenu --> Items
-  ViewSwitcher["ViewSwitcher (Molecule)"]
-  ViewSwitcher --> Items
+  ViewMenu["ViewMenu (Molecule)"]
+  ViewMenu --> Items
   WavesView["WavesView (Page)"]
   WavesView --> Items
   classDef self stroke-width:3px
@@ -81,9 +79,10 @@ flowchart LR
 
 - A Page only wires state to Organisms: the URL to the view, the live store to the rows, the side sheet to the open item (`src/lib/use-item-sheet.ts`).
 - The view switch is one dropdown button that lists List, Roadmap ("Roadmap" is the word of the terminal interface) and Board. List is the default and opens first. The views are listed once, in `ITEMS_VIEWS` (`src/lib/view-url.ts`). With a scope the button also lists Waves.
-- The Board has a fixed order, so its toolbar has no Sort; a sort in the address stays for the List. Its count counts cards. "Show containers" in the View settings makes milestones and epics cards too.
+- The Board has a fixed order, so its toolbar has no Sort; a sort in the address stays for the List. Its count counts cards. "Show containers" in the view button makes milestones and epics cards too.
 - Switching the view is one Back step. A setting (Hide done, fold completed runs, Progress) replaces the entry.
-- The View settings cog holds what tunes the shown view: the Columns in List and in Board (one per status; the last shown one stays; "Clear all" leaves them as they are), the Options (Hide done, Fold completed runs) in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
+- The view button holds what tunes the shown view: the views, "Columns" in List and in Board (one per status in the order of the board; the last shown one stays; "Clear all" leaves them as they are; "Reset columns" brings back the default), the options (Hide done, Fold completed runs, Progress) in Roadmap, Critical path and Redundant dependencies in Waves (the latter not on a phone). In the Archive it reads "Columns". The Roadmap settings stay in the URL while List shows, so they are as they were when the person comes back.
+- "Group: …" of the Board groups it by each type that can hold children, milestones included, by priority or by type, and picks the lanes.
 - The Roadmap view has no list of its own: its table is the List view. An old `/roadmap` link redirects to `/items?view=roadmap` with its search keys; `layout=list` leads to List.
 - No status or type name in the Roadmap code: lines, containers, done work and the active status come from the workflow traits (rank, archive, roadmap) in `src/lib/roadmap.ts`.
 - The header and the toolbar are the page's, one for both views, so they stand at once on a direct visit to the Roadmap view; only the tree loads on demand and shows "Loading" until it is there. The side sheet and its content and the help dialog load on first use too.

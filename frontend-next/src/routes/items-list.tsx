@@ -42,7 +42,7 @@ interface ItemsListProps {
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
 }
 
-/** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
+/** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its view button. */
 export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();

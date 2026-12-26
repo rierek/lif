@@ -1,22 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
-import { EMPTY_STATE, toTableView, type DataViewState } from '@/components/data-view/data-view';
-import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
+import { EMPTY_STATE, type DataViewState } from '@/components/data-view/data-view';
 import { HelpDialog } from '@/components/shell/help-dialog';
 import { buildWorkflow } from '@/lib/workflow';
 import { items, workflow } from '@/testing/items';
 import { findColumns } from './find-columns';
 import { ItemToolbar, type ItemToolbarProps } from './item-toolbar';
-import { ViewSettingsMenu } from './view-settings-menu';
 import type { ItemsView } from '@/lib/view-url';
-import { ViewSwitcher } from './view-switcher';
+import { ViewMenu } from './view-menu';
 
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
-
-/** The cog of a table page: the columns of the table (Items). */
-const TableSettings = <ViewSettingsMenu columns={{ columns: itemTableColumns(wf, NO_BLOCKED), view: toTableView(EMPTY_STATE), onView: () => {} }} />;
 
 /** The page owns the open state of the help, as the pages do. */
 function Help() {
@@ -24,10 +19,10 @@ function Help() {
   return <HelpDialog open={open} onOpenChange={setOpen} />;
 }
 
-/** The view switch of the roadmap. */
-function Views() {
-  const [view, setView] = useState<ItemsView>('roadmap');
-  return <ViewSwitcher value={view} onValueChange={setView} />;
+/** The view button of the items page, on the List or the Roadmap. */
+function Views({ start = 'list' }: { start?: ItemsView }) {
+  const [view, setView] = useState<ItemsView>(start);
+  return <ViewMenu view={{ value: view, onChange: setView }} />;
 }
 
 /** The names of the controls of the bar, in the order they stand. */
@@ -52,7 +47,7 @@ const meta = {
     scopeLabel: undefined,
     defaultOrder: 'status, priority, type, title',
     error: undefined,
-    settings: TableSettings,
+    views: <Views />,
     help: <Help />
   }
 } satisfies Meta<typeof Stateful>;
@@ -60,11 +55,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The bar as the Items page shows it: Search, Filter, Sort, Ready, the view settings cog and Help. */
+/** The bar as the Items page shows it: Search, Filter, Sort, Ready, the view button and Help; no gear. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View settings', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: List', 'Help (?)']);
     await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
     expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
@@ -75,11 +70,11 @@ export const Default: Story = {
   }
 };
 
-/** The bar as the Roadmap page shows it: the same controls, the view switch (a dropdown button named for the shown view) added before the cog. */
+/** The bar as the Roadmap page shows it: the same controls, the view button named for the shown view. */
 export const varRoadmap: Story = {
-  args: { views: <Views />, settings: <ViewSettingsMenu options={[{ label: 'Hide done', checked: false, onChange: () => {} }]} /> },
+  args: { views: <Views start="roadmap" /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: Roadmap', 'View settings', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: Roadmap', 'Help (?)']);
   }
 };
 

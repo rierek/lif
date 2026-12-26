@@ -190,7 +190,7 @@ test.describe('copy', () => {
     await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
     await nothing();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /View settings/ }).click();
+    await page.getByRole('button', { name: /^View: / }).click();
     await nothing();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^Search/ }).first().click();

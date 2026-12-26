@@ -41,7 +41,7 @@ interface RoadmapViewProps {
 
 /**
  * The Roadmap view of the items page: the release lines and their work as a tree, under the toolbar of the page. The toolbar,
- * with the View settings (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
+ * with the view button (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
  * loads on its first use, so it stays out of the first load of the page.
  */
 export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onCount }: RoadmapViewProps) {

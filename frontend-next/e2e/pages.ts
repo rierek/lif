@@ -198,7 +198,7 @@ export class RoadmapPage {
   grid = () => this.page.getByRole('treegrid', { name: 'Roadmap' });
   /** The tree row whose title is `title` (an item, a group or a run). */
   row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
-  settings = () => this.page.getByRole('button', { name: 'View settings', exact: true });
+  settings = () => viewButton(this.page);
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
   helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
   help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
@@ -414,4 +414,20 @@ export const columnHead = (page: Page, status: string) => page.getByRole('button
 export async function columnEntry(page: Page, status: string, name: string): Promise<Locator> {
   await columnHead(page, status).click();
   return page.getByRole('menuitem', { name, exact: true });
+}
+
+/** The button of the shown view in the toolbar: the views, "Columns" and the options of the view. */
+export const viewButton = (page: Page) => page.getByRole('button', { name: /^View: / });
+
+/** Opens the checks of "Columns", a submenu of the view button. */
+export async function openColumns(page: Page) {
+  await viewButton(page).click();
+  await page.getByRole('menuitem', { name: /^Columns/ }).click();
+}
+
+/** Closes the checks and the view menu behind them. */
+export async function closeColumns(page: Page) {
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
 }

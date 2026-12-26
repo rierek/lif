@@ -89,7 +89,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.description-list`     | `ui/description-list.tsx`        | `Molecules/DescriptionList`     | 118  | active  |
 | `lif.molecule.list`                 | `ui/list.tsx`                    | `Molecules/List`                | 111  | active  |
 | `lif.molecule.breadcrumb`           | `ui/breadcrumb.tsx`              | `Molecules/Breadcrumb`          | none | active  |
-| `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | 25   | active  |
+| `lif.molecule.view-switcher`        | `find/view-switcher.tsx`         | `Molecules/ViewSwitcher`        | 25   | retired |
 | `lif.molecule.ready-toggle`         | `find/ready-toggle.tsx`          | `Molecules/ReadyToggle`         | none | active  |
 | `lif.molecule.found-nothing`        | `find/found-nothing.tsx`         | `Molecules/FoundNothing`        | none | active  |
 | `lif.molecule.theme-switcher`       | `shell/theme-switcher.tsx`       | `Molecules/ThemeSwitcher`       | 96   | retired |
@@ -111,6 +111,9 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.navigation-toggle`    | `shell/navigation-toggle.tsx`    | `Molecules/NavigationToggle`    | none | active  |
 | `lif.molecule.column-menu` | `column-menu/column-menu.tsx` | `Molecules/ColumnMenu` | none | active |
 | `lif.molecule.column-menu-popup` | `column-menu/column-menu-popup.tsx` | `Molecules/ColumnMenuPopup` | none | active |
+| `lif.molecule.view-menu` | `find/view-menu.tsx` | `Molecules/ViewMenu` | 19 | active |
+| `lif.molecule.view-menu-popup` | `find/view-menu-popup.tsx` | `Molecules/ViewMenuPopup` | 19 | active |
+| `lif.molecule.group-menu` | `board/group-menu.tsx` | `Molecules/GroupMenu` | none | active |
 | `lif.molecule.saved-view-row` | `saved-views/saved-view-row.tsx` | `Molecules/SavedViewRow` | none | active |
 | `lif.molecule.saved-view-list` | `saved-views/saved-view-list.tsx` | `Molecules/SavedViewList` | none | active |
 | `lif.molecule.saved-view-nav` | `saved-views/saved-view-nav.tsx` | `Molecules/SavedViewNav` | none | active |
@@ -127,8 +130,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.priority-label`       | `item/priority-label.tsx`        | `Molecules/PriorityLabel`       | none | active  |
 | `lif.molecule.blocked-glyph`        | `item/blocked-glyph.tsx`         | `Molecules/BlockedGlyph`        | none | active  |
 | `lif.molecule.tag-list`             | `item/tag-list.tsx`              | `Molecules/TagList`             | none | active  |
-| `lif.molecule.view-settings-menu`   | `find/view-settings-menu.tsx`    | `Molecules/ViewSettingsMenu`    | 19   | active  |
-| `lif.molecule.view-settings-popup`  | `find/view-settings-popup.tsx`   | `Molecules/ViewSettingsPopup`   | 19   | active  |
+| `lif.molecule.view-settings-menu`   | `find/view-settings-menu.tsx`    | `Molecules/ViewSettingsMenu`    | 19   | retired |
+| `lif.molecule.view-settings-popup`  | `find/view-settings-popup.tsx`   | `Molecules/ViewSettingsPopup`   | 19   | retired |
 | `lif.molecule.toast`                | `ui/toast.tsx`                   | `Molecules/Toast`               | none | active   |
 | `lif.molecule.delete-impact`        | `item-detail/delete-impact.tsx`  | `Molecules/DeleteImpact`        | none | active   |
 | `lif.molecule.form-field`           | `ui/form-field.tsx`              | `Molecules/FormField`           | none | active    |
@@ -140,7 +143,7 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | `lif.molecule.board-grid`            | `board/board-grid.tsx`          | `Molecules/BoardGrid`           | none | active     |
 | `lif.molecule.board-list`            | `board/board-list.tsx`          | `Molecules/BoardList`           | none | active     |
 | `lif.molecule.lane-head`             | `board/lane-head.tsx`           | `Molecules/LaneHead`            | none | active     |
-| `lif.molecule.lane-menu`             | `board/lane-menu.tsx`           | `Molecules/LaneMenu`            | none | active     |
+| `lif.molecule.lane-menu`             | `board/lane-menu.tsx`           | `Molecules/LaneMenu`            | none | retired |
 | `lif.molecule.board-foot`            | `board/board-foot.tsx`          | `Molecules/BoardFoot`           | none | active     |
 | `lif.molecule.archive-all`           | `board/archive-all.tsx`         | `Molecules/ArchiveAll`          | none | active     |
 | `lif.molecule.tag-picker`           | `item-edit/tag-picker.tsx`       | `Molecules/TagPicker`           | none | active    |
@@ -233,7 +236,7 @@ ItemEditForm is the form of the item drawer (owner pick D): the fields of ItemFo
 ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys of the tree from `src/lib/use-tree-keys.ts`. Sidebar is one Organism with `collapsed` (56 px, glyphs only, or 256 px with names); it composes NavigationColumn, NavigationToggle, NavigationList and AppSettingsMenu, and keeps the glyphs of both states in the same place (wave 8, plan sec. 20.6). NavigationRail is retired: the Sidebar replaces it.
 ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed lines, as a TreeGrid of ItemRow and group rows (GroupLabel); the grouping comes from `src/lib/roadmap.ts`. HelpDialog shows the legend of statuses and types and the keys from the interaction map (`src/lib/interactions.ts`). Sidebar is one Organism with `collapsed` (56 px, glyphs only, or 224 px with names); it composes NavigationColumn, NavigationToggle, NavigationList and AppSettingsMenu, and keeps the glyphs of both states in the same place (wave 8, plan sec. 20.6). NavigationRail is retired: the Sidebar replaces it.
 
-`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar` in its compact icon-bar mode (the FEK flag stays; lif has no prop of its own), with the quick filter Ready (`ReadyToggle`) after Search, Filter and Sort; Blocked, Blocking and the scope are fields of the Filter menu. The view switch (`ViewSwitcher`) is one labelled dropdown button. It sets the order of the controls in named slots (Ready, view switch, view settings, help; thin dividers between the groups; convention `Conventions/Toolbar`, plan sec. 20.3). ViewSettingsMenu is its "View settings" cog (`Settings` glyph): a menu with a "Columns" group (table views) and the options of the view, loaded on the first focus, hover or press by ViewSettingsPopup like AppSettingsPopup. It replaces the separate Columns button. Its ID keeps the old level (`lif.molecule.find-bar`); the level changed to Organism.
+`ItemToolbar` lives in `find/` with the filter logic; it composes the FEK `DataViewToolbar` in its compact icon-bar mode (the FEK flag stays; lif has no prop of its own), with the quick filter Ready (`ReadyToggle`) after Search, Filter and Sort; Blocked, Blocking and the scope are fields of the Filter menu. ViewMenu is the one labelled button of the shown view (views, columns, options), and on the Board GroupMenu stands beside it; ItemToolbar sets the order of the controls in named slots (Ready, `views`, help; thin dividers between the groups; convention `Conventions/Toolbar`). Both menus load on their first use (ViewMenuPopup). ViewMenu took the place of ViewSwitcher, ViewSettingsMenu and ViewSettingsPopup, GroupMenu that of LaneMenu.
 
 `ItemTable` replaces `ItemsTable`, `ItemSideSheet` replaces the route `src/routes/item-drawer.tsx`, and `AppShell` with `TopNavigation`, `Sidebar` and `BottomNavigation` on `NavigationList` replaces `shell/shell.tsx` (wave 6c). `ItemRow` becomes an Organism on the `GridRow` molecule (wave 6b); its ID stays. `TopNavigation` was `AppBar`; its ID stays.
 

@@ -134,7 +134,7 @@ test.describe('start', () => {
     await all.first().focus();
     await page.keyboard.press('ArrowDown');
     await expect(all.nth(1)).toBeFocused();
-    await page.keyboard.press('k');
+    await page.keyboard.press('i');
     await expect(all.first()).toBeFocused();
     await page.keyboard.press('End');
     await expect(all.last()).toBeFocused();

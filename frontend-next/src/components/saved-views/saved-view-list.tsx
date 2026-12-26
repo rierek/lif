@@ -96,7 +96,7 @@ export function SavedViewList({ views, home, currentId, error, onRetry, withItem
         </li>
       ) : shown?.length === 0 ? (
         <li className="px-3.5">
-          <Text variant="meta">No views yet. Filter the list and choose “Save view”.</Text>
+          <Text variant="meta">No views yet. Filter the list and choose “Save as new view…”.</Text>
         </li>
       ) : (
         shown?.map((view, i) => {

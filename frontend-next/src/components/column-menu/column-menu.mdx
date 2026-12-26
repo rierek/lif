@@ -1,0 +1,102 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './column-menu.stories';
+
+<Meta of={Stories} />
+
+# ColumnMenu
+
+## Purpose
+
+The head of a column as a button: its name, then ⌄. It opens what can be done with that column. One rule for all heads: a name with ⌄ opens the menu of that thing.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ColumnMenu["ColumnMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"size=small"| ColumnMenu
+  ColumnMenuPopup["ColumnMenuPopup (Molecule)"]
+  ColumnMenuPopup --> ColumnMenu
+  BoardGrid["BoardGrid (Molecule)"]
+  ColumnMenu --> BoardGrid
+  BoardList["BoardList (Molecule)"]
+  ColumnMenu --> BoardList
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  ColumnMenu --> ItemRoadmap
+  TreeGrid["TreeGrid (Molecule)"]
+  ColumnMenu --> TreeGrid
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The menu loads on the first focus, hover or press of a head. A group without entries is left out. On the Board the name is "completed, 12 cards, column menu"; "Move left" and "Move right" go past the next shown column and are off at the ends. No drag of heads: a drag on the Board already means "move a card".
+
+## Variants
+
+None.
+
+## States
+
+### LastColumn
+
+#### Purpose
+
+The only shown column.
+
+#### Preview
+
+<Canvas of={Stories.stateLastColumn} />
+
+#### Decisions & Information
+
+"Hide column" says "The last column stays."
+
+### Archiving
+
+#### Purpose
+
+An "Archive all" is on its way.
+
+#### Preview
+
+<Canvas of={Stories.stateArchiving} />
+
+#### Decisions & Information
+
+The entry reads "Archiving…".
+
+### Off
+
+#### Purpose
+
+An action that cannot run now.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+The reason stands under the label: a touch screen has no tooltip.
+
+## Accessibility
+
+A button that opens a menu (`aria-haspopup`). Enter, Space and the arrow down open it on the first entry. The heads of the Board are one tab stop with the arrows between them.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

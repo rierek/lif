@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './app';
+import { closeColumns, openColumns, viewButton } from './pages';
 
 // The proof of the convention Conventions/Toolbar (src/design/conventions/toolbar.mdx): the items page shows, in both views, the compact toolbar
-// with its controls in one fixed order, one cog holds the columns and the view options, one reset clears everything.
+// with its controls in one fixed order, the view button holds the views, the columns and the view options, there is no gear, one reset clears everything.
 
 /** The names of the controls of the bar row, in the order they stand (the chips and Clear all stand in the row below). */
 const controls = (page: Page) =>
@@ -15,18 +16,18 @@ const controls = (page: Page) =>
 const COMMON = ['Search this list', 'Filter', 'Sort: default order', 'Ready'];
 
 test.describe('the toolbar convention', () => {
-  test('List: Search, Filter, Sort, Ready, the view switch, the view settings cog, Help', async ({ page, lif, app }) => {
+  test('criterion 8: List has Search, Filter, Sort, Ready, the view button and Help, and no gear', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'View settings', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'Help (?)']);
   });
 
   test('Roadmap: the same order as List', async ({ page, lif, app }) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'View settings', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'Help (?)']);
   });
 
   test('Help in the List view opens the legend and every key', async ({ page, lif, app }) => {
@@ -45,33 +46,82 @@ test.describe('the toolbar convention', () => {
     await expect(page.getByRole('button', { name: 'Help (?)' })).toBeFocused();
   });
 
-  test('no page has a Columns button; the cog lists the columns in List and the options in Roadmap', async ({ page, lif, app }) => {
+  test('criterion 8: each former setting is in the view button: columns in List, options in Roadmap and Board, columns in the Archive', async ({ page, lif, app }) => {
+    await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Columns' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'View settings' }).click();
-    const columns = page.getByRole('group', { name: 'Columns' });
-    await expect(columns.getByRole('menuitemcheckbox', { name: 'Status' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    await expect(page.getByRole('button', { name: /View settings|^Columns$/ })).toHaveCount(0);
+    await openColumns(page);
+    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Type', /^Title/, 'ID', 'Status', 'Blocked', 'Priority', 'Tags']);
+    await closeColumns(page);
 
-    await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await app.goto('/items?view=roadmap');
-    await expect(app.roadmap.grid()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Columns' })).toHaveCount(0);
-    await app.roadmap.settings().click();
-    await expect(page.getByRole('group', { name: 'Columns' })).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Options' }).getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs', 'Progress']);
+    await viewButton(page).click();
+    await expect(page.getByRole('menuitem', { name: /^Columns/ })).toHaveCount(0);
+    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs', 'Progress']);
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('menu')).toHaveCount(0);
 
-    // Back in the List view the cog holds the columns again, and no options.
-    await app.items.switchView('List');
+    await app.goto('/items?view=board');
+    await viewButton(page).click();
+    await expect(page.getByRole('menuitem', { name: /^Columns/ })).toHaveText('Columns5 of 5');
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Show containers' })).not.toBeChecked();
+    await page.keyboard.press('Escape');
+
+    await app.goto('/archive');
+    await page.getByRole('button', { name: 'Columns', exact: true }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Status' })).toBeVisible();
+  });
+
+  test('criterion 8: by keyboard, the view button opens the columns, and "Reset columns" brings back the default', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'desktop only');
+    await lif.create('Alpha');
+    await app.goto('/items?view=board&hidecol=draft&statusorder=todo&statusorder=draft');
+    await viewButton(page).focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('menuitem', { name: /^Columns/ }).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByRole('menuitemcheckbox', { name: 'draft' })).not.toBeChecked();
+    await page.getByRole('menuitem', { name: 'Reset columns' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menuitemcheckbox', { name: 'draft' })).toBeChecked();
+    await expect(page.getByRole('menuitem', { name: 'Reset columns' })).toHaveCount(0);
+    await expect.poll(() => new URL(page.url()).search).toBe('?view=board');
+  });
+
+  test('"5 of 7 columns" shows in List while a person has hidden a column, and opens the checks', async ({ page, lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'desktop only');
+    await lif.create('Alpha');
+    await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    await page.getByRole('button', { name: 'View settings' }).click();
-    await expect(page.getByRole('group', { name: 'Columns' }).getByRole('menuitemcheckbox', { name: 'Status' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Options' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^\d+ of \d+ columns$/ })).toHaveCount(0);
+    await openColumns(page);
+    await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
+    await closeColumns(page);
+    // By mouse, keys and "Reset columns": with every column back the button stays while its menu is open, then the view button has the focus.
+    const count = page.locator('button', { hasText: / columns$/ });
+    await page.getByRole('button', { name: '5 of 7 columns' }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
+    await expect(count).toHaveText('6 of 7 columns');
+    await page.keyboard.press('Escape');
+    await expect(count).toHaveCount(0);
+    await expect(viewButton(page)).toBeFocused();
+    for (const back of [page.getByRole('menuitemcheckbox', { name: 'Priority' }), page.getByRole('menuitem', { name: 'Reset columns' })]) {
+      await openColumns(page);
+      await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
+      await closeColumns(page);
+      await count.focus();
+      await page.keyboard.press('Enter');
+      // The opened menu puts the focus on its first entry: only then it stays where the test puts it.
+      await expect(page.getByRole('menuitemcheckbox').first()).toBeFocused();
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menu')).toHaveCount(1);
+      await expect(count).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(count).toHaveCount(0);
+      await expect(viewButton(page)).toBeFocused();
+    }
   });
 
   test('one reset clears the search, the filters and the scope, on the toolbar and in FoundNothing', async ({ page, lif, app }) => {

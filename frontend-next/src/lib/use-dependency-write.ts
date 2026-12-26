@@ -216,7 +216,6 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
   async function undo(change: Change, arrow: Arrow, etag: string): Promise<void> {
     if (busy.current) return;
     const titles = [titleOf(arrow.from), titleOf(arrow.to)] as const;
-    const was = document.activeElement;
     const tell = (message: string) => (alive.current ? say(message) : addNotice(message));
     const reason = now.current.off ?? heldBack(arrow.to);
     if (reason) return tell(`Nothing was undone. ${reason}`);
@@ -226,7 +225,8 @@ export function useDependencyWrite({ root, board, refresh }: Options) {
       await send(OTHER[change], arrow, etag);
       const next = await now.current.refresh();
       tell(sentence(OTHER[change], arrow, titles, next));
-      focusCard(arrow.to, was);
+      // Only a lost focus goes to the card: with `u` it stays where the person is.
+      focusCard(arrow.to, null);
     } catch (error) {
       if (mayBeWritten(error)) tell((error as Error).message);
       else tell(`Nothing was undone. ${error instanceof ConflictError ? `“${titles[1]}” changed since.` : (error as Error).message}`);

@@ -1,0 +1,54 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './search-places-popup.stories';
+
+<Meta of={Stories} />
+
+# SearchPlacesPopup
+
+## Purpose
+
+The menu of SearchPlacesMenu. It is a module of its own, so it loads on the first use of the button.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SearchPlacesPopup["SearchPlacesPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu -->|"label=Search in"| SearchPlacesPopup
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]
+  SearchPlacesPopup --> SearchPlacesMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+See SearchPlacesMenu. The last checked place is off and says "One place stays on."
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A menu named by its button, with one group "Search in".
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

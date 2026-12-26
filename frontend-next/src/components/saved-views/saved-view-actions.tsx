@@ -1,131 +1,114 @@
 import { useNavigate } from '@tanstack/react-router';
-import { Suspense, useState } from 'react';
-import { lazyPart } from '@/lib/lazy-part';
+import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { Text } from '@/components/ui/text';
 import { goneNote, goneValues, nameProblem, newViewId } from '@/lib/saved-view-write';
-import { queryOf, type SavedView } from '@/lib/saved-views';
+import { queryOf } from '@/lib/saved-views';
 import { useConnectionState } from '@/lib/use-items';
 import { readPage, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
+import { focusList, focusTitle, renameView } from './manage';
 import { currentViews, say, useOpenView } from './store';
-import { OFF, refusal, writeViews, type Change } from './write';
-import { SavedViewBar } from './saved-view-bar';
+import { SavedViewNameBox } from './title-parts';
+import type { Naming } from './view-title-menu';
+import { OFF, refusal, writeViews } from './write';
 
-const SavedViewNameBox = lazyPart(() => import('./saved-view-name-box').then((m) => m.SavedViewNameBox));
-
-/** After a save or Discard the focus is on the list again: the row with the cursor, else the search. */
-function focusList(): void {
-  requestAnimationFrame(() =>
-    (document.querySelector<HTMLElement>('main :is([role=grid], [role=treegrid]) [tabindex="0"]') ?? document.querySelector<HTMLElement>('main button[aria-label="Search this list"]'))?.focus()
-  );
-}
 
 export interface SavedViewActionsProps {
-  /** Phone width. */
-  phone: boolean;
-  /** No view is open and the list differs from the plain list. */
-  unsaved: boolean;
+  /** What the name box is for; `null`: no box. */
+  naming: Naming | null;
+  /** A refused save. */
+  problem: string | null;
+  /** The box is done: saved or cancelled. */
+  onDone: () => void;
+  /** The box stands, or is gone again. */
+  onBox: (there: boolean) => void;
+}
+
+/** Tells that what loads beside it in the same boundary is on screen. */
+function Shown({ onShown }: { onShown: (shown: boolean) => void }) {
+  useLayoutEffect(() => {
+    onShown(true);
+    return () => onShown(false);
+  }, [onShown]);
+  return null;
 }
 
 /**
- * Saving the list: "Save" into the open view, a new view under a name, "Discard", and what these say. It loads with the first list
- * that differs, so the first paint does not carry it.
+ * What the title line holds beside the title: the name box in its place, and the line under it (a refusal, values taken out of the
+ * view). It loads with the first of them, so the first paint does not carry it.
  */
-export function SavedViewActions({ phone, unsaved }: SavedViewActionsProps) {
-  const { views, search, savedId, view, open, changed } = useOpenView();
+export function SavedViewActions({ naming, problem, onDone, onBox }: SavedViewActionsProps) {
+  const { views, search, view, changed } = useOpenView();
   const workflow = useWorkflow();
   const off = OFF[useConnectionState()];
   const navigate = useNavigate();
-  const [naming, setNaming] = useState(false);
-  const [pending, setPending] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  // The address moved to another view: what was typed or said about the one before goes. A view that vanished from the list (deleted
-  // elsewhere) is no move: a name being typed stays.
-  const [shownId, setShownId] = useState(savedId);
-  if (shownId !== savedId) {
-    setShownId(savedId);
-    if (savedId !== null || views?.some((v) => v.id === shownId)) {
-      setNaming(false);
-      setProblem(null);
-    }
-  }
-
-  const query = queryOf(search);
+  // The live region stands empty once, so what it then holds is announced.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const gone = changed && view && workflow.ready ? goneValues(view.query, workflow) : [];
-  const replaced =
-    (id: string, next: string): Change =>
-    (set) => ({ views: set.views.map((v) => (v.id === id ? { ...v, query: next } : v)), home: set.home });
+  // The view as listed, as the sidebar box takes it; one deleted elsewhere meanwhile stands on as it was when the box opened.
+  const listed = naming && naming !== 'new' ? views?.find((v) => v.id === naming.view.id) : undefined;
+  const renamed = naming && naming !== 'new' ? (listed ?? naming.view) : null;
 
-  const save = async (old: SavedView) => {
-    setPending(true);
-    setProblem(null);
-    try {
-      await writeViews(replaced(old.id, query));
-      say(`Saved “${old.name}”.`, () => void restore(old, query));
-      focusList();
-    } catch (error) {
-      // The conflict has reloaded the views: the one saved into may be gone, and saving once more cannot reach it.
-      if (currentViews().some((v) => v.id === old.id)) setProblem(refusal(error));
-      else say(`“${old.name}” was deleted elsewhere. The list keeps its filters.`);
-    } finally {
-      setPending(false);
-    }
-  };
-  /** Undo of "Save": the old definition comes back, the list stays. A view changed since that Save keeps the newer definition. */
-  const restore = async (old: SavedView, written: string) => {
-    try {
-      const now = currentViews().find((v) => v.id === old.id);
-      if (!now) throw new Error('the view is gone.');
-      if (now.query !== written) throw new Error('the view was changed elsewhere.');
-      await writeViews(replaced(old.id, old.query));
-      say(`Restored “${old.name}”.`);
-      focusList();
-    } catch (error) {
-      say(`Could not restore “${old.name}”: ${(error as Error).message}`);
-    }
-  };
   const saveNew = async (name: string) => {
     const refused = nameProblem(name, currentViews());
     if (refused) return refused;
     const id = newViewId(currentViews());
-    setProblem(null);
     try {
-      await writeViews((set) => ({ views: [...set.views, { id, name, query }], home: set.home }));
+      await writeViews((set) => ({ views: [...set.views, { id, name, query: queryOf(search) }], home: set.home }));
     } catch (error) {
       return refusal(error);
     }
-    setNaming(false);
+    onDone();
     void navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), saved: id }), replace: true });
     say(`Saved the new view “${name}”.`);
     focusList();
   };
   const cancel = () => {
-    setNaming(false);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>('main [data-opener]')?.focus());
+    // The title is back before it gets the focus: after a write React would draw it later, at times after the next frame.
+    flushSync(onDone);
+    focusTitle();
+  };
+
+  const rename = async (name: string) => {
+    if (naming === null || naming === 'new' || !renamed) return;
+    const restored = name !== renamed.name && !currentViews().some((v) => v.id === renamed.id);
+    const refused = await renameView(renamed, name, naming.at);
+    if (refused !== undefined) return refused;
+    // It was deleted elsewhere and is back under this name: open it again and say so, or the save looks lost.
+    if (restored) {
+      void navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), saved: renamed.id }), replace: true });
+      say(`Saved “${name}”.`);
+    }
+    cancel();
   };
 
   return (
-    <SavedViewBar
-      phone={phone}
-      changed={changed}
-      unsaved={unsaved}
-      nameBox={
-        naming && (
+    <>
+      {naming && (
+        // In place of the title, which is out of sight meanwhile; narrow, "New item" goes below.
+        <div className="-order-2 flex min-w-0 flex-1 @max-[32rem]:basis-full">
           <Suspense fallback={null}>
-            <SavedViewNameBox label="Name of the new view" off={off} onSubmit={saveNew} onCancel={cancel} />
+            {renamed ? (
+              <SavedViewNameBox label={`New name of “${renamed.name}”`} initial={renamed.name} off={off} onSubmit={rename} onCancel={cancel} />
+            ) : (
+              <SavedViewNameBox label="Name of the new view" action="Save new view" off={off} onSubmit={saveNew} onCancel={cancel} />
+            )}
+            <Shown onShown={onBox} />
           </Suspense>
-        )
-      }
-      pending={pending}
-      off={off}
-      note={problem ?? (gone.length > 0 ? goneNote(gone) : null)}
-      onSave={() => view && void save(view)}
-      onName={() => setNaming(true)}
-      onDiscard={() => {
-        if (!view) return;
-        setProblem(null);
-        open(view);
-        focusList();
-      }}
-    />
+        </div>
+      )}
+      <span role="status" className={problem !== null || gone.length > 0 ? 'order-3 basis-full' : 'sr-only'}>
+        {ready &&
+          (problem !== null ? (
+            <Text variant="body" tone="danger">
+              {problem}
+            </Text>
+          ) : (
+            gone.length > 0 && <Text variant="meta">{goneNote(gone)}</Text>
+          ))}
+      </span>
+    </>
   );
 }

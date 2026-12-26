@@ -7,6 +7,7 @@ import { applyExtra, extraDifferences, extraRows, settledExtra } from '@/compone
 import { WriteNotice } from '@/components/item-edit/write-notice';
 import { BlockedGlyph } from '@/components/item/blocked-glyph';
 import { ItemMenu } from '@/components/item/item-menu';
+import { DescriptionField, ExtraKeysField, ItemEditForm } from './edit-parts';
 import { StatusLabel } from '@/components/item/status-label';
 import { TagList } from '@/components/item/tag-list';
 import { Alert } from '@/components/ui/alert';
@@ -22,7 +23,6 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import type { ItemAction } from '@/lib/interaction-core';
 import { applyPatch } from '@/lib/item-write';
 import { searchItems } from '@/lib/item-refs';
-import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import type { ItemEdit } from '@/lib/use-item-edit';
 import { usePageStatus } from '@/lib/page-check';
@@ -34,10 +34,6 @@ import { ItemMeta } from './item-meta';
 import { seeTaskText, useTaskError } from './task-error';
 import { useItemDetail, type ItemDetail } from './use-item-detail';
 
-// The form loads with the first pencil, not with the drawer.
-const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-edit-form').then((m) => m.ItemEditForm));
-const DescriptionField = lazyPart(() => import('@/components/item-edit/description-field').then((m) => m.DescriptionField));
-const ExtraKeysField = lazyPart(() => import('@/components/item-edit/extra-keys-field').then((m) => m.ExtraKeysField));
 
 /** What the head shows: the row of the list, or what the server says of an item the list does not hold (then with its children). */
 export type SheetRow = Row & { children?: readonly unknown[] };

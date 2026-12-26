@@ -528,7 +528,8 @@ test.describe('signed out', () => {
 
   test('a typed name of a saved view stays', async ({ server, page }) => {
     await page.goto(`${server.app}/items?sort=title&token=${TOKEN}`);
-    await page.getByRole('button', { name: 'Save view' }).click();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
     const name = page.getByRole('textbox', { name: 'Name of the new view' });
     await name.fill('Half a name');
     // The computer's own sign-in ends.

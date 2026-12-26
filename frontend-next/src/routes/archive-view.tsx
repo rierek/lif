@@ -3,10 +3,10 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { ItemTable } from '@/components/items-table/item-table';
+import { ItemTable, type TableHeads } from '@/components/items-table/item-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Stack } from '@/components/ui/stack';
-import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { itemActions, selectionActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { startLiveStore } from '@/lib/live';
 import { createLiveStore, type Row } from '@/lib/live-store';
 import { orderRows, sortItems } from '@/lib/order';
@@ -48,13 +48,15 @@ interface ArchiveViewProps {
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). The palette hears nothing of them. */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
 }
 
 /**
  * The Archive view: the archived items in the table of List, without status sections, the last changed first while no sort is set. It
  * holds its own store and `itemChanged(onlyArchived)` feed, which live as long as the view: the main feed carries no archived row.
  */
-export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount, checked, onCheckedChange }: ArchiveViewProps) {
+export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount, checked, onCheckedChange, heads }: ArchiveViewProps) {
   const [store] = useState(() => createLiveStore());
   useEffect(() => startLiveStore(store, true), [store]);
   const { rows: all } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -97,18 +99,23 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   }, [there, reveal]);
   // Who has a child, archived or not: the menu offers its waves then.
   const parents = useMemo(() => new Set([...all.values(), ...live.values()].map((row) => row.parentId)), [all, live]);
+  // The menu of one of several checked rows is theirs (D108): archived items take no step, so it copies them.
+  const selected = useMemo(() => rows.filter((row) => checked.has(row.id)).map((row) => row.id), [rows, checked]);
+  const checkedInMenu = (row: Row) => (selected.length > 1 && checked.has(row.id) ? selected.length : undefined);
   const actions = (row: Row) =>
-    itemActions(row.id, {
-      // While rows are checked a click toggles a row, so the menu offers the way in.
-      open: checked.size > 0 ? onOpen : undefined,
-      copy: verbs.copy,
-      waves: parents.has(row.id) ? verbs.waves : undefined,
-      unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row.title)),
-      childless: !parents.has(row.id),
-      finished: true,
-      archived: true,
-      connection
-    });
+    checkedInMenu(row)
+      ? selectionActions(selected, { copy: verbs.copy })
+      : itemActions(row.id, {
+          // While rows are checked a click toggles a row, so the menu offers the way in.
+          open: checked.size > 0 ? onOpen : undefined,
+          copy: verbs.copy,
+          waves: parents.has(row.id) ? verbs.waves : undefined,
+          unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row.title)),
+          childless: !parents.has(row.id),
+          finished: true,
+          archived: true,
+          connection
+        });
   const filtered = isFiltered(state);
   return (
     <Stack data-archive-view="">
@@ -120,6 +127,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         state={state}
         onStateChange={onChange}
         actions={actions}
+        checkedInMenu={checkedInMenu}
         empty={
           filtered ? (
             <FoundNothing state={state} total={all.size} onChange={onChange} />
@@ -131,6 +139,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         onOpen={onOpen}
         checked={checked}
         onCheckedChange={onCheckedChange}
+        heads={heads}
       />
     </Stack>
   );

@@ -23,7 +23,7 @@ export function GroupLabel({ children, count, expanded, ...data }: GroupLabelPro
       {/* The name is a flex box too: a glyph in it (StatusLabel) then sits on the centre line, not on the text baseline. */}
       <Text variant="label" render={<span className="inline-flex items-center" />}>
         {children}
-      </Text>
+      </Text>{' '}
       <Text variant="description">{count}</Text>
     </>
   );
@@ -37,7 +37,8 @@ export function GroupLabel({ children, count, expanded, ...data }: GroupLabelPro
           size="small"
           aria-expanded={expanded}
           tabIndex={-1}
-          className="-my-1 -ml-2 gap-1 aria-expanded:[&_svg]:rotate-90"
+          // Only the chevron (the button's own icon) turns, not a glyph in the name. No ground of its own: the row highlights.
+          className="-my-1 -ml-2 gap-1 hover:bg-transparent hover:text-text-muted aria-expanded:[&>svg]:rotate-90"
         >
           {label}
         </Button>

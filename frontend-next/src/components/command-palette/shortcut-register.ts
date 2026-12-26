@@ -63,7 +63,7 @@ function inTextField(event: KeyboardEvent): boolean {
 }
 
 /** The letter of a key event. On a layout without Latin letters (Cyrillic, Greek) the position of the key names it. */
-function letterOf({ key, code, shiftKey }: KeyboardEvent): string {
+export function letterOf({ key, code, shiftKey }: Pick<KeyboardEvent, "key" | "code" | "shiftKey">): string {
   if (!/^\p{L}$/u.test(key) || /\p{Script=Latin}/u.test(key) || !/^Key[A-Z]$/.test(code ?? "")) return key
   return shiftKey ? code.slice(3) : code.slice(3).toLowerCase()
 }

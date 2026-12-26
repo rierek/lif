@@ -5,6 +5,7 @@ The next lif web UI: React 19, Vite, Tailwind 4, TanStack Router, urql, and thir
 - `pnpm dev` | `build` | `typecheck` | `lint` | `test` | `codegen`. `lint` fails on a root-absolute `/api` or `/assets` path in `src/` (the path gate), on a colour literal, a Tailwind palette class or a custom property declaration outside `src/styles/` (the colour gate; it also scans `../DESIGN.md`, a root `PRODUCT.md` and `.storybook/*.css`), and on a built-in status, type or priority name as a string literal (the name gate).
 - `pnpm codegen` regenerates `src/graphql/generated.ts`, `writes/generated.ts`, `views/generated.ts` and `waves/generated.ts` from `../internal/graph/schema.graphqls` (the server has introspection off). Writes and the documents of on-demand views go into `src/graphql/writes/operations.graphql`; only lazy code imports their module (and `src/lib/mutator.ts`), so they stay out of the first load.
 - Serve a build: `lif-serve --ui-dir frontend-next/dist`. lif-serve injects `<base href>` per request (`internal/web/embed.go`); `src/lib/paths.ts` derives the router basepath and the API URL from `document.baseURI`. The build uses `base: './'` and writes no Vite manifest (it would land in `dist/`, the served folder).
+- `pnpm build` writes `dist/licences.txt`: name, version and licence text of every package whose code or files ship, linked from the help dialog (`scripts/licences.ts`). The build fails, and names the package, on a licence outside `ALLOWED` or a package without a licence text; a text read and checked by a person goes into `scripts/reviewed-licences.ts`.
 - `pnpm test:e2e` (`bash e2e/run.sh --project=desk --project=phone`) builds the app and both binaries; each spec starts `lif-serve --ui-dir dist` behind a proxy that mounts it under `/lif` and strips the prefix. `lif.create` in `e2e/fixtures.ts` waits until `item(id)` returns the item.
 - `pnpm test:webkit` (`bash e2e/run.sh --project=webkit`) runs `e2e/csp.spec.ts` (the Content-Security-Policy) and `e2e/signin.spec.ts` in WebKit; `pnpm exec playwright install webkit` once before.
 - `pnpm test:timing` (`bash e2e/run.sh --project=perf --no-deps`) runs the specs tagged `@timing` (time and frame limits) alone, one at a time; `pnpm test:e2e` skips them. Two runs of either in one worktree do not clash: each has its own build folder, binaries, ports and Vite cache.
@@ -65,8 +66,14 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table.tsx`: `presorted`, rows the host sorted by `view.sort` (the head shows the sort, the table keeps the order); checked items of the list are copied in that order (beans-ru8z); upstream proposal.
 - `data-table.tsx`: `rowLabel`, the accessible name of a row that says more than its cells (a status heading says its count and fold state, beans-dz5r); upstream proposal.
 - `data-table-menus.tsx`: a menu is at most 24rem and the room beside it wide, and a long word breaks: a row menu names its item (`beans-anfv`); upstream proposal.
+- `data-table.tsx`: the rows also move with the twins of the arrows (`arrowKey` of `src/lib/single-keys.ts`, beans-zdrg).
+- `command-palette.tsx` and `data-table-menus.tsx`: a printed key carries `data-single-key`, so it goes with the switch "Single-key shortcuts" off; the palette row then names no `aria-keyshortcuts` (beans-zdrg).
+- `command-palette/shortcut-register.ts`: `letterOf` is exported, so the movement twins read a layout without Latin letters the same way (beans-zdrg).
 - `data-view.tsx`: with `presorted` the view keeps a sort key that is no column of the table, so a header adds to it instead of replacing it (beans-l3kh); upstream proposal.
 - `data-table-model.ts` and `data-table-menus.tsx`: a row action may hold a submenu (`items`), print its keys (`keys`) and start a group after a separator (`separated`); the item menu's "Copy" uses both (beans-ru8z); upstream proposal.
+- `menu-trigger.ts`, `data-table-menus.tsx` and `data-table.tsx`: the context menu (beans-zdrg). The row actions button carries `data-row-menu`; `src/lib/menu-at.ts` presses it and says where the menu opens (`at`). `MenuPopup` then stands at the pointer, draws a head line (`heading`, `menuHeading` of the table) and takes `finalFocus`; on a coarse pointer it has a backdrop above a drawer.
+- `data-table.tsx`: the menu code of a row also waits for `placeMenuParts` (`src/lib/menu-at.ts`), so that the form or dialog an entry opens is in place at its first pick and takes the typed keys (beans-zdrg).
+- `data-view-toolbar.tsx`: a search field that has the focus stays open when its text goes (beans-zdrg); upstream proposal.
 
 `data-table/menu-trigger.ts` and `data-view-toolbar/lazy-popup.ts` report a menu that cannot be loaded (`reportLoadFailed`), where the kit only closes it; upstream proposal.
 
@@ -75,6 +82,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 `markdown.tsx` has a lif-only prop, `headingsUnder`: the headings of a body nest below the heading of the drawer or dialog, with no level skipped; `data-level` keeps the look of the source level (beans-24oy); upstream proposal.
 
 `data-view`: the state has `ready` (URL `ready=1`, only rows that are ready to work on) in place of the kit's `blocked` and `blocking`.
+
+`data-view`, `data-view-toolbar`, `data-table` (beans-6j62): the state has `searchIn`, the places a search looks in (URL `in=title|body|meta`, only with `q`); the toolbar takes `searchEnd` (content at the end of the open field) and the label `searchPlaceholder`, and gives the open field a row of its own on a narrow bar; the table takes `columnActions` for entries of a column menu, and `MenuPopup` a `finalFocus`.
 
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.
 

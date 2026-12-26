@@ -44,7 +44,7 @@ test('the focused group row says its count and fold state', async ({ page, app, 
   await app.goto('/items');
   const row = page.getByRole('row', { name: /^todo, 1 item, expanded$/ });
   await row.focus();
-  await page.keyboard.press('h');
+  await page.keyboard.press('j');
   await expect(page.getByRole('row', { name: /^todo, 1 item, collapsed$/ })).toBeFocused();
 });
 

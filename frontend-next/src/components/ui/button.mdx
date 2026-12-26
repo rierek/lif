@@ -46,6 +46,8 @@ flowchart LR
   Button -->|"appearance=link, size=small, appearance=outline"| BulkPanel
   Chip["Chip (Molecule)"]
   Button -->|"size=small"| Chip
+  ColumnMenu["ColumnMenu (Molecule)"]
+  Button -->|"size=small"| ColumnMenu
   ConflictBanner["ConflictBanner (Molecule)"]
   Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
@@ -78,8 +80,10 @@ flowchart LR
   Button -->|"size=small"| GridRow
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
+  GroupMenu["GroupMenu (Molecule)"]
+  Button --> GroupMenu
   HelpDialog["HelpDialog (Organism)"]
-  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  Button --> HelpDialog
   ItemBoard["ItemBoard (Organism)"]
   Button -->|"appearance=primary, appearance=outline, appearance=ghost"| ItemBoard
   ItemCloseDialog["ItemCloseDialog (Organism)"]
@@ -97,7 +101,7 @@ flowchart LR
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button -->|"appearance=primary, label=New item, aria-keyshortcuts=n"| Items
+  Button -->|"appearance=primary, label=New item"| Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item, appearance=outline"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
@@ -106,8 +110,6 @@ flowchart LR
   Button -->|"appearance=outline, label=Zoom out, label=Zoom in"| ItemWaves
   LaneHead["LaneHead (Molecule)"]
   Button --> LaneHead
-  LaneMenu["LaneMenu (Molecule)"]
-  Button --> LaneMenu
   LoadFailed["LoadFailed (Molecule)"]
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
@@ -134,8 +136,6 @@ flowchart LR
   Button -->|"appearance=danger"| RemoveDeviceDialog
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
-  SavedViewBar["SavedViewBar (Molecule)"]
-  Button -->|"appearance=outline"| SavedViewBar
   SavedViewHeader["SavedViewHeader (Organism)"]
   Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
   SavedViewList["SavedViewList (Molecule)"]
@@ -147,7 +147,9 @@ flowchart LR
   SavedViewNav["SavedViewNav (Molecule)"]
   Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
   SearchBox["SearchBox (Molecule)"]
-  Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
+  Button -->|"appearance=outline"| SearchBox
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]
+  Button --> SearchPlacesMenu
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
   StartSection["StartSection (Molecule)"]
@@ -164,10 +166,10 @@ flowchart LR
   Button -->|"appearance=outline, size=small"| TrashList
   ValueMenu["ValueMenu (Molecule)"]
   Button --> ValueMenu
-  ViewSettingsMenu["ViewSettingsMenu (Molecule)"]
-  Button -->|"label=View settings"| ViewSettingsMenu
-  ViewSwitcher["ViewSwitcher (Molecule)"]
-  Button --> ViewSwitcher
+  ViewMenu["ViewMenu (Molecule)"]
+  Button --> ViewMenu
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  Button -->|"appearance=title"| ViewTitleMenu
   WriteNotice["WriteNotice (Molecule)"]
   Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px
@@ -208,7 +210,7 @@ None recorded.
 
 #### Purpose
 
-The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour).
+The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour), title (a heading that is a button, in the type of its heading; its content may wrap).
 
 #### Preview
 

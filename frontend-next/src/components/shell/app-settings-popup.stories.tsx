@@ -3,8 +3,10 @@ import { Settings } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { expect, fn, screen, waitFor, within } from 'storybook/test';
 import { Button } from '@/components/ui/button';
+import { setSingleKeys } from '@/lib/single-keys';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
+import { storeSingleKeys } from '@/testing/single-keys';
 import { AppSettingsPopup } from './app-settings-popup';
 
 /** The popup open at a cog, as AppSettingsMenu shows it once its code has loaded. */
@@ -39,7 +41,21 @@ export const Default: Story = {
     await expect(options.map((o) => o.textContent)).toEqual(['Light', 'Dark', 'System']);
     await expect(options.filter((o) => o.getAttribute('aria-checked') === 'true')).toHaveLength(1);
     await expect(screen.getByRole('menuitemcheckbox', { name: 'Coloured type icons' })).toBeVisible();
+    await expect(screen.getByRole('menuitemcheckbox', { name: 'Single-key shortcuts' })).toBeChecked();
     await expect(screen.getByRole('menuitem', { name: 'Devices' })).toBeVisible();
+    await expect(screen.getByRole('menuitem', { name: 'Keys and legend' })).toHaveAttribute('aria-keyshortcuts', '?');
+  }
+};
+
+/** "Single-key shortcuts" turned off: the item is unchecked and "Keys and legend" shows no key. */
+export const varSingleKeysOff: Story = {
+  beforeEach: () => storeSingleKeys(false),
+  play: async () => {
+    setSingleKeys(false);
+    const item = await screen.findByRole('menuitemcheckbox', { name: 'Single-key shortcuts' });
+    await waitFor(() => expect(item).toHaveAttribute('aria-checked', 'false'));
+    await expect(item).toHaveAccessibleDescription('Press one key, such as n or /, to act.');
+    await expect(screen.getByRole('menuitem', { name: 'Keys and legend' })).not.toHaveAttribute('aria-keyshortcuts');
   }
 };
 

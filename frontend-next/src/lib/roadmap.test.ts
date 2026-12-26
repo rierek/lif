@@ -109,6 +109,19 @@ describe('a parent loop in the files', () => {
 });
 
 describe('flatten', () => {
+  test('under a scope on a done element with done hidden, the way to it says nothing about "done"', () => {
+    const model = buildModel(sample, workflow);
+    const rows = flatten(model, workflow, view({ hideDone: true, scope: 't1' }), new Set(['m1', 'e1']));
+    // The epic has an open task beside the scoped one: nothing may claim that all here is done.
+    expect(rows.map((entry) => entry.key)).toEqual(['m1', 'e1']);
+  });
+
+  test('the sort key `blocked` puts the blocked siblings first', () => {
+    const rows = flatten(model, workflow, view({ fold: false, sort: [{ id: 'blocked', desc: false }], blocked: new Set(['t4']) }), model.expanded);
+    const siblings = keys(rows).filter((key) => ['f1', 't1', 't2', 't3', 't4'].includes(key));
+    expect(siblings[0]).toBe('t4');
+  });
+
   const model = buildModel(sample, workflow);
 
   test('a run of done siblings folds into one row; the order puts containers before work', () => {

@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
+import { viewButton } from './pages';
 
 // The Waves view (`/items?view=waves&scope=<root>`, beans-hr5l): the children of one item where the server puts them, the ways in and
 // out, the states, the keys and focus, live change, and the list of a phone.
@@ -251,7 +252,8 @@ test.describe('waves on a desktop', () => {
     await app.goto(waves(ids.fair, '&redundant=1'));
     await expect(card(page, ids.invite)).toBeVisible();
     const entry = page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Fair waves' });
-    await page.getByRole('main').getByRole('button', { name: 'Save view', exact: true }).click();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
     const name = page.getByRole('textbox', { name: 'Name of the new view' });
     await name.fill('Fair waves');
     await name.press('Enter');
@@ -260,6 +262,16 @@ test.describe('waves on a desktop', () => {
     await entry.click();
     await expect(card(page, ids.invite)).toBeVisible();
     await expect(page.locator('.react-flow__edge')).toHaveCount(5);
+  });
+
+  test('after "Discard changes" from the title the focus is on a card', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    writeFileSync(join(lif.lifPath, 'views.yml'), `views:\n  - id: fair\n    name: "Fair waves"\n    query: "view=waves&scope=${ids.fair}"\n`);
+    await app.goto(waves(ids.fair, '&redundant=1&saved=fair'));
+    await expect(card(page, ids.invite)).toBeVisible();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Discard changes' }).click();
+    await expect.poll(() => focusedId(page)).not.toBeNull();
   });
 
   test('closing the drawer returns to the card at the same zoom; Escape goes one step at a time', async ({ lif, app, page }) => {
@@ -545,17 +557,17 @@ test.describe('waves on a phone', () => {
 test.describe('waves settings', () => {
   test.skip(({ viewport }) => viewport!.width < 768, 'the canvas is for windows from 48rem');
 
-  test('the view settings mark the critical path and draw the redundant links; both are in the address', async ({ lif, app, page }) => {
+  test('the view button marks the critical path and draw the redundant links; both are in the address', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.fair));
     await expect(page.locator('.react-flow__edge')).toHaveCount(4);
     const setting = (name: string) => page.getByRole('menuitemcheckbox', { name });
-    await page.getByRole('button', { name: 'View settings' }).click();
+    await viewButton(page).click();
     await setting('Redundant dependencies (1)').click();
     const redundant = arrow(page, 'Book the hall blocks Draw the floor plan, redundant');
     await expect(redundant.locator('.react-flow__edge-path')).toHaveCSS('stroke-dasharray', '6px, 4px');
     await expect.poll(() => page.url()).toContain('redundant=1');
-    if (!(await setting('Critical path').isVisible())) await page.getByRole('button', { name: 'View settings' }).click();
+    if (!(await setting('Critical path').isVisible())) await viewButton(page).click();
     await setting('Critical path').click();
     await expect.poll(() => page.url()).toContain('path=0');
     await expect(card(page, ids.stalls)).not.toHaveAttribute('aria-label', /critical path/);
@@ -567,7 +579,7 @@ test.describe('waves settings', () => {
     // A board without a redundant link offers no switch for it.
     await app.goto(waves(ids.stalls));
     await expect(card(page, ids.bakery)).toBeVisible();
-    await page.getByRole('button', { name: 'View settings' }).click();
+    await viewButton(page).click();
     await expect(setting('Critical path')).toBeVisible();
     await expect(setting('Redundant dependencies')).toHaveCount(0);
   });

@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemRoadmap["ItemRoadmap (Organism)"]:::self
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> ItemRoadmap
   GridRow["GridRow (Molecule)"]
   GridRow -->|"tone=faint"| ItemRoadmap
   GroupLabel["GroupLabel (Molecule)"]
@@ -33,7 +35,7 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon --> ItemRoadmap
   ItemRow["ItemRow (Organism)"]
-  ItemRow --> ItemRoadmap
+  ItemRow -->|"quietMenu=true"| ItemRoadmap
   Text["Text (Atom)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   TreeGrid["TreeGrid (Molecule)"]
@@ -50,7 +52,7 @@ flowchart LR
 - A Blocked column after Status (beans-hzp3): the roadmap shows which work is blocked, as the Items table does; group rows leave it empty.
 - Wave 7, catalogue 115, after the lab draft (owner lesson 4): type icon at the row start, status with its name, progress as bar, percentage and done of all; a top row heads each section, section lines show what an open row holds.
 - No status or type names: the line type is the smallest `rank`, a work-holding type any rank above the leaf rank, done work the first `archive` status, a later one dropped; a type with `roadmap: false` stays out with its subtree.
-- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle, the arrows and h/l fold.
+- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle and the arrows (with their twins j/l) fold.
 - The lab's bug group became a leaf set: the childless children of a leaf-rank type other than the default type fold into one row per type ("Bugs · 3 (2 open)").
 - Not ported: the row motion (height and fade), the search highlight, the two-line phone row and the "Colour type icons" setting (beans-o65s).
 
@@ -59,6 +61,20 @@ flowchart LR
 Rows of items, of groups, runs and leaf sets, and notes.
 
 ## Variants
+
+### HeadMenus
+
+#### Purpose
+
+The column heads as menus.
+
+#### Preview
+
+<Canvas of={Stories.varHeadMenus} />
+
+#### Decisions & Information
+
+Title, Id, Status and Blocked sort; Status and Blocked filter as the Filter button does; Progress only hides. No move: the tree column leads.
 
 ### Leaf sets
 
@@ -78,7 +94,7 @@ Many childless items of a leaf type other than the default fold into one leaf se
 
 #### Purpose
 
-Progress off in the View settings (beans-w8ea): no bar, percentage or done-of-all column, in the header or in a row.
+Progress off in the view button (beans-w8ea): no bar, percentage or done-of-all column, in the header or in a row.
 
 #### Preview
 
@@ -106,9 +122,9 @@ None.
 
 ## Accessibility
 
-A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
+A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; the arrows (and their twins i k j l), Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
 
-The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again.
+The twins of the arrows move the cursor and fold: k moves down, i up, j folds the open row, l unfolds it again.
 
 <Canvas of={Stories.interactionKeys} />
 
@@ -117,6 +133,8 @@ The grid is one tab stop: the toggles and the other rows are not, so Tab leaves 
 <Canvas of={Stories.interactionTabStop} />
 
 Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds.
+
+With `menu`, every item row has its ⋯ button (on hover, focus or the open row, always on touch); a right click, `Shift+F10` and the menu key open it too. The button of the cursor row is the next tab stop.
 
 <Canvas of={Stories.interactionOpen} />
 

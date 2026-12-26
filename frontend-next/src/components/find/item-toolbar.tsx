@@ -4,11 +4,14 @@ import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
 import { ReadyToggle } from '@/components/find/ready-toggle';
+import { SearchPlacesMenu } from '@/components/find/search-places-menu';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
+import { focusFirstRow, isSearchEnter, isSearchField } from '@/lib/focus-search';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
+import { searchHint } from '@/lib/search-places';
 import { useSlow } from '@/lib/use-slow';
 
 export interface ItemToolbarProps {
@@ -38,10 +41,8 @@ export interface ItemToolbarProps {
   relevance?: boolean;
   /** The quick filter Ready; off for a list where nothing can be ready (the archive). Default true. */
   ready?: boolean;
-  /** The view switch (`ViewSwitcher`), for a page with more than one view; it comes after Ready. */
+  /** What tunes the view: the view button (`ViewMenu`) and on the Board "Group: …" (`GroupMenu`); it comes after Ready. */
   views?: ReactNode;
-  /** The "View settings" cog (`ViewSettingsMenu`); it comes after the view switch. */
-  settings?: ReactNode;
   /** The Help button; it ends the bar. */
   help?: ReactNode;
   /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
@@ -82,13 +83,13 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
 
 /**
  * The one toolbar of every list page: the FEK data-view toolbar as an icon bar, plus the quick filter Ready and the scope chip. The controls
- * come in a fixed order, Search, Filter, Sort, Ready, `views`, `settings`, `help`, in groups cut by thin dividers; a page leaves out a slot
+ * come in a fixed order, Search, Filter, Sort, Ready, `views`, `help`, in groups cut by thin dividers; a page leaves out a slot
  * it does not need. Blocked, Blocking and the scope are fields of the Filter menu. Below the bar the filter chips and the scope chip share one style, and one Clear all resets all of
  * them, the scope included. It edits the data-view state; the server filter follows from it (`toItemFilter`).
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -99,13 +100,30 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
       setText(state.search);
     }
   }, [state.search]);
+  // The text `Enter` was pressed on, until the list shows what it finds.
+  const [entered, setEntered] = useState<string>();
+  useEffect(() => {
+    if (entered === undefined) return;
+    if (text !== entered) return setEntered(undefined);
+    if (pending || state.search.trim() !== text.trim()) return;
+    // A frame later the list has drawn the answer; a `pending` that comes before it takes this one back.
+    const frame = requestAnimationFrame(() => {
+      setEntered(undefined);
+      if (isSearchField(document.activeElement)) focusFirstRow();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [entered, pending, text, state.search]);
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
   const searching = useSlow(pending);
   const labels = useMemo(
-    () => ({ ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), ...(searching && { result: () => 'Searching…' }) }),
-    [filtered, relevance, unit, state.sort, searching]
+    () => ({
+      ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)),
+      searchPlaceholder: searchHint(state.searchIn),
+      ...(searching && { result: () => 'Searching…' })
+    }),
+    [filtered, relevance, unit, state.sort, state.searchIn, searching]
   );
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
@@ -122,7 +140,14 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
     ) : null;
 
   return (
-    <Stack gap={1}>
+    <Stack
+      gap={1}
+      onKeyDown={(event) => {
+        if (!isSearchEnter(event)) return;
+        event.preventDefault();
+        setEntered(text);
+      }}
+    >
       <DataViewToolbar
         state={shown}
         onChange={change}
@@ -132,6 +157,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         searched
         total={total}
         labels={labels}
+        searchEnd={<SearchPlacesMenu places={state.searchIn} onChange={(searchIn) => change({ ...shown, searchIn })} />}
         defaultOrder={defaultOrder}
         extraChips={scopeChip}
         clear={rooted ? keepRoot : clearFilters}
@@ -142,10 +168,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         groups={[
           ready && <ReadyToggle on={state.ready} onChange={(on) => change({ ...shown, ready: on })} />,
           views,
-          <>
-            {settings}
-            {help}
-          </>
+          help
         ]}
       />
       {error !== undefined && (

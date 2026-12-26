@@ -2,6 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
+import { closeColumns, openColumns } from './pages';
 import { instrument, mark } from './perf';
 
 const sections = (page: Page) => page.getByTestId('section');
@@ -145,9 +146,9 @@ test.describe('items table', () => {
     const title = (await page.getByRole('row', { name: /Phone item/ }).getByText('Phone item').boundingBox())!;
     expect(title.x + title.width).toBeLessThanOrEqual(page.viewportSize()!.width);
 
-    await page.getByRole('button', { name: 'View settings' }).click();
+    await openColumns(page);
     for (const column of ['Type', 'Priority', 'ID']) await page.getByRole('menuitemcheckbox', { name: column }).click();
-    await page.keyboard.press('Escape');
+    await closeColumns(page);
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeVisible();
     const wide = await sideways();
     expect(wide.scroll).toBeGreaterThan(wide.client);
@@ -245,12 +246,12 @@ test.describe('items table', () => {
     await expect(button).toContainText('2');
     await expect(page.getByRole('row', { name: /Fold alpha/ })).toHaveCount(0);
 
-    // The row takes the keys: l unfolds, h folds again.
+    // The row takes the keys: l unfolds, j folds again, as the arrows.
     await head.locator('xpath=ancestor::tr').focus();
     await page.keyboard.press('l');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByRole('row', { name: /Fold beta/ })).toBeVisible();
-    await page.keyboard.press('h');
+    await page.keyboard.press('j');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('Enter');
     await expect(button).toHaveAttribute('aria-expanded', 'true');

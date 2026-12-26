@@ -16,10 +16,12 @@ import {
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
 import { columnRows, type BoardListProps } from '@/components/board/board-list';
+import { columnEntries, columnName } from '@/components/board/column-entries';
+import { ColumnMenu } from '@/components/column-menu/column-menu';
+import { useColumnHeads } from '@/components/column-menu/use-column-heads';
 import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
@@ -47,6 +49,7 @@ import {
 } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
 import type { Row } from '@/lib/live-store';
+import { arrowKey, singleKeyOff } from '@/lib/single-keys';
 import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
 import { versionOf, type Drop } from '@/lib/use-card-move';
 import { useFold } from '@/lib/use-fold';
@@ -92,7 +95,7 @@ const EDGE = 8;
 const cardOf = (active: Active) => active.data.current as { row: Row; lane: string };
 const spotOf = (over: Over | null) => over?.data.current as Spot | undefined;
 
-/** A mouse or pen lifts a card anywhere on it, a finger only at its grip, so elsewhere it scrolls; the menu never lifts. */
+/** A mouse or pen lifts a card anywhere on it, a finger only at its grip, so elsewhere it scrolls; the menu never lifts, and a press with Ctrl asks for it (a Mac). */
 class CardSensor extends PointerSensor {
   static override activators = [
     {
@@ -100,7 +103,7 @@ class CardSensor extends PointerSensor {
       handler: ({ nativeEvent: event, currentTarget }: ReactPointerEvent) => {
         const target = event.target as Element;
         // The open menu is drawn elsewhere, but its events still bubble through the card.
-        if (!event.isPrimary || event.button !== 0 || !currentTarget.contains(target) || target.closest('button:not([data-board-target])')) return false;
+        if (!event.isPrimary || event.button !== 0 || event.ctrlKey || !currentTarget.contains(target) || target.closest('button:not([data-board-target])')) return false;
         return event.pointerType !== 'touch' || target.closest('[data-grip]') !== null;
       }
     }
@@ -129,9 +132,10 @@ function DropSpot({ spot, verdict, over, bare = false, className = '', ...props 
 const KEYS: readonly InteractionId[] = ['board.column', 'board.across', 'board.ends', 'board.open', 'board.escape'];
 /** The least the board takes, so a low window does not scroll the page. */
 const LEAST = 240;
-// In rem: the column heads that stick to the top, the least width of a column and the gap between two columns.
+// In rem: the column heads that stick to the top, the least and the most width of a column and the gap between two columns.
 const HEAD = 2.25;
 const COLUMN = 15;
+const WIDEST = 22;
 const GAP = 0.5;
 
 /**
@@ -140,14 +144,29 @@ const GAP = 0.5;
  * or lane head; the arrows, Home and End move it, also to a card that was not drawn, and the focus stays on the item when the board
  * changes.
  */
-export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, menu, openId, onOpen, onShowAll, archive, expanded, locked, picked, onEscape, movable, onMove, onSetStatus }: BoardGridProps) {
+export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, menu, openId, onOpen, onShowAll, onMoveColumn, onHideColumn, archive, expanded, locked, picked, onEscape, movable, onMove, onSetStatus }: BoardGridProps) {
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const workflow = useWorkflow();
   const [held, setHeld] = useState<Held | null>(null);
   const [over, setOver] = useState<Spot | null>(null);
-  const [edge, setEdge] = useState('');
-  const columns = held?.columns ?? liveColumns;
+    const columns = held?.columns ?? liveColumns;
   const lanes = held?.lanes ?? liveLanes;
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  boxRef.current = box;
+  const columnMenus = useColumnHeads(boxRef, columns.map(({ status }) => status.name), (name) => name, onMoveColumn, onHideColumn);
+  // The column heads are one tab stop: the head the arrows were last on, else the first one.
+  const [headStop, setHeadStop] = useState('');
+  const headTab = columns.some(({ status }) => status.name === headStop) ? headStop : columns[0]?.status.name;
+  const onHeadKey = (event: KeyboardEvent) => {
+    const from = (event.target as HTMLElement).dataset.columnHead;
+    if (from === undefined || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey || singleKeyOff(event)) return;
+    const at = columns.findIndex(({ status }) => status.name === from);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: columns.length - 1 }[arrowKey(event)];
+    if (to === undefined) return;
+    event.preventDefault();
+    const name = columns[to]?.status.name;
+    if (name !== undefined) box!.querySelector<HTMLElement>(`[data-column-head="${CSS.escape(name)}"]`)?.focus();
+  };
   const room = useRoomBelow(box, LEAST);
   // The view of the box in rem: `step` counts the whole card pitches scrolled, so a scroll renders only when one has passed.
   const [view, setView] = useState(() => ({ step: 0, height: window.innerHeight / 16, width: 0 }));
@@ -249,6 +268,11 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
     box.scrollTo(place.scroll ?? {});
     if (place.current) setCurrent(place.current);
   }, [box, room]);
+  /** "Show all in the list": the board keeps its place, and `card` the focus, for the way back. */
+  const showAll = (status: string, card?: string) => {
+    boardPlaces.set(address.current, { scroll: { left: box!.scrollLeft, top: box!.scrollTop }, current: card });
+    onShowAll(status);
+  };
   const column = useRef(0);
   const onFocus = (event: FocusEvent) => {
     const key = focus.onFocus(event);
@@ -270,13 +294,14 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
     const lane = laneOfCard(lanes, id)!;
     const row = lane.cells.flatMap((cell) => cell.rows).find((each) => each.id === id)!;
     const status = nextColumn(columns, row.status, step);
-    setEdge(status ? '' : `No column to the ${step > 0 ? 'right' : 'left'}.`);
+    columnMenus.setSaid(status ? '' : `No column to the ${step > 0 ? 'right' : 'left'}.`);
     if (status) onMove({ card: row, patch: { status: status.name }, place: { lane: null }, seen: versionOf(row), opener });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const from = event.target as HTMLElement;
-    if (held || !from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (held || !from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey || singleKeyOff(event)) return;
     const key = keyOf(from)!;
+    const pressed = arrowKey(event);
     if (interaction('board.shift').keys!.includes(`Shift+${event.key}`) && event.shiftKey) {
       event.preventDefault();
       if (!key.startsWith('#') && !event.repeat) shift(key, event.key === 'ArrowRight' ? 1 : -1, from);
@@ -290,12 +315,12 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       return;
     }
     // On a lane head left and right fold and unfold, never by a held key.
-    if (key.startsWith('#') && interaction('board.fold').keys!.includes(event.key)) {
+    if (key.startsWith('#') && interaction('board.fold').keys!.includes(pressed)) {
       event.preventDefault();
-      if (!event.repeat) folds.setOpen(key.slice(1), event.key === 'ArrowRight');
+      if (!event.repeat) folds.setOpen(key.slice(1), pressed === 'ArrowRight');
       return;
     }
-    const id = KEYS.find((entry) => interaction(entry).keys!.includes(event.key));
+    const id = KEYS.find((entry) => interaction(entry).keys!.includes(pressed));
     if (!id) return;
     if (id === 'board.open') {
       // The button opens or folds by itself; a held key must not.
@@ -307,7 +332,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       return;
     }
     event.preventDefault();
-    const next = nextTarget(nav, key, event.key, column.current);
+    const next = nextTarget(nav, key, pressed, column.current);
     if (next) go(next);
   };
 
@@ -316,7 +341,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
     if (openId && box) box.querySelector(`[data-board-item="${CSS.escape(openId)}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [openId, box, view.width]);
 
-  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, 1fr))` };
+  const template = { gridTemplateColumns: `repeat(${columns.length}, minmax(${COLUMN}rem, ${WIDEST}rem))` };
   const scrolled = view.step * PITCH;
 
   const sensors = useSensors(useSensor(CardSensor, { activationConstraint: { distance: 4 } }));
@@ -443,7 +468,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       }}
     >
     <section aria-label="Board">
-      <Announce>{edge}</Announce>
+      <Announce>{columnMenus.said}</Announce>
       <div className="relative">
       {hint('left')}
       {hint('right')}
@@ -468,10 +493,9 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       >
         {/* A wider board keeps room at its end, so the last card scrolls clear of the hints. */}
         <div className={`flex min-h-full flex-col px-1.5 ${wide ? 'pb-11' : 'pb-1.5'}`} style={{ minWidth: `${columns.length * COLUMN + (columns.length - 1) * GAP + 0.75}rem` }}>
-          <div className="sticky top-0 z-40 grid shrink-0 items-stretch gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }}>
+          <div className="sticky top-0 z-40 grid shrink-0 items-stretch gap-x-2 bg-canvas" style={{ ...template, height: `${HEAD}rem` }} onKeyDown={onHeadKey}>
             {columns.map(({ status, count }, c) => {
               const spot = { lane: null, status: status.name };
-              const finished = archive && status.archive && count > 0 ? columnRows(lanes, c) : undefined;
               return (
                 <DropSpot
                   key={status.name}
@@ -479,20 +503,36 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
                   verdict={verdict(spot)}
                   over={isOver(spot)}
                   data-testid="board-head"
-                  className="flex min-w-0 items-center justify-between gap-2 rounded-md px-2"
+                  className="flex min-w-0 items-stretch rounded-md"
                   title={status.known ? undefined : 'This status is not configured.'}
                 >
-                  <span className="min-w-0 truncate">
-                    <GroupLabel count={count}>
-                      <StatusLabel status={status.name} dim={!status.known} decorative />
-                    </GroupLabel>
-                  </span>
-                  {!status.known && <span className="sr-only">This status is not configured.</span>}
-                  {finished && (
-                    <span className="shrink-0">
-                      <ArchiveAll status={status.name} count={count} off={archive!.off(finished)} busy={archive!.busy(finished)} onArchive={(opener) => archive!.run(finished.map((row) => row.id), opener)} />
+                  <ColumnMenu
+                    name={columnName(status.name, count)}
+                    data-column-head={status.name}
+                    // A long name is cut: the tooltip has it whole. An unknown status keeps the tooltip that says so.
+                    title={status.known ? status.name : undefined}
+                    tabIndex={status.name === headTab ? 0 : -1}
+                    onFocus={() => setHeadStop(status.name)}
+                    entries={() =>
+                      columnEntries({
+                        columns,
+                        at: c,
+                        move: columnMenus.move,
+                        hide: columnMenus.hide,
+                        onShowAll: showAll,
+                        archive,
+                        finished: status.archive && count > 0 ? columnRows(lanes, c) : undefined
+                      })
+                    }
+                    className="h-full min-h-0 w-full shrink justify-between gap-2 px-2"
+                  >
+                    <span className="min-w-0 truncate">
+                      <GroupLabel count={count}>
+                        <StatusLabel status={status.name} dim={!status.known} decorative />
+                      </GroupLabel>
                     </span>
-                  )}
+                  </ColumnMenu>
+                  {!status.known && <span className="sr-only">This status is not configured.</span>}
                 </DropSpot>
               );
             })}
@@ -562,11 +602,8 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
                                 total={total}
                                 open={more.has(id)}
                                 onToggle={heading && (() => setMore((now) => new Set(now.has(id) ? [...now].filter((each) => each !== id) : [...now, id])))}
-                                onShowAll={() => {
-                                  // Back returns here, the focus on the card above this line.
-                                  boardPlaces.set(address.current, { scroll: { left: box!.scrollLeft, top: box!.scrollTop }, current: rows.at(-1)?.id });
-                                  onShowAll(status.name);
-                                }}
+                                // Back returns here, the focus on the card above this line.
+                                onShowAll={() => showAll(status.name, rows.at(-1)?.id)}
                               />
                             </div>
                           )}

@@ -69,9 +69,11 @@ test('groupByStatus keeps every row: configured sections in order, then unknown 
 test('a status takes its shape from traits and config order, never from its name', () => {
   const open = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => value(name));
   const wf = buildWorkflow({ ...data, statuses: [open[0], value('done', { archive: true }), ...open.slice(1), value('dropped', { archive: true })] });
-  const { half, empty, dashed, dot, ring, check, cross } = STATUS_GLYPHS;
+  const { half, empty, dashed, 'three-quarter': threeQuarter, ring, check, cross } = STATUS_GLYPHS;
   // Open statuses walk the ladder in config order, the last shape repeats; the first archive status is a check, the next a cross.
-  expect(wf.statuses.map((s) => s.glyph)).toEqual([half, check, empty, dashed, dot, ring, ring, cross]);
+  expect(wf.statuses.map((s) => s.glyph)).toEqual([half, check, empty, dashed, threeQuarter, ring, ring, cross]);
+  // Up to five open statuses differ by shape, without colour.
+  expect(new Set([half, empty, dashed, threeQuarter, ring]).size).toBe(5);
   expect(wf.status('unconfigured').glyph).toBe(empty);
 });
 

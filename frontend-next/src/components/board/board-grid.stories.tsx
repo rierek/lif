@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within, screen } from 'storybook/test';
 import { buildBoard } from '@/lib/board';
 import { startBlockedStore } from '@/lib/blocked';
 import { client } from '@/lib/client';
@@ -22,10 +22,10 @@ const waits = boardRows.find((row) => row.id === 'bd-t14')!;
 const many: Row[] = [...boardRows, ...Array.from({ length: 2000 }, (_, i) => ({ ...waits, id: `bd-n${i}`, parentId: null, title: `Bulk card ${String(i).padStart(4, '0')}` }))];
 
 /** The grid on the sample rows (`parameters.rows`) grouped by `parameters.group`, with the columns and lanes the board computes. */
-function Stateful({ rows, group, connection, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu' | 'expanded'> & { rows: readonly Row[]; group: string | null; connection: ConnectionState }) {
+function Stateful({ rows, group, connection, hiddenColumns, ...props }: Omit<BoardGridProps, 'columns' | 'lanes' | 'menu' | 'expanded'> & { rows: readonly Row[]; group: string | null; connection: ConnectionState; hiddenColumns: readonly string[] }) {
   const workflow = useWorkflow();
   const board = useMemo(
-    () => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns: [], group, lanes: [], filtering: false }, group ? progressById(rows) : null),
+    () => buildBoard(new Map(rows.map((row) => [row.id, row])), rows, workflow, { containers: false, hiddenColumns, group, lanes: [], filtering: false }, group ? progressById(rows) : null),
     [rows, workflow, group]
   );
   return <BoardGrid {...props} columns={board.columns} lanes={board.lanes} expanded={board.expanded} menu={(row) => itemActions(row.id, { open, edit: fn(), remove: fn(), connection })} />;
@@ -35,7 +35,7 @@ const meta = {
   title: 'Molecules/BoardGrid',
   component: BoardGrid,
   parameters: { layout: 'padded' },
-  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), expanded: new Set<string>(), locked: false, onEscape: fn(() => false), movable: true, onMove: fn(), onSetStatus: fn() },
+  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), onMoveColumn: fn(), onHideColumn: fn(), expanded: new Set<string>(), locked: false, onEscape: fn(() => false), movable: true, onMove: fn(), onSetStatus: fn() },
   // `parameters.rows`, `parameters.group` and `parameters.connection`: the sample rows of the Board, no groups and a live
   // connection by default.
   render: function Render({ columns: _c, lanes: _l, menu: _m, expanded: _e, ...args }, { parameters }) {
@@ -45,6 +45,7 @@ const meta = {
         rows={(parameters.rows as Row[] | undefined) ?? boardRows}
         group={(parameters.group as string | undefined) ?? null}
         connection={(parameters.connection as ConnectionState | undefined) ?? 'live'}
+        hiddenColumns={(parameters.hiddenColumns as string[] | undefined) ?? []}
       />
     );
   },
@@ -90,8 +91,34 @@ const archiveRun = fn();
 export const varArchiveAll: Story = {
   args: { archive: { off: () => undefined, busy: () => false, run: archiveRun } },
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Archive all 26 completed cards' }));
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'completed, 26 cards, column menu' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Archive all 26' }));
     await expect(archiveRun).toHaveBeenCalled();
+    // The menu has gone, with the focus guards it brought.
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+};
+
+/**
+ * Two columns: each is at most 22rem wide. The heads are one tab stop with the arrows between them; the menu of the first column has
+ * "Move left" off.
+ */
+export const varTwoColumns: Story = {
+  parameters: { hiddenColumns: [boardStatus.progress, boardStatus.completed, boardStatus.scrapped] },
+  play: async ({ canvasElement, args }) => {
+    const heads = within(canvasElement).getAllByTestId('board-head');
+    await expect(heads.map((head) => Math.round(head.getBoundingClientRect().width))).toEqual([352, 352]);
+    const [draft, todo] = heads.map((head) => within(head).getByRole('button', { name: /, column menu$/ }));
+    await expect([draft!.tabIndex, todo!.tabIndex]).toEqual([0, -1]);
+    draft!.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(todo).toHaveFocus();
+    await expect([draft!.tabIndex, todo!.tabIndex]).toEqual([-1, 0]);
+    await userEvent.keyboard('{ArrowLeft}{ArrowDown}');
+    await expect(await screen.findByRole('menuitem', { name: 'Move left' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Move right' }));
+    await expect(args.onMoveColumn).toHaveBeenCalledWith(boardStatus.draft, 1);
+    await expect(within(canvasElement).getByText('draft is now column 2 of 2.')).toBeInTheDocument();
   }
 };
 
@@ -99,7 +126,7 @@ export const varArchiveAll: Story = {
 export const stateStatusUnknown: Story = {
   parameters: { rows: [...boardRows, { ...boardRows[5]!, id: 'bd-x1', status: 'waiting', title: 'Wait for the print shop' }] },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByTitle('This status is not configured.')).toHaveTextContent('waiting1');
+    await expect(within(canvasElement).getByTitle('This status is not configured.')).toHaveTextContent('waiting 1');
   }
 };
 
@@ -161,7 +188,7 @@ export const interactionKeys: Story = {
     await userEvent.keyboard('{Home}');
     await expect(document.activeElement!.closest('li')).toHaveAttribute('aria-posinset', '1');
     await userEvent.keyboard('{ArrowRight}');
-    await expect(document.activeElement).toHaveAccessibleName(/, draft, /);
+    await expect(document.activeElement).toHaveAccessibleName(/, in-progress, /);
     await userEvent.keyboard('{ArrowLeft}');
     await expect(document.activeElement).toHaveAccessibleName(/, todo, /);
   }
@@ -232,7 +259,7 @@ const letGo = async () => {
 export const interactionDrag: Story = {
   play: async ({ canvasElement }) => {
     const card = await holdOver(canvasElement, 0);
-    await waitFor(() => expect(within(canvasElement).getByTestId('board-hand')).toHaveTextContent('Set status to in-progress'));
+    await waitFor(() => expect(within(canvasElement).getByTestId('board-hand')).toHaveTextContent('Set status to draft'));
     await expect(card).toHaveAttribute('data-lifted');
     await letGo();
   }

@@ -5,7 +5,7 @@ import type { Row } from '@/lib/live-store';
 import { openParentIds, scopableIds } from '@/lib/scope';
 import { useWorkflow } from '@/lib/workflow';
 
-type Verbs = Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'>;
+type Verbs = Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'status' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'>;
 
 /** What the menu of a row of a list offers for its item (`itemActions`): the page's verbs, narrowed to what fits the item. */
 export function useRowActions(all: ReadonlyMap<string, Row>, verbs: Verbs, onScope: (id: string) => void, connection: ConnectionState) {

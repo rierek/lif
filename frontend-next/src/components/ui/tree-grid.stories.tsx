@@ -60,6 +60,25 @@ export const Default: Story = {
   }
 };
 
+/** A header with a menu is the button of its column, with ⌄; a sorted one shows the arrow and says so. */
+export const varHeadMenus: Story = {
+  args: {
+    columns: [
+      { label: 'Title', width: 'fill', menu: { id: 'title', name: 'Title, column menu, sorted ascending', sorted: { desc: false, rank: null }, entries: () => ({}) } },
+      { label: 'Id', width: 'id', menu: { id: 'id', name: 'Id, column menu', entries: () => ({}) } },
+      { label: 'Status', width: 'status' },
+      { label: 'Progress', width: 'bar' },
+      { label: 'Percent done', width: 'percent', hidden: true },
+      { label: 'Done', width: 'count' }
+    ]
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: 'Id, column menu' }).querySelector('svg')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Title, column menu, sorted ascending' }).closest('[role="columnheader"]')).toHaveAttribute('aria-sort', 'ascending');
+  }
+};
+
 /** A narrow grid: the id, the status name and the percentage give way to the title (a container query, not the window). */
 export const varNarrow: Story = {
   decorators: [

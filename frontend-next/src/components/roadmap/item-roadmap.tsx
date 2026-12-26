@@ -1,5 +1,10 @@
-import { Archive, ArchiveX, Inbox, Rows3 } from 'lucide-react';
+import { Archive, ArchiveX, Ban, CircleDot, Inbox, Rows3 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { headName } from '@/components/column-menu/column-menu';
+import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
+import { useColumnHeads } from '@/components/column-menu/use-column-heads';
+import { toTableView, type DataViewState } from '@/components/data-view/data-view';
+import type { ItemActions } from '@/components/item/item-menu';
 import { ItemRow } from '@/components/item/item-row';
 import { GridCell, GridRow } from '@/components/ui/grid-row';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -12,17 +17,13 @@ import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useTreeKeys } from '@/lib/use-tree-keys';
 import { useWorkflow } from '@/lib/workflow';
 
-const COLUMNS: readonly TreeGridColumn[] = [
-  { label: 'Title', width: 'fill' },
-  { label: 'Id', width: 'id' },
-  { label: 'Status', width: 'status' },
-  { label: 'Blocked', width: 'flag' }
-];
-const PROGRESS_COLUMNS: readonly TreeGridColumn[] = [
-  { label: 'Progress', width: 'bar' },
-  { label: 'Percent done', width: 'percent', hidden: true },
-  { label: 'Done', width: 'count' }
-];
+/** The columns that sort, and whether their values filter too. */
+const COLUMNS = [
+  { id: 'title', label: 'Title', width: 'fill', filters: false, glyph: undefined },
+  { id: 'id', label: 'ID', width: 'id', filters: false, glyph: undefined },
+  { id: 'status', label: 'Status', width: 'status', filters: true, glyph: CircleDot },
+  { id: 'blocked', label: 'Blocked', width: 'flag', filters: true, glyph: Ban }
+] as const;
 
 type ItemRoadmapProps = {
   /** The rows as `src/lib/roadmap.ts` flattens them. */
@@ -41,6 +42,18 @@ type ItemRoadmapProps = {
   onOpenItem: (id: string) => void;
   /** Escape: returns true when it cleared the search or closed the item. */
   onEscape: () => boolean;
+  /** The data view: the heads sort and filter by it. */
+  state: DataViewState;
+  /** A sort or a filter picked in a head. */
+  onChange: (state: DataViewState) => void;
+  /** The rows the toolbar counts and its fields: a head filters with the values of the Filter button. */
+  filter: Pick<ColumnFilter, 'rows' | 'columns'>;
+  /** "Hide progress" of the Progress head. */
+  onHideProgress: () => void;
+  /** The menu of an item row; a row without one has an empty menu cell. */
+  menu?: (row: RoadmapRow) => ItemActions | undefined;
+  /** Told when the menu of a column head opens and when it closes: the page keeps the head while one is open. */
+  onHeadMenuChange?: (open: boolean) => void;
 };
 
 /**
@@ -48,7 +61,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress, onHeadMenuChange, menu }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -89,6 +102,48 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
     onToggle(row, open);
     moveTo(row.key);
   };
+  const box = useRef<HTMLDivElement>(null);
+  const heads = useColumnHeads(
+    box,
+    [...COLUMNS.map(({ id }) => id as string), ...(progress ? ['progress'] : [])],
+    (id) => id,
+    undefined,
+    onHideProgress
+  );
+  const view = toTableView(state);
+  const head = ({ id, label, width, filters, glyph }: (typeof COLUMNS)[number]): TreeGridColumn => {
+    const at = view.sort.findIndex((key) => key.id === id);
+    const sorted = at < 0 ? null : { desc: view.sort[at]!.desc, rank: view.sort.length > 1 ? at + 1 : null };
+    const filtered = filters && state.facets[id] !== undefined;
+    return {
+      label,
+      width,
+      glyph,
+      menu: {
+        id,
+        name: headName(label, filtered, sorted),
+        sorted,
+        filtered,
+        onOpenChange: onHeadMenuChange,
+        entries: () => ({
+          sort: { view, id, onView: (next) => onChange({ ...state, sort: next.sort }) },
+          filter: filters ? { ...filter, state, id, onChange } : undefined
+        })
+      }
+    };
+  };
+  const columns: TreeGridColumn[] = COLUMNS.map(head);
+  if (progress) {
+    columns.push(
+      {
+        label: 'Progress',
+        width: 'bar',
+        menu: { id: 'progress', name: headName('Progress', false, null), entries: () => ({ hide: { label: 'Hide progress', run: () => heads.hide('progress') } }) }
+      },
+      { label: 'Percent done', width: 'percent', hidden: true },
+      { label: 'Done', width: 'count' }
+    );
+  }
   const onKeyDown = useTreeKeys({
     rows: rows.map((r) => ({ key: r.key, depth: r.depth, container: r.node.container && !r.note, open: r.open, row: r })),
     current,
@@ -106,7 +161,7 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
   };
 
   return (
-    <TreeGrid label="Roadmap" columns={progress ? [...COLUMNS, ...PROGRESS_COLUMNS] : COLUMNS} onKeyDown={onKeyDown}>
+    <TreeGrid ref={box} label="Roadmap" columns={columns} onKeyDown={onKeyDown}>
       {rows.map((row) => {
         const n = row.node;
         const common = {
@@ -146,6 +201,8 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
               expanded={row.open}
               onToggle={n.container ? () => toggle(row, !row.open) : undefined}
               current={n.row.id === selected}
+              actions={menu?.(row)}
+              quietMenu
               context={row.context}
               section={row.depth === 0}
               onOpen={() => open(row)}

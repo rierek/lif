@@ -1,22 +1,24 @@
 import { useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { Suspense, useEffect, useMemo } from 'react';
+import { Suspense, useContext, useEffect, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
-import { ItemTable } from '@/components/items-table/item-table';
+import { ItemTable, type TableHeads } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Text } from '@/components/ui/text';
 import { useOrderConfig } from '@/lib/use-order-config';
+import { AppOverlaysContext } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { shareChecked } from '@/lib/bulk-selection';
-import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { itemActions, selectionActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { orderRows } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { useRowActions } from '@/lib/row-actions';
 import { useReturnFocus } from '@/lib/use-return-focus';
+import { useSingleKeys } from '@/lib/single-keys';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { searchToView, viewToSearch } from '@/lib/view-url';
@@ -39,10 +41,12 @@ interface ItemsListProps {
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
 }
 
-/** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its View settings. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange }: ItemsListProps) {
+/** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its view button. */
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange, heads }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const connection = useConnectionState();
@@ -50,6 +54,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const loaded = useStoreLoaded();
   const navigate = useNavigate();
   const phone = useBreakpoint() === 'phone';
+  const singleKeys = useSingleKeys();
   const config = useOrderConfig();
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);
@@ -62,13 +67,20 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   useEffect(() => shareChecked(selected), [selected]);
 
   const rowActions = useRowActions(all, verbs, (id) => onChange({ ...state, scope: id }), connection);
+  const { openStep } = useContext(AppOverlaysContext);
+  // The menu of one of several checked rows is theirs (D108); the palette finds them from the row that opened it.
+  const checkedInMenu = (row: Row) => (selected.length > 1 && checked.has(row.id) ? selected.length : undefined);
   const actions = (row: Row) =>
-    itemActions(row.id, {
-      ...rowActions(row),
-      // While rows are checked a click toggles a row, so the menu offers the way in.
-      open: checked.size > 0 ? onOpen : undefined,
-      selected: selected.length > 1 && checked.has(row.id) ? selected.map((entry) => entry.id) : undefined
-    });
+    checkedInMenu(row)
+      ? selectionActions(
+          selected.map((entry) => entry.id),
+          { step: openStep, copy: verbs.copy, connection }
+        )
+      : itemActions(row.id, {
+          ...rowActions(row),
+          // While rows are checked a click toggles a row, so the menu offers the way in.
+          open: checked.size > 0 ? onOpen : undefined
+        });
 
   const filtered = isFiltered(state);
   return (
@@ -79,6 +91,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       state={state}
       onStateChange={onChange}
       actions={actions}
+      checkedInMenu={checkedInMenu}
       empty={
         filtered ? (
           <Suspense fallback={null}>
@@ -87,7 +100,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
               total={all.size}
               onChange={onChange}
               onSearchArchive={(text) =>
-                void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text }, phone, {}), state: { arrive: true } })
+                void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text, searchIn: state.searchIn }, phone, {}), state: { arrive: true } })
               }
             />
           </Suspense>
@@ -101,7 +114,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
                   <Button appearance="primary" icon={Plus} onClick={onNewItem}>
                     New item
                   </Button>
-                  {!phone && <Text variant="meta">or press n</Text>}
+                  {!phone && singleKeys && <Text variant="meta">or press n</Text>}
                 </>
               )
             }
@@ -112,6 +125,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       onOpen={onOpen}
       checked={checked}
       onCheckedChange={onCheckedChange}
+      heads={heads}
     />
   );
 }

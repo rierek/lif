@@ -13,8 +13,8 @@ import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
 import { useArchivedTarget } from '@/lib/use-archived-target';
 import { WRITES_OFF } from '@/lib/connection';
-import { requestEdit } from '@/lib/edit-request';
 import { heldBack, holdUntilListed } from '@/lib/held-back';
+import { openEdit } from '@/lib/item-keys';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
@@ -196,7 +196,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   };
   const row = (action: InteractionId, glyph: LucideIcon, onRun: () => void, more?: Partial<Entry>): Entry => {
     const entry = interaction(action);
-    return { id: action, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, onRun, ...more };
+    return { id: action, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, keyHint: entry.keys?.[0], onRun, ...more };
   };
   const refused = (action: InteractionId, detail?: string): Partial<Entry> => {
     const rule = allowed(action, facts);
@@ -248,12 +248,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   };
   const scope = () =>
     leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onPage ? search.item : undefined }) }), focusMain);
-  const edit = () => {
-    requestEdit(id);
-    // With the form of this item open, the focus goes back into it.
-    if (onPage && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
-    leave(() => (onPage ? undefined : navigate({ to: '/items' })));
-  };
+  const edit = () => leave(() => openEdit(router, id));
 
   /** The two ways into a finished status: each asks in a dialog of its own. */
   const closing: Entry[] = item

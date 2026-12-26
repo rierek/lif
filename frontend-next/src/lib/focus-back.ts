@@ -5,7 +5,7 @@ const SHEET = '[data-swipe-direction]';
 const TITLE = '[data-sheet-title]';
 
 /** The focus is nowhere a person put it: on the body, on a sheet itself, or in a dialog on its way out. */
-function lost() {
+export function focusLost() {
   const at = document.activeElement;
   return !at || at === document.body || at.matches(SHEET) || at.closest('[role="dialog"][data-closed], [role="alertdialog"][data-closed]') !== null;
 }
@@ -32,7 +32,7 @@ export function focusReturn(opener: HTMLElement | null) {
   const button = () => (opener?.isConnected ? opener : name ? open()?.querySelector<HTMLElement>(`button[aria-label="${CSS.escape(name)}"]`) : undefined);
   const back = (id: string, drawer: boolean, toButton = true) =>
     requestAnimationFrame(() => {
-      if (!lost()) return;
+      if (!focusLost()) return;
       const target = (toButton ? button() : undefined) ?? (drawer ? title() : undefined);
       if (target) target.focus();
       // A page without a list: its title.

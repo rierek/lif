@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { createShortcutRegister } from '@/components/command-palette/shortcut-register';
 import { CORE_INTERACTIONS, type CoreId, type Interaction } from './interaction-core';
+import { singleKeyOff } from './single-keys';
 
 /**
  * A dialog that asks something is open. The side sheet of an item (a Base UI drawer) and a popover (it has a side) are none. A closed
@@ -26,7 +27,7 @@ export function useShortcuts(run: Partial<Record<CoreId, (event: KeyboardEvent) 
         run: (event: KeyboardEvent) => live.current[id]!(event)
       }))
     );
-    const listen = (event: KeyboardEvent) => void register.handle(event);
+    const listen = (event: KeyboardEvent) => void (singleKeyOff(event) || register.handle(event));
     window.addEventListener('keydown', listen);
     return () => window.removeEventListener('keydown', listen);
   }, []);

@@ -11,10 +11,11 @@ import type { BoardCount } from '@/routes/board-view';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
+import { mergeOrder, statusColumnsOf, statusShown } from '@/lib/column-order';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
-import { ViewSettingsMenu } from '@/components/find/view-settings-menu';
-import { ViewSwitcher } from '@/components/find/view-switcher';
+import { columnsOf, ViewMenu } from '@/components/find/view-menu';
+import { GroupMenu } from '@/components/board/group-menu';
 import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -31,18 +32,23 @@ import { copyItems } from '@/lib/copy';
 import { isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
+import { placeMenuParts, setMenuParts } from '@/lib/menu-at';
+import { preloadWhenIdle } from '@/lib/preload-when-idle';
 import { lazyPart } from '@/lib/lazy-part';
 import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
+import { useSingleKeys } from '@/lib/single-keys';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
-import { readPage, searchToView, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
+import { readPage, searchToView, viewBase, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
+import { focusSearch } from '@/lib/focus-search';
+import type { SearchPlace } from '@/lib/search-places';
 import { focusMain } from '@/lib/use-return-focus';
-import { groupByStatus, useWorkflow } from '@/lib/workflow';
+import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
 import { FLAT_ORDER } from '@/lib/order';
 
@@ -64,15 +70,19 @@ const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.d
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
-const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
+// What the entries of an item menu open: in place before the menu opens, so that a picked form or dialog takes the keys at once.
+const placeItemParts = () =>
+  Promise.all([startWays(), ItemActionFlow.place(), ItemDetails.place(), ItemCreate.place(), import('@/components/item-detail/edit-parts').then((m) => m.placeEditForm())]);
+setMenuParts(placeItemParts);
 /** Start asks the server for what is ready, as `lif next` orders it. */
 const READY: ItemFilter = { ready: true };
 
 const NONE: ReadonlySet<string> = new Set();
-/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
+const NO_GROUPS: readonly { value: string; label: string }[] = [];
+/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line leaves the words "New item" out, so that a long view name and its mark keep the room. */
 const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
@@ -125,19 +135,33 @@ export function ItemsPage() {
   const narrow = useNarrowArea(area);
   // Two full drawers need room for both and a readable list.
   const sheets = sheetsFor(sheet.shown.length, areaRem);
+  // The search places stay chosen while the page is open, also with no text; the address names them only with a text, and then it says them.
+  const [places, setPlaces] = useState<SearchPlace[]>([]);
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
+    if (view.search === '') view.searchIn = places;
     return elsewhere ? { ...view, scope: null, ready: false } : view;
-  }, [search, narrow, elsewhere]);
+  }, [search, narrow, elsewhere, places]);
+  if (state.search !== '' && state.searchIn.join() !== places.join()) setPlaces(state.searchIn);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
   // A view change drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
-    (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
-    [navigate, narrow]
+    (next: DataViewState, replace = false) => {
+      setPlaces(next.searchIn);
+      // Other places without a text are no step of the history: the address says nothing of them.
+      if (next.search === '' && next.searchIn.join() !== places.join()) return;
+      return navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) });
+    },
+    [navigate, narrow, places]
   );
+  // "Search titles…" of the Title head: the field opens and looks in titles alone. `false`: no field can take the focus.
+  const searchTitles = () => {
+    if (!focusSearch()) return false;
+    void change({ ...state, searchIn: ['title'] });
+    return true;
+  };
   /** The plain list of Items, scoped to `scope`; with the open item unless `keep` is off. */
   const scopeList = (scope: string, keep = true) =>
     navigate({ to: '/items', search: (prev: ViewSearch) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: keep ? prev.item : undefined }) });
@@ -199,13 +223,85 @@ export function ItemsPage() {
     [all]
   );
   const tableColumns = useMemo(() => itemTableColumns(workflow, NO_BLOCKED), [workflow]);
-  // The columns of the Board: the configured statuses, then those an item has beyond them.
-  const statusColumns = useMemo(() => groupByStatus(workflow, all.values()).map(({ status }) => ({ id: status.name, title: status.name })), [all, workflow]);
+  // The columns of the Board: the statuses of the configuration and of the items, in the order of the view.
+  const statusColumns = useMemo(() => statusColumnsOf(workflow, all.values(), page.statusOrder).statuses.map(({ name }) => ({ id: name, title: name })), [all, workflow, page.statusOrder.join('\n')]);
+
+  // What "Columns" checks. Board: one column per status; a status the filter takes out cannot be checked.
+  const { passes, shows } = statusShown(statusColumns.map((column) => column.id), state.facets.status, page.hiddenColumns);
+  const boardColumns = columnsOf(
+    statusColumns,
+    shows,
+    (id) => (passes.has(id) ? undefined : 'Hidden by the Status filter'),
+    (id, on) => setSettings({ hiddenColumns: on ? page.hiddenColumns.filter((each) => each !== id) : [...page.hiddenColumns, id] }),
+    page.hiddenColumns.length > 0 || page.statusOrder.length > 0 ? () => setSettings({ hiddenColumns: [], statusOrder: [] }) : undefined
+  );
+  // List and Archive: the columns of the table in the order of the view, some hidden by the width of the window until a person shows them.
+  const base = viewBase(narrow).hidden;
+  // Those the width of the window leaves out: while hidden they do not count in "5 of 7".
+  const dropped = base.filter((id) => !viewBase(false).hidden.includes(id));
+  const changed = page.columnOrder.length > 0 || state.hidden.length !== base.length || state.hidden.some((id) => !base.includes(id));
+  // Order and choice in one step of the history.
+  const resetColumns = () =>
+    navigate({
+      to: '.',
+      search: (prev) => ({ ...withPage(viewToSearch({ ...state, hidden: [...base] }, narrow), { ...readPage(prev), columnOrder: [] }), item: prev.item }),
+      replace: true
+    });
+  const tableChecks = columnsOf(
+    mergeOrder(
+      tableColumns.map((column) => column.id),
+      page.columnOrder
+    ).flatMap((id) => tableColumns.find((column) => column.id === id) ?? []),
+    (id) => !state.hidden.includes(id),
+    (id) => (!state.hidden.includes(id) && tableColumns.some((column) => column.id === id && column.keep) ? 'Title always shows.' : undefined),
+    (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
+    changed ? () => void resetColumns() : undefined,
+    (id) => dropped.includes(id)
+  );
+  const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
+  // "5 of 7 columns" stands while a person has hidden a column.
+  const tableHid = state.hidden.some((id) => !base.includes(id));
+  const hid = list ? tableHid : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
+  // The button of that name stays until its menu closes, even with every column back; the view button then takes its focus.
+  const [countingOpen, setCountingOpen] = useState(false);
+  const counting = !!hid || countingOpen;
+  const wasCounting = useRef(counting);
+  useEffect(() => {
+    const was = wasCounting.current;
+    wasCounting.current = counting;
+    if (was && !counting) requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>('[data-view-button]')?.focus());
+  }, [counting]);
+  const viewOptions = waves
+    ? [
+        { label: 'Critical path', checked: page.path, onChange: (on: boolean) => setSettings({ path: on }) },
+        // A list has no arrows to draw.
+        ...(sheet.desk && (page.redundant || counted?.redundant)
+          ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
+          : [])
+      ]
+    : roadmap
+    ? [
+        { label: 'Hide done', checked: page.hideDone, onChange: (on: boolean) => setSettings({ hideDone: on }) },
+        { label: 'Fold completed runs', checked: page.fold, onChange: (on: boolean) => setSettings({ fold: on }) },
+        { label: 'Progress', checked: page.progress, onChange: (on: boolean) => setSettings({ progress: on }) }
+      ]
+    : board
+    ? [{ label: 'Show containers', checked: page.containers, onChange: (on: boolean) => setSettings({ containers: on }) }]
+    : undefined;
 
   // The checked rows of the List view (not on a phone). The bar drops the ones that left the view.
   const [checked, setChecked] = useState(NONE);
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
+  // The bulk bar lies over the toolbar, search field included.
+  const barUp = (checked.size > 0 || keepBar) && sheet.desk;
+  const tableHeads = {
+    filter: { rows: count.rows, columns },
+    order: page.columnOrder,
+    onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }),
+    onSearchTitles: searchTitles,
+    searchTitlesOff: barUp ? 'Clear the selection first.' : undefined
+  };
   // Opening another view starts with no row checked.
   const shownList = problems ? 'problems' : archive ? 'archive' : start ? 'start' : page.saved;
   const [opened, setOpened] = useState(shownList);
@@ -233,6 +329,8 @@ export function ItemsPage() {
     []
   );
   const { openHelp, preloadHelp, openStep } = useContext(AppOverlaysContext);
+  // Ahead of the first menu too, so that it does not wait for them.
+  useEffect(() => preloadWhenIdle(() => void placeMenuParts()), []);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => setAsk({ kind, id, opener, onEnd });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -254,14 +352,16 @@ export function ItemsPage() {
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
   const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
   const short = useNarrowArea(area, SHORT_TITLE_REM);
+  const singleKeys = useSingleKeys();
   const newButton = (
-    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff ?? (short ? 'New item (n)' : undefined)} onClick={() => newItem()}>
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts={singleKeys ? 'n' : undefined} disabled={!!writesOff} title={writesOff ?? (short ? (singleKeys ? 'New item (n)' : 'New item') : undefined)} onClick={() => newItem()}>
       {!short && 'New item'}
     </Button>
   );
   const verbs = {
     copy: copyItems,
     waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)),
+    status: (id: string, opener: HTMLElement | null) => openStep('status', opener, id),
     complete: asking('complete'),
     scrap: asking('scrap'),
     remove: asking('delete'),
@@ -350,8 +450,7 @@ export function ItemsPage() {
             <ItemToolbar
               ready={!archive}
               cover={
-                (checked.size > 0 || keepBar) &&
-                sheet.desk && (
+                barUp && (
                   <Suspense fallback={null}>
                     {archive ? (
                       <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />
@@ -386,57 +485,28 @@ export function ItemsPage() {
               // An ID set was answered before: the list still shows it under the refusal.
               kept={found.ids !== undefined}
               views={
-                !archive && (
+                archive ? (
+                  <ViewMenu columns={tableChecks} count={tableHid} />
+                ) : (
                   <>
-                    <ViewSwitcher value={page.view} onValueChange={switchView} offerWaves={state.scope !== null} />
-                    {/* A phone has no room for it in the toolbar row: there the View settings hold the columns. */}
-                    {board && sheet.desk && statusColumns.some(({ id }) => page.hiddenColumns.includes(id)) && (
-                      <ViewSettingsMenu
-                        text={`${statusColumns.filter(({ id }) => !page.hiddenColumns.includes(id)).length} of ${statusColumns.length} columns`}
-                        columns={{ columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }}
+                    <ViewMenu view={{ value: page.view, onChange: switchView, offerWaves: state.scope !== null }} columns={viewColumns} options={viewOptions} />
+                    {counting && viewColumns && <ViewMenu count columns={viewColumns} onOpenChange={setCountingOpen} />}
+                    {board && (
+                      // It stands at once, so the buttons before it do not move when the board has loaded.
+                      <GroupMenu
+                        group={counted?.group?.value ?? page.group ?? ''}
+                        options={counted?.group?.options ?? NO_GROUPS}
+                        // Another group has other lanes: the picked ones go.
+                        onGroup={(value) => setSettings({ group: value || null, lanes: [] })}
+                        lanes={counted?.lanes}
+                        onPick={(lanes) => setSettings({ lanes })}
+                        phone={!sheet.desk}
                       />
-                    )}
-                    {board && counted?.lanes && (
-                      <Suspense fallback={null}>
-                        <LaneMenu {...counted.lanes} phone={!sheet.desk} onPick={(lanes) => setSettings({ lanes })} />
-                      </Suspense>
                     )}
                   </>
                 )
               }
-              settings={
-                <ViewSettingsMenu
-                  // Another group has other lanes: the picked ones go.
-                  choice={board && counted?.group ? { label: 'Group by', ...counted.group, onPick: (value) => setSettings({ group: value || null, lanes: [] }) } : undefined}
-                  columns={
-                    list
-                      ? { columns: tableColumns, view: toTableView(state), onView: (view) => change({ ...state, hidden: view.hidden }) }
-                      : board
-                      ? { columns: statusColumns, view: { search: '', filter: {}, sort: [], hidden: [...page.hiddenColumns] }, onView: (view) => setSettings({ hiddenColumns: view.hidden }) }
-                      : undefined
-                  }
-                  options={
-                    waves
-                      ? [
-                          { label: 'Critical path', checked: page.path, onChange: (on) => setSettings({ path: on }) },
-                          // A list has no arrows to draw.
-                          ...(sheet.desk && (page.redundant || counted?.redundant)
-                            ? [{ label: `Redundant dependencies (${counted?.redundant ?? 0})`, checked: page.redundant, onChange: (on: boolean) => setSettings({ redundant: on }) }]
-                            : [])
-                        ]
-                      : roadmap
-                      ? [
-                          { label: 'Hide done', checked: page.hideDone, onChange: (on) => setSettings({ hideDone: on }) },
-                          { label: 'Fold completed runs', checked: page.fold, onChange: (on) => setSettings({ fold: on }) },
-                          { label: 'Progress', checked: page.progress, onChange: (on) => setSettings({ progress: on }) }
-                        ]
-                      : board
-                      ? [{ label: 'Show containers', checked: page.containers, onChange: (on) => setSettings({ containers: on }) }]
-                      : undefined
-                  }
-                />
-              }
-              help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
+              help={<Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
             />
           )}
           <ConnectionNote sections={start} />
@@ -468,6 +538,7 @@ export function ItemsPage() {
                 onCount={setArchived}
                 checked={checked}
                 onCheckedChange={sheet.desk ? setChecked : undefined}
+                heads={tableHeads}
               />
             </Suspense>
           ) : waves ? (
@@ -522,6 +593,8 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 onClose={sheet.close}
                 onCount={setCounted}
+                filter={tableHeads.filter}
+                verbs={{ ...verbs, edit }}
               />
             </Suspense>
           ) : (
@@ -536,6 +609,7 @@ export function ItemsPage() {
               onNewItem={() => newItem()}
               checked={checked}
               onCheckedChange={sheet.desk ? setChecked : undefined}
+              heads={tableHeads}
             />
           )}
           </>

@@ -30,6 +30,10 @@ export interface PageSettings {
   lanes: readonly string[];
   /** Board: the statuses whose columns a person hid, sorted; empty: all columns. Not the hidden columns of the table (`hide`). */
   hiddenColumns: readonly string[];
+  /** Board: the order of the columns, whole, as a person moved them; empty: the default order (`lib/column-order.ts`). */
+  statusOrder: readonly string[];
+  /** List and Archive: the order of the table columns, whole, as a person moved them; empty: the default order. */
+  columnOrder: readonly string[];
   /** Board: items of a type with emphasis are cards too. */
   containers: boolean;
   /** Roadmap: done work is hidden. */
@@ -46,13 +50,16 @@ export interface PageSettings {
   saved: string | null;
 }
 
-const PAGE_KEYS = ['view', 'group', 'lane', 'hidecol', 'containers', 'hidedone', 'fold', 'progress', 'path', 'redundant', 'saved'];
+const PAGE_KEYS = ['view', 'group', 'lane', 'hidecol', 'statusorder', 'colorder', 'containers', 'hidedone', 'fold', 'progress', 'path', 'redundant', 'saved'];
 /** A list of the page settings: sorted and without doubles, so the same choice reads and writes the same way. */
-const listOf = (values: readonly string[]) => [...new Set(values)].filter((value) => value !== '').sort();
+const listOf = (values: readonly string[]) => orderOf(values).sort();
+/** A list whose order says something: as written, without doubles. */
+const orderOf = (values: readonly string[]) => [...new Set(values)].filter((value) => value !== '');
 
 /**
  * The page settings ride in the view string beside the data-view parameters: `view=roadmap`, `group=<value>`, `lane=<key>` and
- * `hidecol=<status>` (both repeated),
+ * `hidecol=<status>` (both repeated), `statusorder=<status>` and
+ * `colorder=<column>` (repeated, in order),
  * `containers=1`, `hidedone=1`, `fold=0`, `progress=0`, `path=0`, `redundant=1`, `saved=<id>`.
  * (The router's `view` search key holds that whole string; this `view` is one parameter inside it.)
  */
@@ -64,6 +71,8 @@ export const readPage = (search: ViewSearch): PageSettings => {
     group: params.get('group'),
     lanes: listOf(params.getAll('lane')),
     hiddenColumns: listOf(params.getAll('hidecol')),
+    statusOrder: orderOf(params.getAll('statusorder')),
+    columnOrder: orderOf(params.getAll('colorder')),
     containers: params.get('containers') === '1',
     hideDone: params.get('hidedone') === '1',
     fold: params.get('fold') !== '0',
@@ -82,6 +91,8 @@ export const withPage = (search: ViewSearch, settings: PageSettings): ViewSearch
   if (settings.group) params.set('group', settings.group);
   for (const lane of listOf(settings.lanes)) params.append('lane', lane);
   for (const status of listOf(settings.hiddenColumns)) params.append('hidecol', status);
+  for (const status of orderOf(settings.statusOrder)) params.append('statusorder', status);
+  for (const column of orderOf(settings.columnOrder)) params.append('colorder', column);
   if (settings.containers) params.set('containers', '1');
   if (settings.hideDone) params.set('hidedone', '1');
   if (!settings.fold) params.set('fold', '0');

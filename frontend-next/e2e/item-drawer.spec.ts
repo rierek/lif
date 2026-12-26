@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { ItemToolbarPage } from './pages';
+import { closeColumns, ItemToolbarPage, openColumns } from './pages';
 
 // The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
 // The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
@@ -375,9 +375,9 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Type' })).toBeHidden();
-      await page.getByRole('button', { name: 'View settings' }).click();
+      await openColumns(page);
       await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
-      await page.keyboard.press('Escape');
+      await closeColumns(page);
       await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
 
       await app.items.closeButton().click();

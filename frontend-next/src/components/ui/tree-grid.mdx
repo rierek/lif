@@ -26,8 +26,12 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   TreeGrid["TreeGrid (Molecule)"]:::self
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> TreeGrid
   GridRow["GridRow (Molecule)"]
-  GridRow -->|"width=toggle, header=true, width=glyph"| TreeGrid
+  GridRow -->|"header=true, width=toggle, width=glyph"| TreeGrid
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| TreeGrid
   ItemList["ItemList (Organism)"]
   TreeGrid --> ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
@@ -50,6 +54,20 @@ flowchart LR
 Wide or narrow.
 
 ## Variants
+
+### HeadMenus
+
+#### Purpose
+
+Columns with a menu.
+
+#### Preview
+
+<Canvas of={Stories.varHeadMenus} />
+
+#### Decisions & Information
+
+Not on a phone, which hides the header row from sight.
 
 ### Narrow
 

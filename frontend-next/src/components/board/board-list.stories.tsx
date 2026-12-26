@@ -29,7 +29,7 @@ const meta = {
   component: BoardList,
   parameters: { layout: 'padded' },
   globals: { viewport: { value: 'phone' } },
-  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn() },
+  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), onMoveColumn: fn(), onHideColumn: fn() },
   // `parameters.group`: "Group by"; none by default.
   render: function Render({ columns: _c, lanes: _l, menu: _m, ...args }, { parameters }) {
     return <Stateful {...args} group={(parameters.group as string | undefined) ?? null} />;

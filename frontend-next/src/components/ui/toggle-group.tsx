@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
+import { Fragment, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { Button } from './button';
 
@@ -22,6 +22,8 @@ interface ToggleGroupProps {
   onValueChange: (value: string[]) => void;
   /** Several options may be pressed at once. A single choice never lets go of its last value. */
   multiple?: boolean;
+  /** A further control for the pressed option of a single choice, drawn right after it on its ground (the column menu of the phone Board). It is a tab stop of its own, outside the arrow keys. */
+  action?: ReactNode;
 }
 
 // The selected look (owner pick, 2026-12-19): a grey wash, the brand colour stays for primary actions. The wash alone
@@ -43,7 +45,7 @@ const STEP: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1 };
  * focused, else the first pressed one, else the first. Built on the Button atom alone: the Base UI toggle group and its
  * composite focus machinery would put about 4.6 KB gzip into the first load for these few lines.
  */
-export function ToggleGroup({ label, options, value, onValueChange, multiple = false }: ToggleGroupProps) {
+export function ToggleGroup({ label, options, value, onValueChange, multiple = false, action }: ToggleGroupProps) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [focused, setFocused] = useState<number | null>(null);
   // The last focused option, while it still exists (the options may shrink), else the first pressed one, else the first.
@@ -76,14 +78,19 @@ export function ToggleGroup({ label, options, value, onValueChange, multiple = f
           onFocus: () => setFocused(index),
           onKeyDown: (event: KeyboardEvent) => move(event, index)
         };
-        return option.icon ? (
-          <Button key={option.value} {...props} icon={option.icon} label={option.label} className={ICON_OPTION} />
-        ) : (
-          <Button key={option.value} {...props} className={TEXT_OPTION}>
-            <span data-label={option.label} className={LABEL}>
-              {option.label}
-            </span>
-          </Button>
+        return (
+          <Fragment key={option.value}>
+            {option.icon ? (
+              <Button {...props} icon={option.icon} label={option.label} className={ICON_OPTION} />
+            ) : (
+              <Button {...props} className={TEXT_OPTION}>
+                <span data-label={option.label} className={LABEL}>
+                  {option.label}
+                </span>
+              </Button>
+            )}
+            {on && action && <span className="flex bg-inset">{action}</span>}
+          </Fragment>
         );
       })}
     </div>

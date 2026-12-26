@@ -83,9 +83,9 @@ test.describe('roadmap', () => {
     await app.goto('/items?view=roadmap');
     const line = app.roadmap.row('Line Now');
     await line.focus();
-    await page.keyboard.press('j');
+    await page.keyboard.press('k');
     await expect(app.roadmap.row('Epic Now')).toBeFocused();
-    await page.keyboard.press('h');
+    await page.keyboard.press('j');
     await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('l');
     await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');
@@ -217,7 +217,6 @@ test.describe('roadmap', () => {
     await app.goto('/items?view=roadmap');
     await expect(page.getByRole('heading', { level: 1, name: 'Items' })).toBeVisible();
     await expect(app.items.viewSwitch()).toHaveAccessibleName('View: Roadmap');
-    await expect(page.getByRole('button', { name: 'View settings', exact: true })).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'Loading' })).toBeVisible();
     await expect(app.roadmap.grid()).toHaveCount(0);
     release();

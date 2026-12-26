@@ -36,23 +36,20 @@ export const INTERACTIONS = [
   { id: 'go.as-roadmap', label: 'Show as roadmap', other: 'view roadmap switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-board', label: 'Show as board', other: 'view board kanban columns switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-waves', label: 'Show as waves', other: 'view waves graph dependencies switch', group: 'Go to', scope: 'app' },
-  { id: 'app.search', label: 'Search this list', other: 'filter focus filter search items', group: 'Go to', scope: 'app' },
-  { id: 'item.type', label: 'Set type', other: 'change kind', group: 'Item', scope: 'item' },
-  { id: 'item.priority', label: 'Set priority', other: 'change importance', group: 'Item', scope: 'item' },
-  { id: 'item.parent', label: 'Move to parent', other: 'set parent', group: 'Item', scope: 'item' },
   { id: 'item.first', label: 'Move to the top', other: 'order top bottom first', group: 'Item', scope: 'item' },
   { id: 'item.up', label: 'Move up', other: 'order top bottom', group: 'Item', scope: 'item' },
   { id: 'item.down', label: 'Move down', other: 'order top bottom', group: 'Item', scope: 'item' },
   { id: 'item.last', label: 'Move to the bottom', other: 'order top bottom last', group: 'Item', scope: 'item' },
   { id: 'item.unparent', label: 'Out of its parent', other: 'remove parent', group: 'Item', scope: 'item' },
-  { id: 'item.tags', label: 'Edit tags', other: 'set tags create tag label', group: 'Item', scope: 'item' },
   { id: 'item.links', label: 'Edit dependencies', other: 'set blocking blocked by', group: 'Item', scope: 'item' },
   { id: 'copy.id', label: 'Copy ID', other: 'yank', group: 'Item', scope: 'item' },
+  // The twins of the arrows, wherever those move (`arrowKey` of `single-keys.ts`); no list names them again.
+  { id: 'app.move', label: 'Move like the arrows: up, down, left, right', group: 'App', scope: 'app', keys: ['i', 'k', 'j', 'l'] },
   { id: 'item.save', label: 'Save the form and stay', group: 'Item', scope: 'form', keys: ['Mod+s'] },
   { id: 'trash.restore', label: 'Restore', group: 'Trash', scope: 'trash' },
   { id: 'trash.empty', label: 'Empty trash', group: 'Trash', scope: 'trash' },
   // Start: the keys its view handles itself.
-  { id: 'start.move', label: 'Previous and next row', group: 'Start', scope: 'start', keys: ['ArrowUp', 'ArrowDown', 'k', 'j'] },
+  { id: 'start.move', label: 'Previous and next row', group: 'Start', scope: 'start', keys: ['ArrowUp', 'ArrowDown'] },
   { id: 'start.ends', label: 'First and last row', group: 'Start', scope: 'start', keys: ['Home', 'End'] },
   { id: 'start.open', label: 'Open the item', group: 'Start', scope: 'start', keys: ['Enter', ' '] },
   { id: 'start.escape', label: 'Close the open item', group: 'Start', scope: 'start', keys: ['Escape'] },
@@ -61,8 +58,8 @@ export const INTERACTIONS = [
   { id: 'list.up', label: 'Move up', group: 'List', scope: 'list', keys: ['ArrowUp'] },
   { id: 'list.first', label: 'Go to the first row', group: 'List', scope: 'list', keys: ['Home'] },
   { id: 'list.last', label: 'Go to the last row', group: 'List', scope: 'list', keys: ['End'] },
-  { id: 'list.unfold', label: 'Unfold a section', group: 'List', scope: 'list', keys: ['l', 'ArrowRight'] },
-  { id: 'list.fold', label: 'Fold a section', group: 'List', scope: 'list', keys: ['h', 'ArrowLeft'] },
+  { id: 'list.unfold', label: 'Unfold a section', group: 'List', scope: 'list', keys: ['ArrowRight'] },
+  { id: 'list.fold', label: 'Fold a section', group: 'List', scope: 'list', keys: ['ArrowLeft'] },
   { id: 'list.check', label: 'Check or uncheck the row', group: 'List', scope: 'list', keys: [' '] },
   { id: 'list.check-range', label: 'Check the rows up to this one', group: 'List', scope: 'list', keys: ['Shift+ '] },
   { id: 'list.check-all', label: 'Check all rows', group: 'List', scope: 'list', keys: ['Mod+a'] },
@@ -90,13 +87,13 @@ export const INTERACTIONS = [
   { id: 'view.down', label: 'Move the focused view down', group: 'Views', scope: 'views', keys: ['Alt+ArrowDown'] },
   { id: 'view.delete', label: 'Delete the focused view', group: 'Views', scope: 'views', keys: ['Delete'] },
   { id: 'tree.escape', label: 'Clear the search, else close the item', group: 'Tree', scope: 'roadmap', keys: ['Escape'] },
-  { id: 'tree.down', label: 'Move down', group: 'Tree', scope: 'roadmap', keys: ['j', 'ArrowDown'] },
-  { id: 'tree.up', label: 'Move up', group: 'Tree', scope: 'roadmap', keys: ['k', 'ArrowUp'] },
-  { id: 'tree.unfold', label: 'Unfold; on an open row, go to its first row', group: 'Tree', scope: 'roadmap', keys: ['l', 'ArrowRight'] },
-  { id: 'tree.fold', label: 'Fold; on a folded row, go to its parent', group: 'Tree', scope: 'roadmap', keys: ['h', 'ArrowLeft'] },
+  { id: 'tree.down', label: 'Move down', group: 'Tree', scope: 'roadmap', keys: ['ArrowDown'] },
+  { id: 'tree.up', label: 'Move up', group: 'Tree', scope: 'roadmap', keys: ['ArrowUp'] },
+  { id: 'tree.unfold', label: 'Unfold; on an open row, go to its first row', group: 'Tree', scope: 'roadmap', keys: ['ArrowRight'] },
+  { id: 'tree.fold', label: 'Fold; on a folded row, go to its parent', group: 'Tree', scope: 'roadmap', keys: ['ArrowLeft'] },
   { id: 'tree.open', label: 'Open the item; on a group, fold it', group: 'Tree', scope: 'roadmap', keys: ['Enter', ' '] },
-  { id: 'tree.first', label: 'Go to the first row', group: 'Tree', scope: 'roadmap', keys: ['g', 'Home'] },
-  { id: 'tree.last', label: 'Go to the last row', group: 'Tree', scope: 'roadmap', keys: ['G', 'End'] },
+  { id: 'tree.first', label: 'Go to the first row', group: 'Tree', scope: 'roadmap', keys: ['Home'] },
+  { id: 'tree.last', label: 'Go to the last row', group: 'Tree', scope: 'roadmap', keys: ['End'] },
   { id: 'tree.page', label: 'Move ten rows', group: 'Tree', scope: 'roadmap', keys: ['PageUp', 'PageDown'] },
   // The Board (`board-grid.tsx` reads these).
   { id: 'board.column', label: 'Move to the card above or below', group: 'Board', scope: 'board', keys: ['ArrowUp', 'ArrowDown'] },
@@ -129,7 +126,7 @@ const BY_ID = new Map<string, Interaction>(INTERACTIONS.map((entry) => [entry.id
 
 export const interaction = (id: InteractionId): Interaction => BY_ID.get(id)!;
 
-const KEY_NAMES: Record<string, string> = { ' ': 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+const KEY_NAMES: Record<string, string> = { ' ': 'Space', ContextMenu: 'Menu', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 
 /** A key as a person reads it on their keyboard. */
 export function keyText(key: string, mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)): string {
@@ -153,6 +150,27 @@ export function noParentReason(name: string, types: readonly { name: string; ran
 
 /** What the command palette and the single-letter keys act on. */
 export type ActionTarget = { kind: 'item'; id: string } | { kind: 'selection'; ids: readonly string[] } | { kind: 'none' };
+
+/**
+ * The palette step a key asks for, where it can act (`off`: why the one item takes none; checked rows say it in the step itself).
+ * `null`: the palette opens at its first page, which says why.
+ */
+export function keyStep<Step extends string>(step: Step, target: ActionTarget, live: boolean, off: (id: string) => unknown): Step | null {
+  if (!live || target.kind === 'none') return null;
+  return target.kind === 'selection' || !off(target.id) ? step : null;
+}
+
+/** Why the one item takes no step now, as `keyStep` asks: it is not listed, a write holds it, or its type takes no parent. */
+export function stepOff(step: string, row: { type: string } | undefined, held: unknown, types: Parameters<typeof noParentReason>[1]): unknown {
+  if (!row) return true;
+  return held || (step === 'parent' && noParentReason(row.type, types));
+}
+
+/** The one item `e` opens the form of: the target, or the one checked row; `undefined` where nothing can be edited now. */
+export function editTarget(target: ActionTarget, live: boolean, off: (id: string) => unknown): string | undefined {
+  const ids = target.kind === 'item' ? [target.id] : target.kind === 'selection' ? target.ids : [];
+  return live && ids.length === 1 && !off(ids[0]!) ? ids[0] : undefined;
+}
 
 /**
  * The target, by where the focus is: the drawer that has it, else the checked rows, else the row with the focus, else the open drawer,

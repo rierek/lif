@@ -46,6 +46,7 @@ flowchart LR
 - It writes the `h1` in the heading text role itself: a Layout may not import the Text atom, and a page may not write `<h1>` (plan, sec. 14).
 - On a phone the title is visually hidden and stays the `h1`: the bottom bar names the place. Without actions the whole line leaves the layout there, so it adds no gap.
 - `end` is one action that stays at the top right whatever the rest of the line wraps into ("New item" of the items page).
+- `title` may be a button with a menu (the saved views); `titleHidden` keeps the `h1` for a screen reader while something in `actions` stands in its place.
 
 ### Information
 

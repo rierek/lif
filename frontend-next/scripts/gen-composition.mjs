@@ -77,7 +77,12 @@ export function composition(app) {
   for (const part of parts.values()) {
     const ast = parseAst(read(part.file), { lang: 'tsx' });
     for (const { local, spec } of localNames(ast)) {
-      const target = m.resolveSpec(part.file, spec);
+      let target = m.resolveSpec(part.file, spec);
+      // A module that only names lazy parts (`title-parts.ts`): the part behind the name is the one used.
+      if (target && !parts.has(target)) {
+        const via = localNames(parseAst(read(target), { lang: target.endsWith('x') ? 'tsx' : 'ts' })).find((n) => n.local === local);
+        if (via) target = m.resolveSpec(target, via.spec);
+      }
       if (target && target !== part.file && parts.has(target)) part.uses.set(target, literalProps(ast, local));
     }
   }

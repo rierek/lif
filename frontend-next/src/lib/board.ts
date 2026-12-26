@@ -1,11 +1,13 @@
 // The pure part of the Board view: which cards stand in which column and lane, in what order, which of them are drawn, where the
 // keys go, where a card may move and how it is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
+import type { FacetChoice } from '@/components/data-view/data-view';
+import { statusColumnsOf, statusShown } from '@/lib/column-order';
 import { CloseVerb } from '@/graphql/generated';
 import { allowed } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import type { ProgressById } from '@/lib/progress';
 import { orderRows, sortItems, type OrderConfig } from '@/lib/order';
-import { groupByStatus, type GlyphEntry, type Workflow } from '@/lib/workflow';
+import { type GlyphEntry, type Workflow } from '@/lib/workflow';
 
 /** A card is 5rem high and the next one starts 0.5rem below it. The grid places cards by this, so it never measures one. */
 export const PITCH = 5.5;
@@ -96,6 +98,10 @@ export interface BoardSettings {
   containers: boolean;
   /** The statuses whose columns a person hid. */
   hiddenColumns: readonly string[];
+  /** The order of the columns a person saved; none: the default order. */
+  statusOrder?: readonly string[];
+  /** The Status filter: the columns of the statuses it takes out do not show. */
+  statusFilter?: FacetChoice;
   /** "Group by" as the address says it: `priority`, `type`, a container type, or none of these. */
   group: string | null;
   /** The lanes a person picked. */
@@ -104,17 +110,14 @@ export interface BoardSettings {
   filtering: boolean;
 }
 
-/** The types that hold other items below the top type of the hierarchy: the board groups by them. */
-const containerTypes = (workflow: Workflow) => {
-  const top = Math.min(...workflow.types.flatMap((type) => type.rank ?? []));
-  return workflow.types.filter((type) => type.rank !== null && type.rank > top && type.childTypes?.length && type.name !== 'priority' && type.name !== 'type');
-};
+/** The types with a rank that hold other items, the top one too (milestones): the board groups by them. */
+const containerTypes = (workflow: Workflow) => workflow.types.filter((type) => type.rank !== null && type.childTypes?.length && type.name !== 'priority' && type.name !== 'type');
 
 /** "Group by" as the board takes it: a value the project does not know is no group. */
 export const groupingOf = (group: string | null, workflow: Workflow): string | null =>
   group === 'priority' || group === 'type' || containerTypes(workflow).some((type) => type.name === group) ? group : null;
 
-/** The values of "Group by", in the order of the View settings. */
+/** The values of "Group by", in the order of its menu. */
 export const groupChoices = (workflow: Workflow) => [
   { value: '', label: 'None' },
   ...[...containerTypes(workflow).map((type) => type.name), 'priority', 'type'].map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))
@@ -186,9 +189,10 @@ function laneOrder(all: ReadonlyMap<string, Row>, workflow: Workflow, group: str
 }
 
 /**
- * The board of `found` (what search and filters leave of `all`): one column per configured status in configured order, then one per
- * status that an item has and the configuration lacks, so no column comes or goes while a person types; with "Group by" one lane per
- * value, every card in exactly one. Hidden columns and lanes are left out; a value the project does not know hides nothing. Open
+ * The board of `found` (what search and filters leave of `all`): one column per configured status and per status that an item has and
+ * the configuration lacks, in the order of `statusColumnsOf`, so no column comes or goes while a person types; with "Group by" one lane
+ * per value, every card in exactly one. Hidden columns and lanes and the columns the Status filter takes out are left out; a value the
+ * project does not know hides nothing. Open
  * columns order by priority, type and title, finished ones show the newest change first; all cards are sorted once and then split.
  */
 export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[], workflow: Workflow, settings: BoardSettings, figures: ProgressById | null = null): Board {
@@ -200,9 +204,10 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
   };
   const group = groupingOf(settings.group, workflow);
   const hiddenColumns = new Set(settings.hiddenColumns);
-  const statuses = groupByStatus(workflow, all.values())
-    .map((section) => section.status)
-    .filter((status) => !hiddenColumns.has(status.name));
+  const ordered = statusColumnsOf(workflow, all.values(), settings.statusOrder ?? []).statuses;
+  const { shows } = statusShown(ordered.map((status) => status.name), settings.statusFilter, settings.hiddenColumns);
+  const statuses = ordered.filter((status) => shows(status.name));
+  const column = new Map(statuses.map((status, at) => [status.name, at]));
   const card = (row: Row) => isCard(row, workflow, { containers: settings.containers, group });
   const laneOf = (row: Row) => laneKeyOf(row, all, group, workflow);
 
@@ -232,12 +237,12 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
   const finished: Row[] = [];
   const laneOfRow = new Map<Row, string>();
   for (const { row, lane } of foundCards) {
-    if (hiddenColumns.has(row.status) || !isPicked(lane)) continue;
+    // A status without a column: hidden, taken out by the filter, or changed since the server was asked.
+    if (!column.has(row.status) || !isPicked(lane)) continue;
     laneOfRow.set(row, lane);
     (workflow.status(row.status).archive ? finished : open).push(row);
   }
   const rows = [...laneOfRow.keys()];
-  const column = new Map(statuses.map((status, at) => [status.name, at]));
   const cellRows = new Map(keys.map((key) => [key, statuses.map((): Row[] => [])]));
   for (const row of orderRows(open, BY_PRIORITY, false, config)) cellRows.get(laneOfRow.get(row)!)![column.get(row.status)!]!.push(row);
   for (const row of sortItems(finished, 'updated', false, config)) cellRows.get(laneOfRow.get(row)!)![column.get(row.status)!]!.push(row);

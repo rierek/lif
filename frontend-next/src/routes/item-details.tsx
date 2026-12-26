@@ -25,7 +25,7 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** What the item menus of a sheet (its head, its child rows) ask of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive, the moves and "New child". */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'status' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
   /** "Edit" of a child row of step `from`. */
   onEdit: (id: string, from: number) => void;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
@@ -81,7 +81,8 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
   // Once per change of the store, not once per row.
   const scopable = useMemo(() => scopableIds(rows.values()), [rows]);
   const openParents = useMemo(() => openParentIds(rows.values(), workflow), [rows, workflow]);
-  const { place, unparent, moveToParent, ...common } = verbs;
+  // The head of the drawer has the status control, so only the menus of the child rows offer "Set status…".
+  const { place, unparent, moveToParent, status, ...common } = verbs;
   /** The item menu of the head and of each child row. `row`: the live row, or the answer about an archived item. */
   const menu = (
     id: string,
@@ -141,6 +142,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
               title: row.title,
               open: nav(index).open,
               edit: (id) => onEdit(id, index),
+              status,
               scope: scopable.has(row.id) ? onScope : undefined
             })
           }

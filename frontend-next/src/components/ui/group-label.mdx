@@ -94,6 +94,35 @@ A group that folds (`expanded`): the label is a button with `aria-expanded`; fol
 #### Decisions & Information
 
 - The button is no tab stop (`tabIndex={-1}`) and has no handler: the row that holds it takes Tab and the keys, as the toggle of a tree row does, and a click on the button reaches the row, which folds the group.
+- The button has no hover ground of its own: the row that holds it highlights as a whole.
+
+### Open completed
+
+#### Purpose
+
+An open group of done work: only the chevron turns, the check stays upright.
+
+#### Preview
+
+<Canvas of={Stories.stateOpenCompleted} />
+
+#### Decisions & Information
+
+None.
+
+### Open in progress
+
+#### Purpose
+
+An open group of started work: the half-full ring keeps its filled side.
+
+#### Preview
+
+<Canvas of={Stories.stateOpenInProgress} />
+
+#### Decisions & Information
+
+None.
 
 ## Accessibility
 

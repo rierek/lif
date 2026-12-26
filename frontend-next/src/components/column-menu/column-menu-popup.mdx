@@ -1,0 +1,54 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './column-menu-popup.stories';
+
+<Meta of={Stories} />
+
+# ColumnMenuPopup
+
+## Purpose
+
+The menu of ColumnMenu. It is a module of its own, so it loads on the first focus, hover or press of a head.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ColumnMenuPopup["ColumnMenuPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu -->|"label=Filter"| ColumnMenuPopup
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenuPopup --> ColumnMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The entries are asked for only while the menu is open. Order: what the column does, then its place; a line between the groups.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A menu named by its head. An entry that is off stays in the menu; its reason is its description.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

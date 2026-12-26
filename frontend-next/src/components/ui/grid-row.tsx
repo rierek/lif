@@ -50,6 +50,8 @@ type GridRowProps = {
   guides?: RowGuides;
   /** The row element, to move the focus to it. */
   rowRef?: Ref<HTMLDivElement>;
+  /** The pointer or the focus has come to the row: what only such a row draws can be built. */
+  onReach?: () => void;
   /** A click on the row, or Enter or Space on it. Keys and clicks on the toggle and an `ownsClicks` cell stay theirs. A row that opens nothing (the trash) leaves it out: no pointer, no hover wash. */
   onOpen?: () => void;
   /** The cells: `GridCell`s. */
@@ -60,7 +62,7 @@ type GridRowProps = {
  * One row of a `grid` or `treegrid`: the row frame with its ARIA state, height, hover and current washes, indent, guide
  * lines and toggle, and Enter or Space to open. It knows no item; the cells hold the content.
  */
-function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', wrap, joined, section, position, tabbable = true, guides, rowRef, onOpen, children, ...data }: GridRowProps) {
+function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', wrap, joined, section, position, tabbable = true, guides, rowRef, onReach, onOpen, children, ...data }: GridRowProps) {
   const tree = level !== undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys on the toggle and the cells' controls belong to them.
@@ -97,6 +99,10 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       style={tree ? ({ '--depth': level } as CSSProperties) : undefined}
       onClick={onOpen}
       onKeyDown={onKeyDown}
+      onPointerEnter={onReach}
+      onFocus={onReach}
+      // Under an open menu no pointer reaches a row: its right click does.
+      onContextMenu={onReach}
       className={cn(
         'group/row relative flex min-w-0 items-center gap-2 @max-xs:gap-1 overflow-hidden border-b border-hairline pr-3 @max-xs:pr-1 text-sm',
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.
@@ -155,10 +161,11 @@ const WIDTH = {
   chips: 'flex shrink-0 items-center gap-1',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
   // A longer ID loses the end of its prefix (`Text keepEnd`; the full ID is the cell's tooltip) and never reaches the status cell.
-  id: 'block shrink-0 w-24 truncate @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
-  status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only',
+  // A head button reaches a little past its cell: the cell of the header row does not cut its ground.
+  id: 'block shrink-0 w-24 truncate [&[role=columnheader]]:overflow-visible @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
+  status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only md:@min-2xl:@max-3xl:[[role=treegrid]_&]:w-10',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
-  flag: 'flex shrink-0 items-center w-18 text-xs text-text-muted @max-3xl:w-4',
+  flag: 'flex shrink-0 items-center w-20 text-xs text-text-muted @max-3xl:w-4 md:@min-2xl:@max-3xl:[[role=treegrid]_&]:w-10',
   meter: 'flex shrink-0 items-center w-16',
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
@@ -173,11 +180,13 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
+   * its name), `flag` 5rem (one glyph under a word header with its marks; in a narrow tree with a header row both take 2.5rem from 42rem on, room for the glyph and ⌄ of the head), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */
   header?: boolean;
+  /** The order of a sorted column header (`aria-sort`). */
+  sort?: 'ascending' | 'descending';
   /** The cell holds controls (a menu): a click in it does not open the row. */
   ownsClicks?: boolean;
   /** The tooltip, for a cell that truncates. */
@@ -194,14 +203,14 @@ type GridCellProps = {
 } & Data;
 
 /** One cell of a GridRow, by width. */
-function GridCell({ width, header, ownsClicks, title, href, spoken, children, ...data }: GridCellProps) {
+function GridCell({ width, header, sort, ownsClicks, title, href, spoken, children, ...data }: GridCellProps) {
   // The row opens on a plain click, which bubbles up from the link; the browser's own clicks stay out of the row.
   const follow = (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) event.stopPropagation();
     else event.preventDefault();
   };
   return (
-    <span {...data} role={header ? 'columnheader' : 'gridcell'} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
+    <span {...data} role={header ? 'columnheader' : 'gridcell'} aria-sort={sort} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
       {spoken && <span className="sr-only">{spoken} </span>}
       {href ? (
         <a href={href} tabIndex={-1} onClick={follow} className="hover:underline">

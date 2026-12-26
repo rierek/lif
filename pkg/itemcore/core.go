@@ -489,7 +489,40 @@ func isItemFile(name string) bool {
 
 // walkItemFiles calls visit for every item file of the store, in the order a
 // load reads them, until it returns an error.
+//
+// A listing may hold neither name of a file that another process renames while
+// its folder is read: POSIX leaves that open, and btrfs does so. So when a
+// folder has changed by the end of the walk, the store is listed again and the
+// files not visited yet are visited: an item never goes missing for being
+// renamed.
+//
+// ponytail: a change shows by the folder's time. A file system that stamps it
+// by the clock tick (Linux before 6.13) hides a rename in the same tick as the
+// folder's last change; a lock of the store would be the way past that.
 func (c *Core) walkItemFiles(visit func(path string) error) error {
+	visited := make(map[string]bool)
+	for attempt := 1; ; attempt++ {
+		changedAt := make(map[string]time.Time) // of each folder, before it is read
+		err := c.walkOnce(visited, changedAt, visit)
+		if err != nil || attempt == loadWalkAttempts || !changed(changedAt) {
+			return err
+		}
+	}
+}
+
+// changed reports whether one of the folders is not as it was at its time.
+func changed(changedAt map[string]time.Time) bool {
+	for dir, at := range changedAt {
+		if info, err := os.Lstat(dir); err != nil || !info.ModTime().Equal(at) {
+			return true
+		}
+	}
+	return false
+}
+
+// walkOnce is one listing of walkItemFiles: it visits the files that are not in
+// visited yet and notes in changedAt when each folder last changed.
+func (c *Core) walkOnce(visited map[string]bool, changedAt map[string]time.Time, visit func(path string) error) error {
 	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
 			// A folder that cannot be listed ends the load: the error names it, so say what to do.
@@ -506,18 +539,25 @@ func (c *Core) walkItemFiles(visit func(path string) error) error {
 		// markdown, and only its name keeps it out of the store (D24).
 		// archive/ is NOT skipped, deliberately — an archived item stays
 		// loaded and addressable.
-		if d.IsDir() && path != c.root {
-			if strings.HasPrefix(d.Name(), ".") {
+		if d.IsDir() {
+			if path != c.root && (strings.HasPrefix(d.Name(), ".") || path == filepath.Join(c.root, AttachmentsDir)) {
 				return filepath.SkipDir
 			}
-			if path == filepath.Join(c.root, AttachmentsDir) {
-				return filepath.SkipDir
+			// Called before the folder is read, so a change during the read shows.
+			info, err := d.Info()
+			if err != nil {
+				return err
 			}
+			changedAt[path] = info.ModTime()
 			return nil
 		}
 
-		if !isItemFile(d.Name()) {
+		if !isItemFile(d.Name()) || visited[path] {
 			return nil
+		}
+		visited[path] = true
+		if beforeVisitHook != nil {
+			beforeVisitHook(path)
 		}
 		return visit(path)
 	})
@@ -560,11 +600,13 @@ func (c *Core) movedFile(id string) string {
 	return files[len(files)-1]
 }
 
-// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished mid-walk.
+// loadWalkAttempts bounds how often loadFromDisk rescans after a file vanished
+// mid-walk, and how often a walk lists the store again after a folder changed.
 const loadWalkAttempts = 5
 
-// beforeLoadItemHook, when set by a test, runs before each item file is opened.
-var beforeLoadItemHook func(path string)
+// beforeVisitHook, when set by a test, runs before each item file of a walk is
+// visited.
+var beforeVisitHook func(path string)
 
 // walkStoreLocked loads every item file under root and replaces the in-memory
 // state with them, only once all of them are read. With skipUnreadable a file
@@ -576,9 +618,6 @@ func (c *Core) walkStoreLocked() error {
 	duplicates := make(map[string][]string)
 	var skipped []string
 	err := c.walkItemFiles(func(path string) error {
-		if beforeLoadItemHook != nil {
-			beforeLoadItemHook(path)
-		}
 		b, loadErr := c.loadItem(path)
 		if loadErr != nil {
 			c.noteReadLocked(path, "", loadErr)
@@ -589,7 +628,8 @@ func (c *Core) walkStoreLocked() error {
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
 
-		if prev, dup := items[b.ID]; dup {
+		// An earlier file that is gone by now was renamed to this one.
+		if prev, dup := items[b.ID]; dup && exists(filepath.Join(c.root, prev.Path)) {
 			if len(duplicates[b.ID]) == 0 {
 				duplicates[b.ID] = []string{prev.Path}
 			}

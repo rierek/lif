@@ -75,7 +75,7 @@ server:
 | | `commit_field` | `commit` |
 | `worktree` | `base_ref` | `main` |
 | | `path` | `~/.lif/worktrees/<project>/`; a leading `~` is expanded. An existing legacy `~/.beans/worktrees/<project>/` is used instead. |
-| | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` (on Windows, `setup` runs in PowerShell, as [task steps](tasks/) do, and `run` runs in the same PowerShell) and are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
+| | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` (on Windows, `setup` runs in PowerShell, as [task steps](tasks/) do, and `run` runs in the same PowerShell). Setup does not stop at the first failing command. Both are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
 | | `integrate` | `local` (or `pr`). `local` squash-merges in the local repository and hides the PR buttons; `pr` pushes the branch and opens a PR. |
 | | `fetch_timeout` | 10 seconds; 0 disables the fetch |
 | `agent` | `enabled` | true. `false` is files-only mode: `lif-serve` turns the whole hub off (worktrees, agent sessions, terminal, file changes, editor) and ignores worktrees that already exist; see [Files-only mode](../web-server/#files-only-mode). |
@@ -83,7 +83,7 @@ server:
 | | `default_effort` | empty = the tool's own default (`low`, `medium`, `high`, `max`) |
 | `server` | `port` | 8080 |
 | | `cors_origins` | none: only the server's own origin. Entries are added to it. `*` adds the CORS header for every origin and allows nothing else (pages can read, not change). A port wildcard such as `http://localhost:*` lets a page on any local port change items (project hooks) and open the terminal |
-| `display` | `theme` | `mocha` (`latte`, `frappe`, `macchiato`, `mocha`). Colors the CLI output. In the web UI it picks the flavour of the dark scheme (`latte` leaves dark on `mocha`; the light scheme is always `latte`); see [Theme](../web-server/#theme). The TUI uses a fixed dark palette. |
+| `display` | `theme` | `mocha` (`latte`, `frappe`, `macchiato`, `mocha`). Colors the CLI output and the TUI. In the web UI it picks the flavour of the dark scheme (`latte` leaves dark on `mocha`; the light scheme is always `latte`); see [Theme](../web-server/#theme). |
 | | `max_width` | 0 = 110; -1 removes the limit; `--max-width` overrides per command. The width never exceeds the terminal width and never falls below 80. |
 | `tasks` | `<name>` | none; see [Tasks](tasks/) |
 | `hooks` | `<name>` | none; see [Hooks](hooks/) |

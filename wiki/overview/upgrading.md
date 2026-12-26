@@ -19,13 +19,23 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 change is the latest, then come the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 changes are the latest, then come the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+
+### CLI, tasks and filters (0.23)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| on Windows, task, hook and worktree setup commands ran in `sh`; the web terminal and the run command used `$SHELL` | all of them run in PowerShell | Rewrite `sh` steps and run commands for [PowerShell](../../reference/configuration/tasks/). |
+| a gate ran once per write | it can run up to 21 times when other writes change the item meanwhile | Make gate tasks [safe to repeat](../../reference/configuration/hooks/#stages-and-gates). |
+| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out of [`lif create`](../../reference/commands/lif-create/) to get the default name. |
+| an invalid search query exited with 1 | it exits with 0 and searches the words as plain text | Do not use the exit code to detect a bad [search query](../../reference/search-syntax/#limits). |
+| the blocking filters saw `blocking` links only, also of finished blockers | they count links stored on either item and skip completed or scrapped blockers | Check scripts that use [`--has-blocking` or `--no-blocking`](../../reference/commands/lif-list/) and the [GraphQL filters](../../reference/graphql/). |
 
 ### Go package `pkg/itemcore` (0.23)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. Only Go programs that import the package are affected. |
+| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. A copy of a never-saved item (`WithPersist(false)`) that was read before its first update is not checked: the last write wins. Only Go programs that import the package are affected. |
 | `Core.Search` returned an error for an invalid query | it searches the words of the text as plain text and returns no error | Do not use the error to detect an invalid query. |
 | `Core.Update` wrote to the `Path` and `Slug` of the given item | it overwrites both with those of the stored item | Move a file with `PlanRenameSlug` and `ApplyRename`, `Archive` or `Unarchive`. |
 

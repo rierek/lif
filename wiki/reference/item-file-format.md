@@ -59,7 +59,9 @@ Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Comm
 
 ## Extra keys
 
-Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
+Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them. `--set` also rejects the key `<<`, keys with control characters, line breaks or a byte order mark, and keys over 256 bytes.
+
+A multi-line value stays a readable block. Lif quotes it only when a block would not read back unchanged.
 
 `summary:` is an ordinary extra key with no special handling. `lif list --where key=value` filters on it; repeat the flag for AND. Extra keys are not searchable ([Search syntax](../search-syntax/)). `require_fields_on` and `commit_field` use extra keys: [Configuration](../configuration/types-and-statuses/#status-dependent-required-fields).
 

@@ -3,6 +3,7 @@ import { Dialog } from '@/components/dialog/dialog';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { Button } from '@/components/ui/button';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
+import { ExternalLink } from '@/components/ui/external-link';
 import { Icon } from '@/components/ui/icon';
 import { Section } from '@/components/ui/section';
 import { SectionGrid } from '@/components/ui/section-grid';
@@ -148,6 +149,7 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
       <Stack gap={4}>
         {!singleKeys && <Text variant="body">Single-key shortcuts are off. Turn them on in App settings.</Text>}
         <SectionGrid twoFrom="dialog">{touch ? [...legend, ...sections] : [...sections.slice(0, before), ...legend, ...sections.slice(before)]}</SectionGrid>
+        <ExternalLink href="licences.txt">Licences</ExternalLink>
       </Stack>
     </Dialog>
   );

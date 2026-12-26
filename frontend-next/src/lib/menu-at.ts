@@ -10,24 +10,26 @@ export interface MenuAt {
   point?: { x: number; y: number };
 }
 
-let parts: () => Promise<unknown> = () => Promise.resolve();
+let parts: () => readonly Promise<unknown>[] = () => [];
 
 /** The page says how to put in place what the entries of a row menu open: the edit form and the dialogs (`lazyPart.place`). */
-export const setMenuParts = (place: () => Promise<unknown>): void => void (parts = place);
+export const setMenuParts = (place: () => readonly Promise<unknown>[]): void => void (parts = place);
 
 /** A menu waits this long at most for them: code that hangs must not keep it shut. */
 const WAIT_MS = 500;
 
 /**
- * A row menu waits for them before it opens: a form or dialog then draws at its first pick, and typed letters reach it, not the
- * page. A part that did not load says so where it stands.
+ * A menu waits for what its entries open before it opens: a form or dialog then draws at its first pick, and typed letters reach
+ * it, not the page. It goes on with how each part ended once all have loaded or failed, and with nothing when one hangs.
  */
-export const placeMenuParts = (): Promise<void> =>
+export const awaitMenuParts = (loads: readonly Promise<unknown>[]): Promise<readonly PromiseSettledResult<unknown>[]> =>
   new Promise((done) => {
-    const open = () => done();
-    setTimeout(open, WAIT_MS);
-    parts().then(open, open);
+    setTimeout(done, WAIT_MS, []);
+    void Promise.allSettled(loads).then(done);
   });
+
+/** The wait of a row menu. A part that did not load says so where it stands. */
+export const placeMenuParts = () => awaitMenuParts(parts());
 
 let asked: MenuAt | undefined;
 

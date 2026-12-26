@@ -39,3 +39,10 @@ for (const entry of ['Rename…', 'Save as new view…']) {
     });
   }
 }
+
+test('the title menu opens although a part that its entries open hangs', async ({ page, app }) => {
+  await page.route('**/saved-view-name-box-*', () => new Promise<void>(() => {}));
+  await app.goto(`/items?${QUERY}&saved=one`);
+  await page.locator('main h1 button').click();
+  await expect(page.getByRole('menuitem', { name: 'Rename…' })).toBeVisible();
+});

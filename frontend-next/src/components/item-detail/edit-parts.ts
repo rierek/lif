@@ -6,4 +6,4 @@ export const ItemEditForm = lazyPart(() => import('@/components/item-edit/item-e
 export const DescriptionField = lazyPart(() => import('@/components/item-edit/description-field').then((m) => m.DescriptionField));
 export const ExtraKeysField = lazyPart(() => import('@/components/item-edit/extra-keys-field').then((m) => m.ExtraKeysField));
 
-export const placeEditForm = () => Promise.all([ItemEditForm.place(), DescriptionField.place(), ExtraKeysField.place()]);
+export const placeEditForm = () => Promise.allSettled([ItemEditForm.place(), DescriptionField.place(), ExtraKeysField.place()]);

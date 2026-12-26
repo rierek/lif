@@ -4,14 +4,21 @@ import { useEntryFocus, useMenuTrigger } from '@/components/data-table/menu-trig
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
+import { awaitMenuParts } from '@/lib/menu-at';
 import { preloadWhenIdle } from '@/lib/preload-when-idle';
 import type { SavedView } from '@/lib/saved-views';
 import { SavedViewActions, SavedViewNameBox } from './title-parts';
 
 // The menu loads when the page is idle or the list changes, at the latest with the first focus, hover or press of the title: with the menu code and
 // everything its entries show, so that no entry waits for code and the menu also opens once the server is gone.
+const loadParts = () =>
+  awaitMenuParts([SavedViewActions.place(), SavedViewNameBox.place()]).then((ends) => {
+    // The title stays where the name box cannot take its place: the failure is said instead of the menu.
+    const failed = ends.find((end) => end.status === 'rejected');
+    if (failed) throw failed.reason;
+  });
 const loadMenu = () =>
-  Promise.all([import('@/components/data-table/data-table-menus'), import('./view-title-menu-items'), SavedViewActions.place(), SavedViewNameBox.place()]).then(([table, items]) => ({
+  Promise.all([import('@/components/data-table/data-table-menus'), import('./view-title-menu-items'), loadParts()]).then(([table, items]) => ({
     ...table,
     ...items
   }));

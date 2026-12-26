@@ -139,6 +139,14 @@ test.describe('move by menu', () => {
     await expect(entry(page, 'One down')).toBeEnabled();
   });
 
+  test('the Archive draws no Roadmap, also with its view in the address: the message says so', async ({ lif, app, page }) => {
+    const { ids } = await plan(lif);
+    await app.goto(`/archive?view=roadmap&item=${ids.Delta}`);
+    await app.items.drawerMenu().click();
+    await move(page, 'To the top');
+    await expect(said(page, 'Moved “Delta” to place 1 of 3 in “Plan”. This view keeps its own order.')).toBeVisible();
+  });
+
   test('in Roadmap without a sort the hand order is on screen, and the message does not say otherwise', async ({ lif, app, page }) => {
     const { ids } = await plan(lif);
     await app.goto(`/items?view=roadmap&item=${ids.Alpha}`);

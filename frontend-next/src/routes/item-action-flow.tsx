@@ -82,8 +82,10 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
    */
   const showsOrder: Shows = (moved, passed) => {
     if (moved.parentId && document.querySelector(`[data-of="${CSS.escape(moved.parentId)}"]`)) return true;
-    const search = router.state.location.search as Parameters<typeof readPage>[0];
-    if (readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
+    const { pathname, search: raw } = router.state.location;
+    const search = raw as Parameters<typeof readPage>[0];
+    // The Archive is one list, whatever view its address names.
+    if (pathname.endsWith('/archive') || readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
     const apart = roadmapApart(liveStore.getSnapshot().rows, workflow);
     return passed.length === 0 || passed.some((other) => !apart(moved, other));
   };

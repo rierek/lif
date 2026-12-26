@@ -25,6 +25,8 @@ export interface RoadmapNode {
   parent: RoadmapNode | null;
   /** It can hold rows: it has children or its type holds work. */
   container: boolean;
+  /** It has children of a type the Roadmap hides. */
+  hidesKids?: boolean;
 }
 
 export interface RoadmapModel {
@@ -197,6 +199,10 @@ export function buildModel(source: Iterable<Row>, workflow: Workflow): RoadmapMo
     } else roots.push(n);
   }
   for (const n of nodes.values()) n.container = n.kids.length > 0 || t.rank(n.type!) < LEAF_RANK;
+  for (const [id, parentId] of parents) {
+    const parent = !nodes.has(id) && nodes.get(parentId);
+    if (parent) parent.hidesKids = true;
+  }
 
   const lines = roots.filter((r) => t.rank(r.type!) === LINE_RANK);
   const loose = roots.filter((r) => t.rank(r.type!) !== LINE_RANK);
@@ -278,12 +284,12 @@ export type NoteKind = 'empty' | 'done';
 
 /**
  * What the row under an open element without rows says. `progress`: the core's numbers of the element; without them nothing is
- * claimed. What the core counts and the tree does not show is in the archive.
+ * claimed. What the core counts and the tree does not show is in the archive; a type the Roadmap hides the core does not count.
  */
-export function noteText(note: NoteKind, progress: Pick<Progress, 'total'> | undefined): string {
+export function noteText(note: NoteKind, progress: Pick<Progress, 'total'> | undefined, hidesKids = false): string {
   if (note === 'done') return 'Everything here is done';
   if (!progress) return '';
-  if (progress.total === 0) return 'No items here';
+  if (progress.total === 0) return hidesKids ? 'The Roadmap does not show the type of its items.' : 'No items here';
   return progress.total === 1 ? '1 item is in the archive.' : `All ${progress.total} items are in the archive.`;
 }
 

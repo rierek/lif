@@ -1,7 +1,7 @@
 import { focusList } from '@/lib/use-return-focus';
 
 /** The popup of a sheet, and the title it gives the focus to (`side-sheet.tsx`); the description has headings of its own. */
-const SHEET = '[data-swipe-direction]';
+export const SHEET = '[data-swipe-direction]';
 const TITLE = '[data-sheet-title]';
 
 /** The focus is nowhere a person put it: on the body, on a sheet itself, or in a dialog on its way out. */

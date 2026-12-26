@@ -16,6 +16,7 @@ import { TreeGrid, type TreeGridColumn } from '@/components/ui/tree-grid';
 import type { ProgressById } from '@/lib/progress';
 import { isDone, noteText, type RoadmapNode, type RoadmapRow } from '@/lib/roadmap';
 import { useColouredTypeIcons } from '@/lib/use-coloured-type-icons';
+import { SHEET } from '@/lib/focus-back';
 import { endFocusMain, focusMain } from '@/lib/use-return-focus';
 import { useTreeKeys } from '@/lib/use-tree-keys';
 import { useWorkflow } from '@/lib/workflow';
@@ -42,7 +43,7 @@ export interface NoteAction {
  */
 function bringUp(row: HTMLElement, turn: number, tries = 60): void {
   requestAnimationFrame(() => {
-    if (document.querySelector('[data-swipe-direction]') && tries > 0) return bringUp(row, turn, tries - 1);
+    if (document.querySelector(SHEET) && tries > 0) return bringUp(row, turn, tries - 1);
     row.style.scrollMarginTop = '25dvh';
     row.scrollIntoView({ block: 'start' });
     row.style.scrollMarginTop = '';
@@ -120,6 +121,11 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
     want.current = block;
     setCursor(key);
   };
+  const box = useRef<HTMLDivElement>(null);
+  // Read before the commit, while the row with the focus still stands: another program may have deleted its item.
+  const focused = box.current?.contains(document.activeElement) ? document.activeElement : null;
+  const drawn = useRef(rows);
+
   // After a move the row exists with its final height: focus it and bring it into view.
   useLayoutEffect(() => {
     const block = want.current;
@@ -130,6 +136,15 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
     if (block === 'start') return bringUp(element, endFocusMain());
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block });
+  });
+  // The focus left the page with its row: the nearest row above it that still shows takes it, and the tab stop with it.
+  useLayoutEffect(() => {
+    const before = drawn.current;
+    drawn.current = rows;
+    if (!focused || focused.isConnected || document.activeElement !== document.body) return;
+    const key = focused.closest<HTMLElement>('[data-key]')?.dataset.key;
+    const up = shownUp(before.find((row) => row.key === key)?.node, rows) ?? current;
+    if (up) moveTo(up);
   });
 
   const [washed, setWashed] = useState<string | null>(null);
@@ -169,7 +184,6 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
     onToggle(row, open);
     moveTo(row.key);
   };
-  const box = useRef<HTMLDivElement>(null);
   const heads = useColumnHeads(
     box,
     [...COLUMNS.map(({ id }) => id as string), ...(progress ? ['progress'] : [])],
@@ -257,7 +271,7 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
               <GridCell width="glyph" />
               <GridCellGroup>
                 <GridCell width="chips">
-                  <Text variant="description">{noteText(row.note, n.row ? figures?.get(n.row.id) : undefined)}</Text>
+                  <Text variant="description">{noteText(row.note, n.row ? figures?.get(n.row.id) : undefined, n.hidesKids)}</Text>
                 </GridCell>
                 {actions.length > 0 && (
                   <GridCell width="chips" ownsClicks>

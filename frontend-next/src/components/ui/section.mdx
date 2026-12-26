@@ -28,10 +28,14 @@ flowchart LR
   Section["Section (Molecule)"]:::self
   BoardList["BoardList (Molecule)"]
   Section -->|"level=view"| BoardList
+  FindingGroup["FindingGroup (Molecule)"]
+  Section --> FindingGroup
   HelpDialog["HelpDialog (Organism)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
   ItemContent["ItemContent (Organism)"]
   Section -->|"title=Properties, title=Children, title=Dependencies"| ItemContent
+  ProblemList["ProblemList (Organism)"]
+  Section -->|"level=part"| ProblemList
   StartSection["StartSection (Molecule)"]
   Section -->|"level=view"| StartSection
   StartView["StartView (Page)"]
@@ -78,6 +82,20 @@ A group inside a section (Blocked by in Dependencies): an `h4` in the meta role.
 #### Preview
 
 <Canvas of={Stories.varGroup} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Part
+
+#### Purpose
+
+A part of a page above its sections (Errors on Problems): an `h2` in the title role.
+
+#### Preview
+
+<Canvas of={Stories.varPart} />
 
 #### Decisions & Information
 

@@ -11,6 +11,7 @@ import { archiveItems, moveItem, unarchiveItem, type Said, type Shows } from '@/
 import { orderConfig } from '@/lib/order';
 import { roadmapApart } from '@/lib/roadmap';
 import { liveStore } from '@/lib/live-store';
+import { shortTitle } from '@/lib/palette';
 import { useSnapshot } from '@/lib/use-items';
 import { openStep } from '@/lib/use-item-sheet';
 import { focusList, willLeave } from '@/lib/use-return-focus';
@@ -21,7 +22,11 @@ import { useWorkflow } from '@/lib/workflow';
  * One ask of the page: a menu (a row's or the drawer's), a button of the drawer or a row of the palette wants something done with
  * items. Complete, Scrap and Delete open their dialog; Archive, Unarchive and the moves write at once. A new object per ask, also for the same item.
  */
-export type ItemAsk = { opener: HTMLElement | null } & (
+export type ItemAsk = {
+  opener: HTMLElement | null;
+  /** After Complete or Scrap: say what was done, for a finding of the Problems page. The item menus show it on the row. */
+  announce?: boolean;
+} & (
   /** `onEnd` hears how the Complete or Scrap dialog closed: with the item closed, or not. */
   | { kind: 'complete' | 'scrap' | 'delete'; id: string; onEnd?: (done: boolean) => void }
   /** `onEnd` hears whether the items left for the archive; `ran`: the flow has taken the request up. */
@@ -29,6 +34,8 @@ export type ItemAsk = { opener: HTMLElement | null } & (
   | { kind: 'unarchive'; id: string; title?: string }
   | { kind: 'place'; id: string; position: Placement }
   | { kind: 'unparent'; id: string }
+  // A fix of the Problems page: the page brings the command and moves the focus itself, as its row leaves with the next report.
+  | { kind: 'fix'; ids: readonly string[]; command: () => Promise<Said> }
 );
 
 type ItemActionFlowProps = {
@@ -40,6 +47,9 @@ type ItemActionFlowProps = {
   /** A command writes the item (the reason), or has ended (`null`): the menus of the page hold their entries meanwhile. */
   onItemOff?: (id: string, off: string | null) => void;
 };
+
+/** For a command whose asker returns the focus itself. */
+const NO_FOCUS: ReturnType<typeof focusReturn> = { title: () => undefined, back: () => 0, onBoard: false };
 
 /**
  * What follows an ask of an item menu. Complete and Scrap: their dialog, then the focus goes back to the menu button (or to the list when the
@@ -135,6 +145,11 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
     ran.current = ask;
     if (ask.kind === 'archive') ask.ran = true;
+    if (ask.kind === 'fix') {
+      // The page that asked moves the focus itself: its row leaves and returns with the report.
+      void run(ask.ids, NO_FOCUS, ask.command);
+      return;
+    }
     const { rows: now } = liveStore.getSnapshot();
     const ids = ask.kind === 'archive' ? ask.ids : [ask.id];
     const command =
@@ -172,16 +187,14 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack(open.id)} onDeleted={deleted} />}
       {(open?.kind === 'complete' || open?.kind === 'scrap') && (
-        <ItemCloseDialog
-          key={`${open.kind}:${open.id}`}
-          id={open.id}
-          kind={open.kind}
-          onClose={() => {
+        <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={() => {
             open.onEnd?.(false);
             giveBack(open.id)();
           }}
           onDone={() => {
             open.onEnd?.(true);
+            const message = `${open.kind === 'complete' ? 'Completed' : 'Scrapped'} “${shortTitle(rows.get(open.id)?.title ?? open.id)}”.`;
+            if (open.announce) setSaid((last) => ({ message, ids: [open.id], count: (last?.count ?? 0) + 1, focus: NO_FOCUS }));
             giveBack(open.id)();
           }}
         />

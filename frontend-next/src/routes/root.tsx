@@ -9,7 +9,7 @@ import { THEME } from '@/components/shell/theme';
 import { TopNavigation } from '@/components/shell/top-navigation';
 import { useApplyTheme } from '@/components/theme-control/theme-store';
 import { LoadFailedNotice } from '@/components/ui/load-failed';
-import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
+import { AppOverlaysContext, type AppOverlays, type FindingStep, type PaletteStep } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
@@ -49,14 +49,18 @@ export function Root() {
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: 'parent' | 'status' } } | null>(null);
-  const overlays = useMemo<AppOverlays>(() => {
-    const openAt = (step: 'parent' | 'status') => (id: string, from: Element | null) => {
-      PaletteFlow.retry();
-      setPalette({ open: true, text: '', from, at: { id, step } });
-    };
-    return { openHelp: () => setHelp(true), preloadHelp: () => void loadHelp(), moveToParent: openAt('parent'), setStatus: openAt('status') };
-  }, []);
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: PaletteStep; finding?: FindingStep } } | null>(null);
+  const overlays = useMemo<AppOverlays>(
+    () => ({
+      openHelp: () => setHelp(true),
+      preloadHelp: () => void loadHelp(),
+      openStep: (step, from, id, finding) => {
+        PaletteFlow.retry();
+        setPalette({ open: true, text: '', from, at: { id, step, finding } });
+      }
+    }),
+    []
+  );
   const find = (text: string, from = document.activeElement) => {
     // After a load that failed, the next opening tries again.
     PaletteFlow.retry();
@@ -74,6 +78,18 @@ export function Root() {
   useEffect(() => {
     const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
     return () => clearTimeout(timer);
+  }, []);
+  // The count beside "Problems" is live from the first paint on; its feed stays out of the first load.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void import('@/components/saved-views').then((m) => {
+      if (!gone) stop = m.startIntegrityFeed();
+    });
+    return () => {
+      gone = true;
+      stop?.();
+    };
   }, []);
   // Without its code there is no palette to open: it closes, and `LoadFailed` in its place says it.
   useEffect(() => PaletteFlow.onFail(closePalette), []);

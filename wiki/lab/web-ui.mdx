@@ -44,6 +44,10 @@ Until then I publish the work on a public branch in steps. Each time a part is f
 
 Newest first.
 
+### 2026-12-25
+
+The web UI has a Problems page. It lists what `lif check` finds, follows the files without a reload, and shows the number of errors beside its entry. A broken link, a tag that is not allowed or a link that is not needed goes with one press. Where the browser cannot fix a finding, you copy the text of the check.
+
 ### 2026-12-17
 
 Delete now has a trash. A deleted item goes into a hidden `.trash/` folder of the store with its attachments and a record of the links that pointed at it, so it stays out of the list, the watcher and the search. `lif trash list`, `lif trash restore` and `lif trash empty` manage it, and the web UI has a Trash page and an Undo notice after a delete. The delete dialog in the item drawer shows what a delete changes before you confirm it: the linking items, the attachments, and that you can restore the item. This replaces what I wrote before about deleting being permanent.

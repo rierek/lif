@@ -64,6 +64,7 @@ const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.def
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
 const LaneMenu = lazyPart(() => import('@/components/board/lane-menu').then((m) => m.LaneMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
+const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
 /** Start asks the server for what is ready, as `lif next` orders it. */
 const READY: ItemFilter = { ready: true };
@@ -84,18 +85,22 @@ const NO_ARCHIVE: ArchiveCount = { rows: [], total: 0, all: new Map() };
  * data view (`lib/view-url.ts`); an open item shows in the side sheet.
  *
  * At `/archive` the same page shows the archived items: one list with its search, filters, sort and columns, and no view, scope or
- * "New item". At `/start` it shows Start (`start-view.tsx`): no toolbar, no saved view and no bulk bar.
+ * "New item". At `/start` it shows Start (`start-view.tsx`): no toolbar, no saved view and no bulk bar. At `/problems` it shows the
+ * findings of the integrity report in place of the items.
  */
 export function ItemsPage() {
   const navigate = useNavigate();
   const search = useSearch({ strict: false }) as ViewSearch;
   const archive = useRouterState({ select: (s) => s.location.pathname.endsWith('/archive') });
+  const problems = useRouterState({ select: (s) => s.location.pathname.endsWith('/problems') });
+  // Neither has the views, the scope and the filters of the items.
+  const elsewhere = archive || problems;
   const start = useRouterState({ select: (s) => s.location.pathname.endsWith('/start') });
   // The page area is the list and the side column together (the frame of the list): it says whether the drawer docks beside the list.
   const [area, setArea] = useState<HTMLElement | null>(null);
   const areaRem = useWidthRem(area?.parentElement ?? null);
-  // The view and its saved view belong to `/items`: the archive is always the list, and Start has neither.
-  const page = archive || start ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
+  // The view and its saved view belong to `/items`: the archive is always the list, and Start and Problems have neither.
+  const page = elsewhere || start ? { ...readPage(search), view: 'list' as const, saved: null } : readPage(search);
   // The open edit form: Edit in a row menu opens the item with it, the pencil of the drawer opens it.
   const [editing, setEditing] = useState<string | null>(null);
   // The list needs its width beside the drawer; the Roadmap, the Board and Waves have layouts of their own for a narrow column. An area
@@ -120,8 +125,8 @@ export function ItemsPage() {
   const sheets = sheetsFor(sheet.shown.length, areaRem);
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
-    return archive ? { ...view, scope: null, ready: false } : view;
-  }, [search, narrow, archive]);
+    return elsewhere ? { ...view, scope: null, ready: false } : view;
+  }, [search, narrow, elsewhere]);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
@@ -186,7 +191,7 @@ export function ItemsPage() {
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
   // Opening another view starts with no row checked.
-  const shownList = archive ? 'archive' : start ? 'start' : page.saved;
+  const shownList = problems ? 'problems' : archive ? 'archive' : start ? 'start' : page.saved;
   const [opened, setOpened] = useState(shownList);
   if (opened !== shownList) {
     setOpened(shownList);
@@ -211,7 +216,7 @@ export function ItemsPage() {
       }),
     []
   );
-  const { openHelp, preloadHelp, moveToParent } = useContext(AppOverlaysContext);
+  const { openHelp, preloadHelp, openStep } = useContext(AppOverlaysContext);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => setAsk({ kind, id, opener, onEnd });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -250,7 +255,7 @@ export function ItemsPage() {
     create: newItem,
     place: (id: string, position: Placement, opener: HTMLElement | null) => setAsk({ kind: 'place', id, position, opener }),
     unparent: (id: string, opener: HTMLElement | null) => setAsk({ kind: 'unparent', id, opener }),
-    moveToParent,
+    moveToParent: (id: string, opener: HTMLElement | null) => openStep('parent', opener, id),
     itemOff: (id: string) => offs.get(id)
   };
   // The edit form goes when the top step changes to another item (the drawer closes, another item opens).
@@ -296,6 +301,12 @@ export function ItemsPage() {
       sideRef={sheet.setDock}
       main={
         <Stack gap={3}>
+          {problems ? (
+            <Suspense fallback={<PageHeader title="Problems" keepTitle />}>
+              <ProblemsView sheet={sheet} ask={setAsk} onEdit={edit} />
+            </Suspense>
+          ) : (
+          <>
           {/* A view's address names no list before the header is there: its name comes with it, never "Items" first. */}
           {archive || start ? (
             <PageHeader title={archive ? 'Archive' : 'Start'} keepTitle end={start ? newButton : undefined} />
@@ -504,6 +515,8 @@ export function ItemsPage() {
               onCheckedChange={sheet.desk ? setChecked : undefined}
             />
           )}
+          </>
+          )}
           <Announce>{checked.size > 0 && `${checked.size} selected`}</Announce>
           {ask && (
             <Suspense fallback={null}>
@@ -531,8 +544,8 @@ export function ItemsPage() {
               dock={sheet.dock}
               expanded={sheet.expanded}
               onExpandedChange={sheet.setExpanded}
-              // The archive and Start have no scope: scoping to an item opened there goes to the Items list.
-              onScope={(scope) => (archive || start ? scopeList(scope) : change({ ...state, scope }, true))}
+              // The archive, Start and Problems have no scope: scoping to an item opened there goes to the Items list.
+              onScope={(scope) => (elsewhere || start ? scopeList(scope) : change({ ...state, scope }, true))}
               verbs={verbs}
               onEdit={edit}
               editing={editing}

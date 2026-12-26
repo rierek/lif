@@ -436,7 +436,8 @@ func (r *Report) requiredFields(cfg *config.Config, items []*item.Item, repoDir 
 	for _, b := range items {
 		if fields := cfg.RequiredFieldsFor(b.Status); len(fields) > 0 {
 			if missing := itemcore.MissingRequiredFields(b, fields); len(missing) > 0 {
-				r.warn(RequiredField, fmt.Sprintf("%s: status %q missing required field(s): %s", b.ID, b.Status, strings.Join(missing, ", ")), b.ID)
+				keys := strings.Join(missing, ", ")
+				r.warn(RequiredField, fmt.Sprintf("%s: status %q missing required field(s): %s", b.ID, b.Status, keys), b.ID).set(keys, b.Status)
 			}
 		}
 		if sha, ok := b.Extra[commitField].(string); ok && sha != "" {

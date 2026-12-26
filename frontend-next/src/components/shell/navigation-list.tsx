@@ -1,4 +1,5 @@
 import { Link, useSearch } from '@tanstack/react-router';
+import { CountMark } from '@/components/ui/count-mark';
 import { Icon } from '@/components/ui/icon';
 import { cn } from '@/lib/utils';
 import type { Destination } from './destinations';
@@ -21,21 +22,37 @@ type NavigationListProps = {
   collapsed?: boolean;
   /** The accessible name of the navigation landmark. */
   label?: string;
+  /** The errors of the integrity report: the number beside "Problems", none at 0. */
+  errors?: number;
 } & { [data: `data-${string}`]: string | undefined };
 
 /** The links to the places of the app as one navigation landmark; the link of the current place is marked. */
-export function NavigationList({ destinations, density, collapsed = false, label = 'Main', ...data }: NavigationListProps) {
+export function NavigationList({ destinations, density, collapsed = false, label = 'Main', errors = 0, ...data }: NavigationListProps) {
   const look = DENSITY[density];
   // An open saved view is the current entry, so "Items" is not: its link then wants the plain list, with no search at all.
   const inView = useSearch({ strict: false, select: (search: { view?: string }) => search.view?.includes('saved=') });
   return (
     <nav {...data} aria-label={label} className={look.list}>
-      {destinations.map((d) => (
-        <Link key={d.to} to={d.to} activeOptions={{ exact: inView }} title={collapsed ? d.label : undefined} className={cn(LINK, look.link)}>
-          <Icon glyph={d.glyph} />
-          <span className={navigationName(collapsed)}>{d.label}</span>
-        </Link>
-      ))}
+      {destinations.map((d) => {
+        const count = d.to === '/problems' ? errors : 0;
+        // "Problems, 3 errors", as the name and as the tooltip.
+        const name = count > 0 ? `${d.label}, ${count} error${count === 1 ? '' : 's'}` : undefined;
+        const atGlyph = density === 'tab' || collapsed;
+        return (
+          <Link key={d.to} to={d.to} activeOptions={{ exact: inView }} aria-label={name} title={name ?? (collapsed ? d.label : undefined)} className={cn(LINK, look.link)}>
+            {atGlyph && count > 0 ? (
+              <span className="relative flex">
+                <Icon glyph={d.glyph} />
+                <CountMark count={count} placement={density === 'tab' ? 'tab' : 'glyph'} />
+              </span>
+            ) : (
+              <Icon glyph={d.glyph} />
+            )}
+            <span className={navigationName(collapsed)}>{d.label}</span>
+            {!atGlyph && <CountMark count={count} />}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

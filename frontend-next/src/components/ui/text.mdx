@@ -68,6 +68,10 @@ flowchart LR
   Text -->|"variant=body"| EmptyTrashDialog
   ExtraKeysField["ExtraKeysField (Molecule)"]
   Text -->|"variant=body, variant=meta"| ExtraKeysField
+  FindingGroup["FindingGroup (Molecule)"]
+  Text -->|"variant=description"| FindingGroup
+  FindingRow["FindingRow (Molecule)"]
+  Text -->|"variant=id, variant=body, variant=meta"| FindingRow
   FormField["FormField (Molecule)"]
   Text -->|"variant=meta, variant=label"| FormField
   GroupLabel["GroupLabel (Molecule)"]
@@ -120,6 +124,10 @@ flowchart LR
   Text -->|"variant=meta"| Popover
   PriorityLabel["PriorityLabel (Molecule)"]
   Text -->|"variant=label, variant=meta"| PriorityLabel
+  ProblemList["ProblemList (Organism)"]
+  Text -->|"variant=description, variant=body, role=status"| ProblemList
+  ProblemsView["ProblemsView (Page)"]
+  Text -->|"variant=meta"| ProblemsView
   RelationField["RelationField (Molecule)"]
   Text -->|"variant=meta, variant=body, variant=id"| RelationField
   RoadmapView["RoadmapView (Page)"]

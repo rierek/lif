@@ -18,6 +18,7 @@ import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
+import type { FindingStep } from '@/lib/app-overlays';
 import { movedOut, titleOf } from '@/lib/item-commands';
 import { placeOff, PLACES } from '@/lib/move-actions';
 import { orderConfig, siblingGroup, siblingPlaces } from '@/lib/order';
@@ -71,7 +72,9 @@ type PaletteItemProps = {
   leave: (to: () => Promise<void> | void, focus?: () => void) => void;
   /** Ask for what the item menus ask: their flow takes it. */
   ask: (asked: Asked) => void;
-  /** The palette was opened at its parent step: called once the list shows the new parent, and again after its Undo. */
+  /** The step was opened for a finding of the Problems page: see `FindingStep`. */
+  finding?: FindingStep;
+  /** The palette was opened at a step: called once the list shows the new parent, and again after its Undo. */
   onMoved?: (id: string) => void;
   say: (said: Said) => void;
   onItems: boolean;
@@ -100,7 +103,7 @@ export interface PaletteItem {
 }
 
 /** The group Item of the palette: what can be done with the one item in front of the person. */
-export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
+export function usePaletteItem({ target, open, text, setText, step, setStep, focusMain, close, leave, ask, finding, onMoved, say, onItems, onPage, search, phone }: PaletteItemProps): PaletteItem {
   const navigate = useNavigate();
   const router = useRouter();
   const workflow = useWorkflow();
@@ -157,11 +160,12 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const undo = () => undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id));
       say({
         message,
-        undo: () =>
-          // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
+        // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
+        undo: finding && !finding.undone ? undefined : () =>
           void holdUntilListed(id, undo).then((result) => {
             say({ message: result });
             onMoved?.(id);
+            finding?.undone?.();
           })
       });
     });
@@ -247,6 +251,14 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
     leave(() => (onPage ? undefined : navigate({ to: '/items' })));
   };
 
+  /** The two ways into a finished status: each asks in a dialog of its own. */
+  const closing: Entry[] = item
+    ? [
+        writes(row('item.complete', CircleCheckBig, () => leave(() => ask({ kind: 'complete', id })), refused('item.complete'))),
+        writes(row('item.scrap', CircleX, () => leave(() => ask({ kind: 'scrap', id })), refused('item.scrap')))
+      ]
+    : [];
+
   const actions: Entry[] = item
     ? [
         row('item.scope', Focus, scope, refused('item.scope')),
@@ -257,8 +269,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         writes(row('item.parent', FIELD_GLYPH.parent, toStep('parent'), noParent ? { off: noParent } : { detail: parent?.title })),
         writes(row('item.tags', FIELD_GLYPH.tags, toStep('tags'), { detail: item.tags.join(', ') })),
         writes(row('item.edit', Pencil, edit)),
-        writes(row('item.complete', CircleCheckBig, () => leave(() => ask({ kind: 'complete', id })), refused('item.complete'))),
-        writes(row('item.scrap', CircleX, () => leave(() => ask({ kind: 'scrap', id })), refused('item.scrap'))),
+        ...closing,
         row('item.copy', Copy, toStep('copy'), { keyHint: 'y' }),
         row('copy.id', Copy, copy),
         writes(row('item.archive', Archive, () => leave(() => ask({ kind: 'archive', ids: [id] })), refused('item.archive'))),
@@ -315,7 +326,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   } else if (step && step !== 'copy' && item) {
     const label = interaction(`item.${step}`).label;
     if (step === 'status' || step === 'type' || step === 'priority') {
-      const rows = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
+      const values = valuesOf(step).filter(fits).map((value) => valueRow(step, value, value));
+      // A status the project lacks may have meant a finished one, and the values offer none.
+      const rows = step === 'status' && finding ? [...values, ...closing.filter((entry) => fits(entry.name))] : values;
       view = {
         step: { id: step, label, placeholder: `Choose a ${step}`, activeRowId: `${step}:${item[step]}` },
         heading: label,
@@ -348,7 +361,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         if ((to?.id ?? null) === (item.parentId ?? null)) return close();
         const write = (message: string) => change(`parent:${to?.id ?? ''}`, { parent: to?.id ?? '' }, message);
         if (to) return write(`Moved “${shortTitle(item.title)}” to “${shortTitle(to.title)}”.`);
-        void titleOf(item.parentId!).then((from) => write(movedOut(item.title, from)));
+        void titleOf(item.parentId!).then((from) => write(movedOut(item.title, from, item.parentId!)));
       };
       const rows = found.slice(0, SHOWN_PARENTS).map((other) =>
         writes({

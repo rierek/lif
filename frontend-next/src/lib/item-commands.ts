@@ -7,8 +7,8 @@ import { arrived, departed, versioned } from '@/lib/arrived';
 import { client } from '@/lib/client';
 import { heldBack, holdUntilListed } from '@/lib/held-back';
 import { commandsRunning } from '@/lib/item-off';
-import { liveStore, type Row } from '@/lib/live-store';
-import { BatchError, ConflictError, mayBeWritten } from '@/lib/mutate';
+import { liveStore, type ItemPatch, type Row } from '@/lib/live-store';
+import { BatchError, ConflictError, mayBeWritten, type BatchFailure, type ItemChange } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { siblingGroup, type OrderConfig } from '@/lib/order';
 import { shortTitle } from '@/lib/palette';
@@ -59,6 +59,93 @@ export async function unarchiveItem(id: string, title = id): Promise<Said> {
   return move([item], false, 'Unarchived');
 }
 
+/**
+ * One fix of the Problems page: one change of the item whose file declares the fault, on its newest version. `undone` is the
+ * sentence of its Undo; without it the server would refuse to write the old state back, so there is none.
+ */
+export async function fixItem(row: Row, patch: ItemPatch, said: string, undone?: string): Promise<Said> {
+  const held = heldBack(row.id);
+  if (held) return { message: `Nothing was changed. ${held}` };
+  const done = await writeItem(itemWriter, row, patch);
+  if (!('version' in done)) return { message: done.again ? `${quoted(row.title)} changed on disk. Try again.` : done.message };
+  return {
+    message: said,
+    undo:
+      undone === undefined
+        ? undefined
+        : async () => {
+            const back = await undoWrite(itemWriter, done, liveStore.getSnapshot().rows.get(row.id));
+            return { message: back.startsWith('Restored') ? undone : back };
+          }
+  };
+}
+
+/**
+ * "Remove all": the links that are not needed out of every file that declares one, in one call. `links` is how many links the
+ * change of one file takes out, `back` the change that restores them.
+ */
+export async function removeLinks(changes: readonly { row: Row; patch: ItemPatch; back: ItemPatch; links: number }[]): Promise<Said> {
+  const held = changes.find(({ row }) => heldBack(row.id));
+  if (held) return { message: `Nothing was changed. ${heldBack(held.row.id)}` };
+  const of = (id: string | undefined) => changes.find(({ row }) => row.id === id);
+  const counted = (items: readonly { id: string }[]) => items.reduce((sum, { id }) => sum + of(id)!.links, 0);
+  const write = (items: readonly ItemChange[], undoing: boolean): Promise<Said> =>
+    writeAll(
+      items,
+      (failure, conflict, message) => {
+        const row = of(failure?.id)?.row;
+        // The Undo button is gone by then: nothing to try again.
+        return conflict ? `${row ? quoted(row.title) : 'An item'} changed ${undoing ? 'since.' : 'on disk. Try again.'}` : message;
+      },
+      (written, rest, failure) => {
+        // `PARTIAL_WRITE` on a file: it is written, but the link still stands in another one. Neither counted nor taken back.
+        const gone = written.filter(({ id }) => !(failure?.code === 'PARTIAL_WRITE' && failure.id === id));
+        if (gone.length === 0) return { message: rest.trim() };
+        const n = counted(gone);
+        const all = counted(items);
+        const links = `${n < all ? `${n} of ${all}` : n} link${all === 1 ? '' : 's'}`;
+        const back = () =>
+          write(
+            gone.map(({ id, etag }) => ({ id, etag, patch: of(id)!.back })),
+            true
+          );
+        return { message: `${undoing ? 'Restored' : 'Removed'} ${links}.${rest}`, undo: undoing ? undefined : back };
+      },
+      // `PARTIAL_WRITE`: a file is written and a later step failed, so the reason stands alone.
+      (reason, failure) => ({ message: failure?.code === 'PARTIAL_WRITE' ? reason : `${undoing ? 'Nothing was undone.' : 'Nothing was changed.'} ${reason}` })
+    );
+  return write(
+    changes.map(({ row, patch }) => ({ id: row.id, etag: itemWriter.version(row.id) ?? row.etag, patch })),
+    false
+  );
+}
+
+/**
+ * One `updateItems` of a command, its items held meanwhile. `done` words what was written: all of it, or the part before a write
+ * failed, with `rest` the reason. `refused` words a call that wrote nothing.
+ */
+async function writeAll(
+  changes: readonly ItemChange[],
+  reasonOf: (failure: BatchFailure | undefined, conflict: boolean, message: string, others: number) => string,
+  done: (written: readonly { id: string; etag: string }[], rest: string, failure?: BatchFailure) => Said | Promise<Said>,
+  refused: (reason: string, failure: BatchFailure | undefined) => Said | Promise<Said>
+): Promise<Said> {
+  changes.forEach(({ id }) => commandsRunning.add(id));
+  try {
+    return await done(await mutator.updateItems([...changes]), '');
+  } catch (error) {
+    if (mayBeWritten(error)) return { message: (error as Error).message };
+    const failure = error instanceof BatchError ? error.failures[0] : undefined;
+    const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
+    const others = error instanceof BatchError ? Math.max(0, error.failures.length - 1) : 0;
+    const reason = reasonOf(failure, conflict, withoutAdvice(failure?.message ?? (error as Error).message), others);
+    if (error instanceof BatchError && error.written.length > 0) return await done(error.written, ` ${reason}`, failure);
+    return await refused(reason, failure);
+  } finally {
+    changes.forEach(({ id }) => commandsRunning.delete(id));
+  }
+}
+
 async function move(targets: readonly Target[], archived: boolean, done: Done): Promise<Said> {
   const no = done === 'Restored' ? 'Nothing was undone.' : 'Nothing was changed.';
   for (const { id } of targets) {
@@ -66,7 +153,7 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
     if (held) return { message: `${no} ${commandsRunning.has(id) ? 'A change of this item is still on its way.' : held}` };
   }
   /** The message for `written`, which holds the new versions, once the list shows them where they are now. */
-  const moved = async (written: readonly { id: string; etag: string }[], rest = ''): Promise<Said> => {
+  const moved = async (written: readonly { id: string; etag: string }[], rest: string): Promise<Said> => {
     await (archived ? departed(written.map((item) => item.id)) : Promise.all(written.map((item) => arrived(item.id))));
     const now = written.map(({ id, etag }) => ({ id, etag, title: targets.find((target) => target.id === id)!.title }));
     const of = written.length < targets.length ? `${written.length} of ${targets.length} items` : named(now);
@@ -78,42 +165,40 @@ async function move(targets: readonly Target[], archived: boolean, done: Done): 
       undo: done === 'Restored' ? undefined : () => move(now, !archived, 'Restored')
     };
   };
-  targets.forEach(({ id }) => commandsRunning.add(id));
-  try {
-    return await moved(await mutator.updateItems(targets.map(({ id, etag }) => ({ id, etag, patch: { archived } }))));
-  } catch (error) {
-    if (mayBeWritten(error)) return { message: (error as Error).message };
-    const failure = error instanceof BatchError ? error.failures[0] : undefined;
-    const target = targets.find((target) => target.id === failure?.id) ?? targets[0]!;
-    const title = quoted(target.title);
-    const conflict = failure ? failure.code === 'CONFLICT' : error instanceof ConflictError;
-    const taken = failure?.takenPath;
-    const reason = taken
-      ? `${title} was not ${archived ? 'archived' : 'unarchived'}: ${archived ? 'the archive' : 'the items folder'} already has a file with its name. Rename or remove that file, then try again.`
-      : conflict
-        ? done === 'Restored'
-          ? `${title} changed since.`
-          : `${title} changed on disk. Try again.`
-        : withoutAdvice(failure?.message ?? (error as Error).message);
-    // Of several refused items the first is named; the others are counted.
-    const more = error instanceof BatchError && error.failures.length > 1 ? ` And ${error.failures.length - 1} more.` : '';
+  const targetOf = (failure: BatchFailure | undefined) => targets.find((target) => target.id === failure?.id) ?? targets[0]!;
+  return writeAll(
+    targets.map(({ id, etag }) => ({ id, etag, patch: { archived } })),
+    (failure, conflict, message, others) => {
+      const title = quoted(targetOf(failure).title);
+      const reason = failure?.takenPath
+        ? `${title} was not ${archived ? 'archived' : 'unarchived'}: ${archived ? 'the archive' : 'the items folder'} already has a file with its name. Rename or remove that file, then try again.`
+        : !conflict
+          ? message
+          : done === 'Restored'
+            ? `${title} changed since.`
+            : `${title} changed on disk. Try again.`;
+      // Of several refused items the first is named; the others are counted.
+      return others > 0 ? `${reason} And ${others} more.` : reason;
+    },
     // A write that failed after others went through: those moved, and they can be taken back.
-    if (error instanceof BatchError && error.written.length > 0) return await moved(error.written, ` ${reason}${more}`);
-    // A refused Undo of an Archive: where the item is, said only when the server confirms it.
-    const still =
-      done === 'Restored' &&
-      !archived &&
-      targets.length === 1 &&
-      (await client.query(ItemStateDocument, { id: target.id }, { requestPolicy: 'network-only' }).toPromise()).data?.item?.archived === true;
-    return {
-      // `PARTIAL_WRITE`: the file is written and a later step failed, so the server's reason stands alone.
-      message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${more}${still ? ' It is still archived.' : ''}`,
-      detail: taken,
-      open: still ? { label: 'Open', item: target.id } : undefined
-    };
-  } finally {
-    targets.forEach(({ id }) => commandsRunning.delete(id));
-  }
+    moved,
+    async (reason, failure) => {
+      const target = targetOf(failure);
+      const taken = failure?.takenPath;
+      // A refused Undo of an Archive: where the item is, said only when the server confirms it.
+      const still =
+        done === 'Restored' &&
+        !archived &&
+        targets.length === 1 &&
+        (await client.query(ItemStateDocument, { id: target.id }, { requestPolicy: 'network-only' }).toPromise()).data?.item?.archived === true;
+      return {
+        // `PARTIAL_WRITE`: the file is written and a later step failed, so the server's reason stands alone.
+        message: `${taken || failure?.code === 'PARTIAL_WRITE' ? '' : `${no} `}${reason}${still ? ' It is still archived.' : ''}`,
+        detail: taken,
+        open: still ? { label: 'Open', item: target.id } : undefined
+      };
+    }
+  );
 }
 
 /** Where `moveItem` takes an item: to another place among its siblings, or under another parent (`null`: the top level). */
@@ -138,7 +223,7 @@ async function reparent(item: Row, parent: string | null): Promise<Said> {
   const written = await holdUntilListed(item.id, () => writeItem(itemWriter, item, { parent: parent ?? '' }));
   if (!('version' in written)) return { message: written.again ? `Nothing was changed. ${quoted(item.title)} changed on disk. Try again.` : written.message };
   return {
-    message: parent === null ? movedOut(item.title, await titleOf(item.parentId!)) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
+    message: parent === null ? movedOut(item.title, await titleOf(item.parentId!), item.parentId!) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
     undo: async () => ({ message: await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) })
   };
 }
@@ -147,8 +232,9 @@ async function reparent(item: Row, parent: string | null): Promise<Said> {
 export const titleOf = async (id: string): Promise<string> =>
   liveStore.getSnapshot().rows.get(id)?.title ?? (await client.query(ItemStateDocument, { id }).toPromise()).data?.item?.title ?? id;
 
-/** What the message says of an item taken out of `parent`. */
-export const movedOut = (title: string, parent: string) => `Moved ${quoted(title)} out of ${quoted(parent)}.`;
+/** What the message says of an item taken out of the parent `parentId`; `parent` is what `titleOf` found for it: the ID where no such item exists. */
+export const movedOut = (title: string, parent: string, parentId: string) =>
+  parent === parentId ? `Removed the parent of ${quoted(title)}.` : `Moved ${quoted(title)} out of ${quoted(parent)}.`;
 
 /** One `placeItem`. `undoes` is the version an earlier place left: this one takes it back. */
 async function place(item: Row, to: { position: Placement; anchorId?: string }, config: OrderConfig, shows: Shows, undoes?: string): Promise<Said> {

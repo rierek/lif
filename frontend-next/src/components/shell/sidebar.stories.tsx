@@ -100,8 +100,8 @@ export const interactionGlyphsStay: Story = {
     });
     await expect(Math.round(sidebar.getBoundingClientRect().width)).toBe(256);
     const expanded = anchors();
-    // The brand mark, two buttons, four links, six glyphs.
-    await expect(expanded).toHaveLength(13);
+    // The brand mark, two buttons, five links, seven glyphs.
+    await expect(expanded).toHaveLength(15);
 
     await userEvent.click(canvas.getByRole('button', { name: 'Collapse navigation' }));
     // The width change is a transition: wait for its end.

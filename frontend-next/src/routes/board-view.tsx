@@ -69,7 +69,8 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const filtering = isFiltered(state);
   // The settings are read from the address anew on each render: their text says whether they changed.
   const listKey = `${hiddenColumns.join('\n')}\n\n${lanes.join('\n')}`;
-  const { setStatus } = useContext(AppOverlaysContext);
+  const { openStep } = useContext(AppOverlaysContext);
+  const setStatus = (id: string, opener: HTMLElement | null) => openStep('status', opener, id);
   // The lanes of the board as drawn: a move reads them when it runs, after they are built.
   const drawn = useRef<Board['lanes']>([]);
   const cards = useCardMove({

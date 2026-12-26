@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Placement } from '@/graphql/writes/generated';
-import { archiveItems, moveItem, unarchiveItem } from './item-commands';
+import { archiveItems, fixItem, moveItem, movedOut, removeLinks, unarchiveItem } from './item-commands';
 import { holdUntilListed } from './held-back';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
@@ -142,6 +142,57 @@ describe('unarchiveItem', () => {
   });
 });
 
+describe('the fixes of the Problems page', () => {
+  it('write nothing on an item whose open form holds changes, and say why', async () => {
+    itemOffs.set('a', 'Save or cancel the changes of the form first.');
+    const said = { message: 'Nothing was changed. Save or cancel the changes of the form first.' };
+    expect(await fixItem(alpha, { removeTags: ['x'] }, 'Removed.')).toEqual(said);
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }])).toEqual(said);
+    expect(updateItems).not.toHaveBeenCalled();
+  });
+
+  it('name the item that changed on disk, and hold nothing afterwards', async () => {
+    updateItems.mockRejectedValueOnce(refused('CONFLICT', 'etag mismatch'));
+    expect(await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }, { row: beta, patch: {}, back: {}, links: 1 }])).toEqual({ message: 'Nothing was changed. “Alpha” changed on disk. Try again.' });
+    expect(commandsRunning.size).toBe(0);
+  });
+
+  it('give no advice to try again after a refused Undo', async () => {
+    const said = await removeLinks([{ row: alpha, patch: {}, back: {}, links: 1 }]);
+    updateItems.mockRejectedValueOnce(refused('CONFLICT', 'etag mismatch'));
+    expect(await said.undo!()).toEqual({ message: 'Nothing was undone. “Alpha” changed since.' });
+  });
+
+  const both = () => [{ row: alpha, patch: {}, back: {}, links: 2 }, { row: beta, patch: {}, back: {}, links: 1 }];
+  const half = () => new BatchError('b: permission denied', 'INTERNAL', [{ id: 'b', code: 'INTERNAL', message: 'permission denied' }], [{ id: 'a', etag: 'a-v2' }], []);
+
+  it('say how many links went when a later write fails, and take those back', async () => {
+    updateItems.mockRejectedValueOnce(half());
+    const said = await removeLinks(both());
+    expect(said.message).toBe('Removed 2 of 3 links. permission denied');
+    expect(await said.undo!()).toEqual({ message: 'Restored 2 links.', undo: undefined });
+    expect((updateItems.mock.calls[1]![0] as ItemChange[]).map(({ id, etag }) => [id, etag])).toEqual([['a', 'a-v2']]);
+  });
+
+  it('neither count nor take back a link that another file still declares', async () => {
+    const stands = 'b is written, but removing its link from the other file failed';
+    updateItems.mockRejectedValueOnce(
+      new BatchError(stands, 'PARTIAL_WRITE', [{ id: 'b', code: 'PARTIAL_WRITE', message: stands }], [{ id: 'a', etag: 'a-v2' }, { id: 'b', etag: 'b-v2' }], [])
+    );
+    const said = await removeLinks(both());
+    expect(said.message).toBe(`Removed 2 of 3 links. ${stands}`);
+    expect((await said.undo!()).message).toBe('Restored 2 links.');
+    expect((updateItems.mock.calls[1]![0] as ItemChange[]).map(({ id }) => id)).toEqual(['a']);
+  });
+
+  it('say how many links came back when the Undo fails half way', async () => {
+    const said = await removeLinks(both());
+    expect(said.message).toBe('Removed 3 links.');
+    updateItems.mockRejectedValueOnce(half());
+    expect(await said.undo!()).toEqual({ message: 'Restored 2 of 3 links. permission denied', undo: undefined });
+  });
+});
+
 describe('moveItem among siblings', () => {
   const shown = () => true;
   const config = { statuses: ['todo', 'done'], priorities: ['normal'], types: ['epic', 'task'], defaultPriority: 'normal' };
@@ -227,6 +278,11 @@ it('holds an item until the list has the version its write left', async () => {
   listed();
   expect(await done).toBe('written');
   expect(commandsRunning.size).toBe(0);
+});
+
+it('quotes no ID as the title of a parent that does not exist', () => {
+  expect(movedOut('Login', 'Auth', 'demo-a')).toBe('Moved “Login” out of “Auth”.');
+  expect(movedOut('Login', 'demo-x8', 'demo-x8')).toBe('Removed the parent of “Login”.');
 });
 
 describe('a write that landed in part', () => {

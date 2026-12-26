@@ -54,6 +54,10 @@ flowchart LR
   Stack -->|"direction=row, align=center"| PaletteItem
   PaletteSelection["PaletteSelection (Page)"]
   Stack -->|"direction=row, align=center"| PaletteSelection
+  ProblemList["ProblemList (Organism)"]
+  Stack --> ProblemList
+  ProblemsView["ProblemsView (Page)"]
+  Stack --> ProblemsView
   RoadmapView["RoadmapView (Page)"]
   Stack -->|"direction=row, align=center"| RoadmapView
   StartSection["StartSection (Molecule)"]

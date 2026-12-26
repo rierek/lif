@@ -10,10 +10,10 @@ import { withoutGone } from '@/lib/saved-views';
 import { readPage, searchToView, viewToSearch, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { currentViews, tell, useOpenView, useViewKeys } from './store';
+import { SavedViewActions } from './title-parts';
 import { ViewTitleMenu, type Naming } from './view-title-menu';
 
 // The name box, its note and the sheet of the phone load with their first use.
-const SavedViewActions = lazyPart(() => import('./saved-view-actions').then((m) => m.SavedViewActions));
 const SavedViewsSheet = lazyPart(() => import('./saved-views-sheet').then((m) => m.SavedViewsSheet));
 
 export interface SavedViewHeaderProps {

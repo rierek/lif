@@ -6,13 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { preloadWhenIdle } from '@/lib/preload-when-idle';
 import type { SavedView } from '@/lib/saved-views';
+import { SavedViewActions, SavedViewNameBox } from './title-parts';
 
 // The menu loads when the page is idle or the list changes, at the latest with the first focus, hover or press of the title: with the menu code and
 // everything its entries show, so that no entry waits for code and the menu also opens once the server is gone.
 const loadMenu = () =>
-  Promise.all([import('@/components/data-table/data-table-menus'), import('./view-title-menu-items'), import('./saved-view-actions'), import('./saved-view-name-box')]).then(
-    ([table, items]) => ({ ...table, ...items })
-  );
+  Promise.all([import('@/components/data-table/data-table-menus'), import('./view-title-menu-items'), SavedViewActions.place(), SavedViewNameBox.place()]).then(([table, items]) => ({
+    ...table,
+    ...items
+  }));
 
 // A failure says nothing: the next press loads again and says it.
 const preload = () => void loadMenu().catch(() => {});

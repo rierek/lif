@@ -264,6 +264,16 @@ test.describe('waves on a desktop', () => {
     await expect(page.locator('.react-flow__edge')).toHaveCount(5);
   });
 
+  test('after "Discard changes" from the title the focus is on a card', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    writeFileSync(join(lif.lifPath, 'views.yml'), `views:\n  - id: fair\n    name: "Fair waves"\n    query: "view=waves&scope=${ids.fair}"\n`);
+    await app.goto(waves(ids.fair, '&redundant=1&saved=fair'));
+    await expect(card(page, ids.invite)).toBeVisible();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Discard changes' }).click();
+    await expect.poll(() => focusedId(page)).not.toBeNull();
+  });
+
   test('closing the drawer returns to the card at the same zoom; Escape goes one step at a time', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await app.goto(waves(ids.fair));

@@ -2,7 +2,6 @@ import { useNavigate } from '@tanstack/react-router';
 import { Suspense, useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Text } from '@/components/ui/text';
-import { lazyPart } from '@/lib/lazy-part';
 import { goneNote, goneValues, nameProblem, newViewId } from '@/lib/saved-view-write';
 import { queryOf } from '@/lib/saved-views';
 import { useConnectionState } from '@/lib/use-items';
@@ -10,10 +9,10 @@ import { readPage, withPage } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 import { focusList, focusTitle, renameView } from './manage';
 import { currentViews, say, useOpenView } from './store';
+import { SavedViewNameBox } from './title-parts';
 import type { Naming } from './view-title-menu';
 import { OFF, refusal, writeViews } from './write';
 
-const SavedViewNameBox = lazyPart(() => import('./saved-view-name-box').then((m) => m.SavedViewNameBox));
 
 export interface SavedViewActionsProps {
   /** What the name box is for; `null`: no box. */
@@ -48,7 +47,7 @@ export function SavedViewActions({ naming, problem, onDone, onBox }: SavedViewAc
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const gone = changed && view && workflow.ready ? goneValues(view.query, workflow) : [];
-    // The view as listed, as the sidebar box takes it; one deleted elsewhere meanwhile stands on as it was when the box opened.
+  // The view as listed, as the sidebar box takes it; one deleted elsewhere meanwhile stands on as it was when the box opened.
   const listed = naming && naming !== 'new' ? views?.find((v) => v.id === naming.view.id) : undefined;
   const renamed = naming && naming !== 'new' ? (listed ?? naming.view) : null;
 

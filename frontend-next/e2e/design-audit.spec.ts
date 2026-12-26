@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from './app';
 
 const LONG = 'Migration of the whole member archive of the regional associations to the new system';
@@ -102,4 +103,52 @@ test('"Show only items in" from the drawer on Start goes to the list', async ({ 
   await page.getByRole('menuitem', { name: 'Show only items in “Feature”' }).click();
   await expect(page).toHaveURL(/\/items\?/);
   await expect(page.getByTestId('scope')).toContainText('Feature');
+});
+
+test('the header fits a narrow phone while there is no connection', async ({ page, app, lif }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await lif.create('Alpha');
+  let held = true;
+  await page.routeWebSocket(/.*/, (ws) => {
+    if (!held) ws.connectToServer();
+  });
+  const fits = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await app.goto('/items');
+  await expect(page.getByTestId('connection')).toHaveText('Connecting…');
+  await fits();
+  held = false;
+  await expect(page.getByTestId('connection')).toHaveText('Live', { timeout: 20_000 });
+  await lif.stopServer();
+  await expect(page.getByTestId('connection')).toHaveText('Reconnecting…');
+  await fits();
+});
+
+test('a title of 120 characters without a space fits the menus of a phone', async ({ page, app, lif }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const word = 'x'.repeat(120);
+  const feature = await lif.create(word, { type: 'feature' });
+  const leaf = await lif.create('Leaf task', { parent: feature });
+  const inside = async (locator: Locator) => {
+    await expect(locator).toBeVisible();
+    await expect.poll(async () => { const box = (await locator.boundingBox())!; return box.x >= 0 && box.x + box.width <= 390; }).toBe(true);
+  };
+  // The row menu of the list: the entry that names the item, and the submenu arrow of "Copy".
+  await app.goto('/items');
+  await app.items.row(word).hover();
+  await app.items.rowMenu(word).click();
+  await inside(page.getByRole('menu'));
+  await inside(page.getByRole('menuitem', { name: `Show only items in “${word}”` }));
+  await inside(page.getByRole('menuitem', { name: 'Copy' }));
+  // The drawer menu of a child.
+  await app.goto(`/items?item=${leaf}`);
+  await page.getByRole('button', { name: 'Actions for Leaf task' }).last().click();
+  await inside(page.getByRole('menuitem', { name: `Show only items in “${word}”` }));
+  expect(await page.getByRole('menu').evaluate((menu) => menu.scrollWidth <= menu.clientWidth)).toBe(true);
+});
+
+test('Problems says at the page when the server does not answer', async ({ page, app }) => {
+  await page.routeWebSocket(/.*/, () => {});
+  await app.goto('/problems');
+  await expect(page.getByRole('status').filter({ hasText: 'Loading the findings' })).toBeVisible();
+  await expect(page.getByText('No connection to lif-serve. The page fills when it answers.')).toBeVisible({ timeout: 15_000 });
 });

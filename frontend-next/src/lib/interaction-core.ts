@@ -34,7 +34,7 @@ export const CORE_INTERACTIONS = [
   // On the open item, from wherever the focus is: a key of the page, not of a row.
   { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
-  { id: 'item.scope', label: 'Show only items in this item', group: 'Item', scope: 'item' },
+  { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
   { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },

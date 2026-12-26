@@ -25,7 +25,8 @@ export function Breadcrumb({ items, label, nowrap = false }: BreadcrumbProps) {
   return (
     // On touch a link is a control high with its text in the middle: the trail moves up, so the text starts where a term beside it does.
     <nav aria-label={label} className={cn('text-xs text-text-muted', nowrap && items.some((step) => step.href !== undefined) && 'pointer-coarse:-mt-3.5')}>
-      <ol className={cn('flex gap-x-1', nowrap ? 'min-w-0 overflow-hidden' : 'flex-wrap')}>
+      {/* A link on one line has room beside its text for the focus ring; the row moves out by as much, so the text stays in line. */}
+      <ol className={cn('flex gap-x-1', nowrap ? 'min-w-0 overflow-hidden' : 'flex-wrap', nowrap && items.some((step) => step.href !== undefined) && '-mx-1')}>
         {items.map((step) => (
           <li key={step.id} className={cn("after:ml-1 after:content-['/']", nowrap && 'flex min-w-0 items-center')}>
             {step.href !== undefined ? (
@@ -33,7 +34,7 @@ export function Breadcrumb({ items, label, nowrap = false }: BreadcrumbProps) {
                 href={step.href}
                 onClick={step.onSelect && plainClick(step.onSelect)}
                 title={step.label}
-                className={cn('underline underline-offset-2 hover:decoration-2', nowrap && 'flex min-w-0 items-center py-1 focus-visible:-outline-offset-2 pointer-coarse:min-h-(--control-height)')}
+                className={cn('underline underline-offset-2 hover:decoration-2', nowrap && 'flex min-w-0 items-center px-1 py-1 focus-visible:-outline-offset-2 pointer-coarse:min-h-(--control-height)')}
               >
                 <span className={nowrap ? 'truncate' : 'wrap-anywhere'}>{step.label}</span>
               </a>

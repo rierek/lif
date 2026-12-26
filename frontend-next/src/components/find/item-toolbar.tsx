@@ -70,7 +70,7 @@ const labelsFor = (filtered: boolean, relevance: boolean, unit: string, note: ((
   result: (shown, total) => (filtered ? `${shown} of ${total}` : `${total} ${total === 1 ? unit : `${unit}s`}`)
 });
 
-/** How the server begins its refusal of a filter that names an item that does not exist (`ErrUnknownRoot`). */
+/** What the server's refusal of a filter holds when it names an item that does not exist (`ErrUnknownRoot`, after the name of the field). */
 const UNKNOWN_ITEM = 'unknown item';
 
 const keepRoot = (state: DataViewState): DataViewState => ({ ...clearFilters(state), scope: state.scope });

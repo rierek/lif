@@ -212,7 +212,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
       total={ready && answered ? readyRows.length : undefined}
       keys={readyRows.slice(0, LIMIT).map((row) => row.id)}
       loading={!ready || !answered}
-      error={found.error && 'The ready items could not be loaded. Reload the page to try again.'}
+      error={found.error && 'The ready items could not be loaded.'}
+      onRetry={found.retry}
       empty={readyRows.length === 0 ? `Nothing is ready to start.${waiting ? ` ${count(waiting, 'item is', 'items are')} blocked.` : ''}` : undefined}
       foot={readyRows.length > LIMIT ? { label: `Show all ${readyRows.length} in the list`, onClick: () => showList({ ready: true }) } : undefined}
     >
@@ -220,7 +221,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     </StartSection>
   );
 
-  const { base, first } = useVisit(all, loaded);
+  const { base, first, newcomer } = useVisit(all, loaded);
   const since = useMemo(() => {
     if (base === undefined) return undefined;
     const rows = [...all.values()];
@@ -245,7 +246,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const rest = base ? byId.size - changes.shown.length : 0;
   const changedSection = (
     <StartSection
-      title={base === null ? 'Latest changes' : base ? `Changed since ${formatStamp(new Date(base.at).toISOString())}` : 'Changed'}
+      title={base === null || (base === undefined && newcomer) ? 'Latest changes' : base ? `Changed since ${formatStamp(new Date(base.at).toISOString())}` : 'Changed'}
       loadingWhat="the changes"
       total={base ? byId.size : undefined}
       keys={changes.shown}

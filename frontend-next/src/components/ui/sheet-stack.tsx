@@ -1,3 +1,4 @@
+import { isPlainClick } from '@/lib/plain-click';
 import { Fragment, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -22,14 +23,13 @@ type SheetStackProps = {
   expanded?: boolean;
 };
 
-const plain = (event: MouseEvent) => event.button === 0 && !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey);
 const control = (event: MouseEvent) => event.target instanceof Element && event.target.closest('a, button, [role=row], [role=menu]') !== null;
 
 /** A column that waits for its element, so the sheet inside has a place to dock into. */
 function Column({ wide, sheet, onPress }: { wide: boolean; sheet: NonNullable<SheetStackEntry['sheet']>; onPress?: () => void }) {
   const [dock, setDock] = useState<HTMLElement | null>(null);
   return (
-    <div ref={setDock} onClick={onPress && ((event) => plain(event) && !control(event) && onPress())} className={wide ? 'min-w-0 flex-1' : 'w-112 shrink-0'}>
+    <div ref={setDock} onClick={onPress && ((event) => isPlainClick(event) && !control(event) && onPress())} className={wide ? 'min-w-0 flex-1' : 'w-112 shrink-0'}>
       {dock && sheet(dock)}
     </div>
   );

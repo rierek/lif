@@ -203,6 +203,11 @@ func (r *CoreResolver) ProjectName(ctx context.Context) (string, error) {
 	return cfg.GetProjectName(), nil
 }
 
+// IDPrefixes returns the configured ID prefixes, without empty ones.
+func (r *CoreResolver) IDPrefixes(ctx context.Context) ([]string, error) {
+	return slices.DeleteFunc(r.Core.Config().AllowedPrefixes(), func(p string) bool { return p == "" }), nil
+}
+
 // MainBranch returns the current branch of the main repository.
 func (r *CoreResolver) MainBranch(ctx context.Context, projectRoot string) (string, error) {
 	if branch, ok := gitutil.CurrentBranch(projectRoot); ok {

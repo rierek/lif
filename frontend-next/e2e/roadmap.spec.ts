@@ -16,6 +16,14 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('roadmap', () => {
+  test('says that every milestone is archived, not that there is none', async ({ lif, app, page }) => {
+    await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    lif.run(['archive']);
+    await app.goto('/items?view=roadmap');
+    await expect(page.getByTestId('roadmap-archived')).toHaveText('Every milestone is archived. The Archive holds them.');
+    await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
+  });
+
   test('does not say that everything is done while an item outside the lines is open', async ({ lif, app, page }) => {
     const line = await lif.create('Line Old', { type: 'milestone', status: 'completed' });
     await lif.create('Old Work', { type: 'task', status: 'completed', parent: line });

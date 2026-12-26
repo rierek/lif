@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
@@ -257,43 +257,57 @@ test.describe('items table', () => {
   });
 });
 
-test.describe('long IDs and titles', () => {
-  const PREFIX = 'harbor-ledger-';
-  const longPrefix = (projectDir: string) => {
-    const config = join(projectDir, '.lif.yml');
-    writeFileSync(config, readFileSync(config, 'utf-8').replace(/^(\s*prefix:).*$/m, `$1 ${PREFIX}`));
-  };
+// A configured prefix need not end in a hyphen.
+for (const prefix of ['harbor-ledger-', 'harbor-ledgerproject']) {
+  test.describe(`long IDs, prefix ${prefix}`, () => {
+    test.use({ lifConfigExtra: `lif:\n  path: .lif\n  prefix: ${prefix}\n  id_length: 4\n  default_status: todo\n  default_type: task\n` });
 
-  test('an ID wider than its column loses the end of its prefix, never the part after it; the whole ID stays for copy and screen readers', async ({ page, lif }, testInfo) => {
-    test.skip(testInfo.project.name === 'phone', 'the phone list hides the ID column');
-    await page.setViewportSize({ width: 1440, height: 900 });
-    longPrefix(lif.projectDir);
-    const line = await lif.create('Long Line', { type: 'milestone', status: 'in-progress' });
-    const id = await lif.create('Long task', { type: 'task', status: 'todo', parent: line });
-    expect(id.startsWith(PREFIX)).toBe(true);
+    test('an ID wider than its column loses the end of its prefix, never the part after it; the whole ID stays for copy, find and screen readers', async ({ page, lif }, testInfo) => {
+      test.skip(testInfo.project.name === 'phone', 'the phone list hides the ID column');
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const line = await lif.create('Long Line', { type: 'milestone', status: 'in-progress' });
+      const id = await lif.create('Long task', { type: 'task', status: 'todo', parent: line });
+      expect(id.startsWith(prefix)).toBe(true);
+      const kept = id.slice(prefix.endsWith('-') ? prefix.length - 1 : prefix.length);
 
-    for (const view of ['', '?view=roadmap']) {
-      await page.goto(`${lif.baseURL}/items${view}`);
-      const row = page.getByRole('row', { name: /Long task/ });
-      const cell = row.getByRole('gridcell').filter({ hasText: id });
-      await expect(cell).toHaveAccessibleName(id);
-      const cut = await cell.evaluate((el) => {
-        const head = el.querySelector<HTMLElement>('[aria-hidden] > span')!;
-        const tail = head.nextSibling!;
-        const last = document.createRange();
-        last.selectNodeContents(tail);
-        getSelection()!.selectAllChildren(el);
-        const copied = getSelection()!.toString();
-        getSelection()!.removeAllRanges();
-        return { copied, headCut: head.scrollWidth > head.clientWidth, tail: tail.textContent, past: last.getBoundingClientRect().right - el.getBoundingClientRect().right };
-      });
-      expect(cut.headCut, view).toBe(true);
-      expect(cut.tail).toBe(id.slice(id.lastIndexOf('-')));
-      expect(cut.past, view).toBeLessThanOrEqual(0.5);
-      expect(cut.copied, view).toBe(id);
-    }
+      for (const view of ['', '?view=roadmap']) {
+        await page.goto(`${lif.baseURL}/items${view}`);
+        const row = page.getByRole('row', { name: /Long task/ });
+        const cell = row.getByRole('gridcell').filter({ hasText: id });
+        await expect(cell).toHaveAccessibleName(id);
+        await expect(cell.locator('.sr-only')).toHaveText(id);
+        const cut = await cell.evaluate((el) => {
+          const head = el.querySelector<HTMLElement>('[aria-hidden] > span')!;
+          const tail = head.nextSibling!;
+          const last = document.createRange();
+          last.selectNodeContents(tail);
+          getSelection()!.selectAllChildren(el);
+          const copied = getSelection()!.toString();
+          getSelection()!.removeAllRanges();
+          // The blank after the ellipsis: the room of the head less the characters that fit it and the ellipsis.
+          const probe = head.cloneNode() as HTMLElement;
+          probe.style.maxWidth = 'none';
+          probe.className = '';
+          head.parentElement!.append(probe);
+          const width = (text: string) => ((probe.textContent = text), probe.getBoundingClientRect().width);
+          const [ch, dots] = [width('0'.repeat(10)) / 10, width('\u2026')];
+          probe.remove();
+          const room = head.getBoundingClientRect().width;
+          const blank = room - Math.floor((room - dots + 0.1) / ch) * ch - dots;
+          return { copied, blank, headCut: head.scrollWidth > head.clientWidth, tail: tail.textContent, past: last.getBoundingClientRect().right - el.getBoundingClientRect().right };
+        });
+        expect(cut.headCut, view).toBe(true);
+        expect(cut.tail).toBe(kept);
+        expect(cut.past, view).toBeLessThanOrEqual(0.5);
+        expect(cut.blank, view).toBeLessThan(1.5);
+        expect(cut.copied, view).toBe(id);
+        expect(await page.evaluate((text) => (window as unknown as { find: (t: string) => boolean }).find(text), id), view).toBe(true);
+      }
+    });
   });
+}
 
+test.describe('narrow titles', () => {
   test('in a list up to 412 px wide the title has at least 60 % of the row', async ({ page, lif }) => {
     await lif.create('A title that is long enough to be cut by any column beside it in a narrow list', { status: 'todo', type: 'task' });
     for (const width of [360, 412, 440]) {

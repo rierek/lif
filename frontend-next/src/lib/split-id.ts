@@ -1,5 +1,10 @@
-/** An ID as its prefix and what follows the last hyphen, which tells the items of a project apart: a short room cuts the first. */
-export function splitId(id: string): [head: string, tail: string] {
+/**
+ * Where the part of an ID starts that tells the items of a project apart: after the longest configured prefix, with its hyphen. An ID of
+ * no configured prefix splits at its last hyphen.
+ */
+export function idTailStart(id: string, prefixes: readonly string[]): number {
+  const prefix = prefixes.reduce((best, p) => (p.length > best.length && id.startsWith(p) ? p : best), '');
+  if (prefix) return prefix.endsWith('-') ? prefix.length - 1 : prefix.length;
   const hyphen = id.lastIndexOf('-');
-  return hyphen > 0 ? [id.slice(0, hyphen), id.slice(hyphen)] : [id, ''];
+  return hyphen > 0 ? hyphen : id.length;
 }

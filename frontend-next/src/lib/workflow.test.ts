@@ -26,6 +26,7 @@ const data: WorkflowQuery = {
   statuses: [value('qa', { color: '#ff8800', description: 'Being checked' }), value('shipped', { color: 'green', archive: true, short: 'X' })],
   types: [value('spike', { rank: 3, emphasis: true, roadmap: false, allowedParents: ['saga'] })],
   priorities: [value('urgent', { symbol: '!!' }), value('whenever')],
+  idPrefixes: ['qa-'],
   createDefaults: { status: 'qa', type: 'spike', priority: 'whenever' }
 };
 

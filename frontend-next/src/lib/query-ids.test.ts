@@ -200,6 +200,16 @@ test('a sink that fires while subscribing does not leak the subscription', () =>
   expect(store.getState().error).toBe('bad');
 });
 
+test('a filter is pending from the call on, also while it waits for the debounce, and no longer when the text is typed back', () => {
+  const { store } = makeStore();
+  store.setFilter({ search: 'a' });
+  last().sink.next(ids('x'));
+  store.setFilter({ search: 'ab' }, 200);
+  expect(store.getState()).toEqual({ ids: ['x'], error: undefined, pending: true });
+  store.setFilter({ search: 'a' }, 200);
+  expect(store.getState().pending).toBe(false);
+});
+
 const row = (id: string): Row => ({ id }) as Row;
 test('narrow keeps the order of the IDs and skips what the store does not hold', () => {
   const rows = new Map([row('a'), row('b'), row('c')].map((r) => [r.id, r] as const));

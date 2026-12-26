@@ -39,7 +39,7 @@ flowchart LR
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel --> ItemRow
   Text["Text (Atom)"]
-  Text -->|"variant=id, keepEnd=true"| ItemRow
+  Text -->|"variant=id"| ItemRow
   TypeGlyph["TypeGlyph (Molecule)"]
   TypeGlyph --> ItemRow
   ItemList["ItemList (Organism)"]
@@ -84,7 +84,7 @@ None recorded.
 
 #### Purpose
 
-An ID longer than its cell (6rem) loses the end of its prefix, never the part after the last hyphen; the full ID is the tooltip and it never reaches the status cell (beans-rc65, beans-ti09).
+An ID longer than its cell (6rem) loses the end of its prefix, never the part after the configured prefix; the full ID is the tooltip and it never reaches the status cell (beans-rc65, beans-ti09).
 
 #### Preview
 

@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './button';
-import { splitId } from '@/lib/split-id';
 
 type CopyButtonProps = {
   /** The text it shows and copies (an item id), in monospace. */
@@ -18,7 +17,9 @@ export function CopyButton({ text, what, label, about }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const [head, tail] = splitId(text);
+  // A long ID is cut before its last hyphen: the end tells the items of a project apart.
+  const hyphen = text.lastIndexOf('-');
+  const head = hyphen > 0 ? text.slice(0, hyphen) : text;
   const copy = () => {
     void navigator.clipboard?.writeText(text).then(
       () => {
@@ -42,7 +43,7 @@ export function CopyButton({ text, what, label, about }: CopyButtonProps) {
       {label ? (copied ? 'Copied' : label) : (
         <span className="flex min-w-0 font-mono">
           <span className="truncate">{head}</span>
-          <span className="shrink-0">{tail}</span>
+          <span className="shrink-0">{text.slice(head.length)}</span>
         </span>
       )}
     </Button>

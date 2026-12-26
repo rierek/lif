@@ -9,22 +9,52 @@ const shown = (page: Page) => find(page).count();
 const find = (page: Page) => new ItemToolbarPage(page);
 
 test.describe('search', () => {
-  test('says that it searches while the server has not answered, and not before a second', async ({ page, lif }) => {
+  test('says that it searches 300 ms after typing, and not before', async ({ page, lif }) => {
     await lif.create('Needle');
     await lif.create('Hay');
     const feed = await holdFeed(page);
     await page.goto(`${lif.baseURL}/items`);
     await expect(row(page, /Hay/)).toBeVisible();
+    const box = await find(page).openSearch();
 
     feed.hold();
-    await (await find(page).openSearch()).fill('needle');
-    // A quick answer must not flicker: at first the count stays.
-    await page.waitForTimeout(600);
-    await expect(shown(page)).not.toHaveText('Searching…');
+    // The time is taken in the page: from the keystroke to the word.
+    await page.evaluate(() => {
+      addEventListener('input', () => ((window as any).typed ??= performance.now()), true);
+      new MutationObserver(() => {
+        if (document.querySelector('[data-slot=result]')?.textContent === 'Searching…') (window as any).said ??= performance.now();
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
+    await box.fill('needle');
     await expect(shown(page)).toHaveText('Searching…');
+    const after = await page.evaluate(() => (window as any).said - (window as any).typed);
+    expect(after).toBeGreaterThanOrEqual(290);
+    expect(after).toBeLessThan(800);
     feed.release();
     await expect(shown(page)).toHaveText('1 of 2');
   });
+
+  for (const view of ['/items', '/items?view=roadmap', '/items?view=board', '/archive']) {
+    test(`says nothing about no hits while the server has not answered: ${view}`, async ({ page, lif }) => {
+      const line = await lif.create('Line', { type: 'milestone', status: 'in-progress' });
+      await lif.create('Pier', { type: 'task', status: 'todo', parent: line });
+      const feed = await holdFeed(page);
+      await page.goto(`${lif.baseURL}${view}`);
+      const box = await find(page).openSearch();
+      await box.fill('peir');
+      const nothing = page.getByTestId('found-nothing');
+      await expect(nothing).toBeVisible();
+
+      feed.hold();
+      await box.fill('pier');
+      await expect(nothing).toHaveCount(0, { timeout: 250 });
+      await expect(shown(page)).toHaveText('Searching…');
+      await expect(nothing).toHaveCount(0);
+      feed.release();
+      await expect(shown(page)).not.toHaveText('Searching…');
+    });
+  }
+
   test('narrows to the server result, follows live changes and shows all again when cleared', async ({ page, lif }) => {
     const hay = await lif.create('Hay');
     await lif.create('Needle one');

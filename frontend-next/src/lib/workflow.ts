@@ -47,6 +47,8 @@ export interface Workflow {
   priorities: readonly Entry[];
   /** What a create form starts with. */
   defaults: { status: string; type: string; priority: string };
+  /** The configured ID prefixes. */
+  prefixes: readonly string[];
   status(name: string): GlyphEntry;
   type(name: string): GlyphEntry;
   priority(name: string): Entry;
@@ -111,6 +113,7 @@ export function buildWorkflow(data: WorkflowQuery | null): Workflow {
     types,
     priorities,
     defaults: data?.createDefaults ?? { status: '', type: '', priority: '' },
+    prefixes: data?.idPrefixes ?? [],
     status: lookup(statuses, unknownStatus),
     type: lookup(types, unknownType),
     priority: lookup(priorities, unknownEntry)

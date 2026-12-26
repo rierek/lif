@@ -12,6 +12,8 @@ import { Text } from '@/components/ui/text';
 import { useProgress } from '@/lib/progress';
 import { buildModel, flatten, roadmapNames, type RoadmapRow } from '@/lib/roadmap';
 import { useFold } from '@/lib/use-fold';
+import { fetchEveryItemId } from '@/lib/item-ids';
+import { searchKey, useItemSearch } from '@/lib/use-item-search';
 import type { Found } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
 import type { PageSettings } from '@/lib/view-url';
@@ -79,6 +81,11 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
 
   // Done means no open item at all, in a line or outside of one (Unscheduled).
   const allDone = !hideDone && model.rows.length > 0 && model.rows.every((row) => workflow.status(row.status).archive);
+  const noLines = model.rows.length === 0;
+  // Archived lines are not in the store: without a row the server says whether there are some.
+  const archivedFilter = useMemo(() => (noLines ? { type: [names.line] } : undefined), [noLines, names.line]);
+  const archived = useItemSearch(archivedFilter, fetchEveryItemId);
+  const asked = archived.key === searchKey(archivedFilter);
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
@@ -90,6 +97,9 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
         </Stack>
       )}
       {notice === 'project' ? (
+        !asked ? null : archived.ids.length > 0 ? (
+          <EmptyState data-testid="roadmap-archived" message={`Every ${names.line} is archived. The Archive holds them.`} />
+        ) : (
         <EmptyState
           data-testid="roadmap-empty"
           message={
@@ -99,6 +109,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             </>
           }
         />
+        )
       ) : notice === 'done' ? (
         <EmptyState
           data-testid="roadmap-done"

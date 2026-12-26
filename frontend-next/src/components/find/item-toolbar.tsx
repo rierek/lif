@@ -24,7 +24,7 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
-  /** The server has not answered the search yet: after a second the count says that it searches, not the old or unfiltered numbers. */
+  /** The server has not answered the search yet: after 300 ms the count says that it searches, not the old or unfiltered numbers. */
   pending?: boolean;
   /** The server refused the search or filter. The toolbar says so in its own words, never the server's. */
   error: string | undefined;

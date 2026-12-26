@@ -36,6 +36,17 @@ func TestQueryTheme(t *testing.T) {
 	}
 }
 
+// The web UI keeps what stands after the prefix when it shortens an ID.
+func TestQueryIDPrefixes(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	core.Config().Items.Prefix = ""
+	core.Config().Items.ExtraPrefixes = []string{"kit-"}
+	got, err := resolver.Query().IDPrefixes(context.Background())
+	if err != nil || !slices.Equal(got, []string{"kit-"}) {
+		t.Fatalf("IDPrefixes() = %v, %v, want [kit-]", got, err)
+	}
+}
+
 // The web UI takes its status, type and priority lists and their colours from
 // these queries: config order, custom entries appended, colours normalised.
 func TestQueryConfigValues(t *testing.T) {

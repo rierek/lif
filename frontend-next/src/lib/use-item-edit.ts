@@ -3,6 +3,7 @@ import { isDirty, keepMineEtag, reduce, type HostAction, type HostState, type Ve
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError, PartialWriteError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
+import { type ItemCopy, useFormCopy } from '@/lib/form-copy';
 import { addNotice } from '@/lib/notices';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
 import { toLf, withEndings } from '@/lib/line-endings';
@@ -91,6 +92,7 @@ export interface ItemEdit {
   dismiss: () => void;
 }
 
+export const RESTORED = 'Your unsaved text is back.';
 /** A way out waits this long for the answer of a write before it asks. */
 const ANSWER_MS = 10_000;
 /** The reducer of the description, which also forgets it when the form closes. */
@@ -180,9 +182,26 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
     stayed: () => host.current.stayed()
   });
 
+  const name = useRef(id);
+  if (write.row) name.current = write.row.title;
+  const copy = useFormCopy<ItemCopy>(id, editing, dirty, () => {
+    const draft = itemWriter.draft(id);
+    const { body: _, ...patch } = draft?.patch ?? {};
+    return { title: name.current, baseEtag: draft?.baseEtag ?? '', patch, text: textDirty ? { base: text.base, draft: text.draft } : null, newParent, added };
+  });
+
   useEffect(() => {
     if (!editing) return;
     kept.current = false;
+    // The page ended with this form open: what it held comes back. Without the row there is nothing to put it on.
+    const stored = itemWriter.version(id) === undefined ? undefined : copy.read();
+    if (stored) {
+      if (Object.keys(stored.patch).length > 0) itemWriter.restore(id, stored.patch, stored.baseEtag);
+      setNewParent(stored.newParent);
+      setAdded(stored.added);
+      if (stored.text) dispatch({ type: 'restored', ...stored.text });
+      addNotice(RESTORED);
+    }
     return () => {
       if (!kept.current) itemWriter.dismiss(id);
       dispatch({ type: 'closed' });
@@ -190,6 +209,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   }, [editing, id]);
 
   const leave = (keepChange: boolean) => {
+    copy.drop();
     kept.current = keepChange;
     holding.current = false;
     if (!keepChange) write.reload();

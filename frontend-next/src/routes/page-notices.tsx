@@ -1,7 +1,11 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
+import { dropOpenCopies, useWaitingCopy } from '@/lib/form-copy';
+import { lazyPart } from '@/lib/lazy-part';
 import { checkPage, discardUnsaved, hasUnsaved, reloadSignedOut, usePageStatus } from '@/lib/page-check';
+
+const CopyNotice = lazyPart(() => import('@/routes/form-copy-notice').then((m) => m.FormCopyNotice));
 
 const HINT_KEY = 'lif.install-hint';
 /** How often a signed-out page looks whether the typed text is gone. */
@@ -21,10 +25,11 @@ function wantsInstallHint(): boolean {
 
 /**
  * The one notice of the app, the first that applies: signed out (with nothing typed the page reloads into the sign-in page at
- * once), a new server version, the install hint of an iPhone.
+ * once), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
  */
 export function PageNotices({ phone }: { phone: boolean }) {
   const { signedOut, newer } = usePageStatus();
+  const unsaved = useWaitingCopy();
   /** Signed out and still here: with text to lose, or because a reload did not help. */
   const [stays, setStays] = useState<'text' | 'braked'>();
   /** The reload that was asked for while text is unsaved; the notice then asks whether to drop it. */
@@ -77,6 +82,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
               appearance="danger"
               onClick={() => {
                 discardUnsaved();
+                dropOpenCopies();
                 location.reload();
               }}
             >
@@ -95,6 +101,13 @@ export function PageNotices({ phone }: { phone: boolean }) {
         {stays === 'text' ? 'This device is signed out. Copy your text, then sign in.' : 'This device is signed out.'}
       </PageNotice>
     ) : null;
+  }
+  if (unsaved !== null) {
+    return (
+      <Suspense fallback={null}>
+        <CopyNotice key={unsaved} id={unsaved} />
+      </Suspense>
+    );
   }
   if (newer !== null && newer !== later) {
     return (

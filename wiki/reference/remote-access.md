@@ -81,6 +81,8 @@ curl -X POST -H "Authorization: Bearer $TOKEN" <address>/api/pairing-code
 
 To install lif, tap Share in Safari, then "Add to Home Screen". The installed app may ask for a code of its own.
 
+A phone may end a page in the background. When a tab loads again, the text of a form that was not saved is there again. The text is kept for that tab only.
+
 **Remove a phone.** On the Devices page, press "Remove" beside it. Its open pages stop within a second, and it must pair again. A paired phone sees only its own row there, with "Sign out". One browser can stand in the list more than once, for example when it signed in under two addresses, and the installed app can have a row of its own: remove every row of a lost phone.
 
 With `curl`, list the devices and remove one by its `id`:

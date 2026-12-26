@@ -169,6 +169,10 @@ export interface ItemWriter {
   /** True while the draft holds a change the server does not have. A write that landed counts as held, also before its live event. */
   unsaved(id: string): boolean;
   subscribe(fn: () => void): () => void;
+  /** The change of the item that is not written, with the version it is based on. */
+  draft(id: string): Draft | undefined;
+  /** `edit` for a change made on `baseEtag`, before the page ended: a file that changed since is a conflict. */
+  restore(id: string, patch: ItemPatch, baseEtag: string): void;
   /** Merges `patch` into the item's draft; nothing is sent. */
   edit(id: string, patch: ItemPatch): void;
   /** Sends the draft, or queues it behind the write in flight. Answers the version the file has after it, when it was written. */
@@ -379,6 +383,11 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
           detach = undefined;
         }
       };
+    },
+    draft: (id) => drafts.get(id),
+    restore(id, patch, baseEtag) {
+      writer.edit(id, patch);
+      drafts.rebase(id, baseEtag); // notifies
     },
     edit(id, patch) {
       const draft = drafts.begin(id);

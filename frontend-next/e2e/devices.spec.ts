@@ -381,6 +381,11 @@ test('Reload of a new version asks before it drops typed text', async ({ server,
   await notice.getByRole('button', { name: 'Reload' }).click();
   await question.getByRole('button', { name: 'Discard' }).click();
   await expect(phone.locator('script[src$="entry-newer.js"]')).toHaveCount(1);
+  // The text the person gave up does not come back.
+  await expect(app.items.drawerTitle('Typed over')).toBeVisible();
+  await expect(app.edit.form()).toHaveCount(0);
+  await expect(phone.getByText('Unsaved text in')).toHaveCount(0);
+  expect(await phone.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')))).toEqual([]);
 });
 
 test('a phone browser other than iOS shows no install hint', async ({ server, browser }) => {

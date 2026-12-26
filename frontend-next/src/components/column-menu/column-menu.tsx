@@ -45,13 +45,15 @@ const Rank = ({ rank }: { rank: number | null }) =>
   // Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name.
   rank !== null && <span aria-hidden data-rank={rank} className="tabular-nums after:content-[attr(data-rank)]" />;
 
-/** The head of a column that is only a glyph: the arrow of a sort takes its place, the dot of a filter sits on it. */
-export function HeadGlyph({ glyph, filtered, sorted }: { glyph: ReactNode; filtered: boolean; sorted: HeadSort | null }) {
+/**
+ * The mark of a head, on its ⌄ or on the glyph of a head that is only one: the arrow of a sort takes its place and the dot of a filter
+ * sits on it, neither takes width. Only the place among several sort keys stands beside it.
+ */
+export function HeadMark({ glyph, filtered, sorted }: { glyph: ReactNode; filtered: boolean; sorted: HeadSort | null }) {
   return (
     <>
-      <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
+      <span aria-hidden data-mark className="relative inline-flex h-4 shrink-0 items-center">
         {sorted ? <SortArrow desc={sorted.desc} /> : glyph}
-        {/* The dot takes no width: beside the glyph, with a sort key, it does not fit a narrow column. */}
         {filtered && <span data-filtered className="absolute -top-0.5 -right-1 size-1.5 shrink-0 rounded-full bg-brand" />}
       </span>
       {sorted && <Rank rank={sorted.rank} />}
@@ -78,15 +80,7 @@ export function ColumnMenu({ name, children, filtered = false, sorted, chevron =
         className={cn('min-w-0 gap-1 rounded-sm data-popup-open:bg-inset', className)}
       >
         {children}
-        {filtered && <span aria-hidden data-filtered className="size-1.5 shrink-0 rounded-full bg-brand" />}
-        {sorted ? (
-          <>
-            <SortArrow desc={sorted.desc} />
-            <Rank rank={sorted.rank} />
-          </>
-        ) : (
-          chevron && <ChevronDown aria-hidden className="size-3 shrink-0 text-text-dim" />
-        )}
+        {(chevron || sorted || filtered) && <HeadMark glyph={chevron && <ChevronDown aria-hidden className="size-3 shrink-0 text-text-dim" />} filtered={filtered} sorted={sorted ?? null} />}
       </Button>
       {mod && <mod.ColumnMenuPopup popup={popup} entries={entries} />}
     </>

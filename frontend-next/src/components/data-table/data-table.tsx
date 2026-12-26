@@ -11,7 +11,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
-import { ColumnMenu, HeadGlyph, headName } from "@/components/column-menu/column-menu"
+import { ColumnMenu, HeadMark, headName } from "@/components/column-menu/column-menu"
 import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/column-menu-popup"
 import { useColumnHeads } from "@/components/column-menu/use-column-heads"
 import { Announce } from "@/components/ui/announce"
@@ -244,10 +244,10 @@ function HeaderMenu<T>({
       sorted={glyph ? null : sorted}
       entries={() => ({ sort: { view, id: column.id, onView }, filter, move, hide })}
       onOpenChange={onOpenChange}
-      className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-full justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
+      className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-[calc(100%+0.75rem)] justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
     >
       {glyph ? (
-        <HeadGlyph glyph={column.headGlyph} filtered={filtered} sorted={sorted} />
+        <HeadMark glyph={column.headGlyph} filtered={filtered} sorted={sorted} />
       ) : (
         <span className="truncate">{column.title}</span>
       )}

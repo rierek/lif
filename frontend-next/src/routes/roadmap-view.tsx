@@ -93,8 +93,9 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const archivedFilter = useMemo(() => (noLines ? { type: [names.line] } : undefined), [noLines, names.line]);
   const archived = useItemSearch(archivedFilter, fetchEveryItemId);
   const asked = archived.key === searchKey(archivedFilter);
-  const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
   const [headOpen, setHeadOpen] = useState(false);
+  // While a head menu is open the head stays: a cleared filter must not turn into the "done" note before its rows are there.
+  const notice = rows.length > 0 || (headOpen && !filtering && model.rows.length > 0) ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
     <>
@@ -144,7 +145,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             <ItemRoadmap
               onHeadMenuChange={(open) => {
                 setHeadOpen(open);
-                if (!open && notice === 'matches' && Object.keys(state.facets).length === 0) focusMain();
+                if (!open && rows.length === 0 && Object.keys(state.facets).length === 0) focusMain();
               }}
               state={state}
               onChange={change}

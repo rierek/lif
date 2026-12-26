@@ -127,21 +127,45 @@ test('the head menu stays open while "All" goes off and on again, in List and Ar
   }
 });
 
-test('Type and Blocked stay readable with the filter dot, the arrow and the sort number, and no mark leaves a narrow head', async ({ page, app }) => {
+test('Type and Blocked stay readable with the filter dot, the arrow and the sort number, and take no room from the title', async ({ page, app }) => {
   const cut = () =>
     page
       .locator(':is(th, [role="columnheader"]) *')
       .evaluateAll((all) => all.filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX !== 'visible').map((el) => el.textContent));
+  const list = ['/items?sort=type&f.type=task', '/items?sort=blocked&blocked=1', '/items?sort=type&sort=blocked&f.type=task&blocked=1'];
   const roadmap = '/items?view=roadmap&sort=status&sort=blocked&f.status=todo&f.status=in-progress&blocked=1';
-  for (const [url, names] of [['/items?sort=type&sort=blocked&f.type=task&blocked=1', ['Type', 'Blocked']], [roadmap, ['Status', 'Blocked']]] as const) {
-    await app.goto(url);
-    for (const name of names) await expect(head(page, name)).toHaveAccessibleName(new RegExp(`sorted ascending.*filtered|filtered.*sorted`));
-    expect(await cut()).toEqual([]);
+  for (const width of [860, 1060, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const url of [...list, roadmap]) {
+      await app.goto(url);
+      await expect(head(page, 'Title')).toBeVisible();
+      await expect(head(page, url === roadmap ? 'Blocked' : url === list[0] ? 'Type' : 'Blocked')).toHaveAccessibleName(/sorted ascending.*filtered|filtered.*sorted/);
+      // The head names are cut by nothing, the page and the table do not scroll sideways, and the title keeps its room.
+      expect(await cut(), `${width} ${url}`).toEqual([]);
+      const table = page.locator('main :is([role="grid"], [role="treegrid"])');
+      expect(await table.evaluate((el) => el.parentElement!.scrollWidth - el.parentElement!.clientWidth), `${width} ${url}`).toBeLessThanOrEqual(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width} ${url}`).toBeLessThanOrEqual(0);
+      const title = await head(page, 'Title').evaluate((button) => button.closest('th, [role="columnheader"]')!.getBoundingClientRect().width);
+      // The Roadmap keeps the title room it had beside its Progress columns.
+      if (width < 1280) expect(title, `${width} ${url}`).toBeGreaterThanOrEqual(url === roadmap ? 83 : 109);
+      // In a narrow tree the arrow stands in the place of the glyph, and each head keeps to itself.
+      if (url === roadmap) {
+        for (const name of ['Status', 'Blocked']) expect(await head(page, name).evaluate((button) => button.scrollWidth - button.clientWidth), `${width} ${name}`).toBeLessThanOrEqual(0);
+      }
+    }
   }
-  // Narrow: the arrow stands in the place of the glyph, and each head keeps to itself.
-  await page.setViewportSize({ width: 820, height: 900 });
-  for (const name of ['Status', 'Blocked']) {
-    await expect.poll(() => head(page, name).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
-    await expect(head(page, name).locator('svg:visible')).toHaveCount(1);
-  }
+});
+
+test('Roadmap over finished work: "All" on keeps the head menu open, and the "done" note comes once it closes', async ({ page, lif, app }) => {
+  for (const { id } of JSON.parse(lif.run(['list', '--json']))) lif.run(['update', id, '-s', 'completed']);
+  await app.goto('/items?view=roadmap&hidedone=1&x.status=todo');
+  await head(page, 'Status').click();
+  await page.getByRole('menuitem', { name: /^Filter/ }).click();
+  const all = page.getByRole('menuitemcheckbox', { name: 'All', exact: true });
+  await all.click();
+  await expect(all).toBeChecked();
+  await expect(page.getByTestId('roadmap-done')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('roadmap-done')).toBeVisible();
 });

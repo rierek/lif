@@ -7,7 +7,7 @@ const meta = {
   title: 'Molecules/EmptyState',
   component: EmptyState,
   parameters: { layout: 'padded' },
-  args: { message: 'No items yet. Create one with lif create.' }
+  args: { message: 'No items yet.' }
 } satisfies Meta<typeof EmptyState>;
 export default meta;
 

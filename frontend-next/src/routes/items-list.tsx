@@ -35,7 +35,7 @@ interface ItemsListProps {
   held: boolean;
   onOpen: (id: string) => void;
   /** What the menu of a row asks of the page: Edit, Complete, Scrap, Archive, Delete. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'roadmap' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create'>;
   /** "New item" of the list of a store without any item. */
   onNewItem: () => void;
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */

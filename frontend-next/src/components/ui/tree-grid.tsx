@@ -20,7 +20,7 @@ export interface TreeGridColumn {
 /** A column header: its name, as the button of the column menu where there is one. */
 function Head({ label, hidden, width, menu, glyph }: TreeGridColumn) {
   // A narrow status or flag cell is one glyph wide: its word would be cut, so only a screen reader hears it.
-  const word = <span className={hidden ? 'sr-only' : width === 'status' || width === 'flag' ? 'truncate @max-3xl:sr-only' : 'truncate'}>{label}</span>;
+  const word = <span className={hidden ? 'sr-only' : width === 'status' || width === 'flag' ? 'truncate @max-4xl:sr-only' : 'truncate'}>{label}</span>;
   if (!menu) {
     return (
       <GridCell width={width} header>
@@ -41,14 +41,16 @@ function Head({ label, hidden, width, menu, glyph }: TreeGridColumn) {
         // In a narrow tree the marks go on the glyph, as in the narrow List (the button's own stay for the wide one). A tree too
         // narrow for glyph and ⌄ keeps the glyph alone, in a 24 px target over its 16 px cell.
         className={cn(
-          glyph && '@max-2xl:w-6 @max-2xl:max-w-none @max-2xl:justify-center @max-2xl:[&>[data-mark]]:hidden @max-3xl:[&>[data-mark]_[data-filtered]]:hidden @max-3xl:[&>[data-rank]]:hidden',
-          glyph && sorted && '@max-3xl:[&>[data-mark]]:hidden',
+          glyph && '@max-2xl:w-6 @max-2xl:max-w-none @max-2xl:justify-center @max-2xl:[&>[data-mark]]:hidden @max-4xl:[&>[data-mark]_[data-filtered]]:hidden @max-4xl:[&>[data-rank]]:hidden',
+          glyph && sorted && '@max-4xl:[&>[data-mark]]:hidden',
           // The button reaches 4 px into the gap on both sides, and its parts stand close: "Blocked" with its marks fits its 5rem.
-          '-mx-1 h-6 max-w-[calc(100%+0.5rem)] justify-start gap-0.5 px-1 tracking-wide uppercase hover:text-text max-md:hidden'
+          '-mx-1 h-6 max-w-[calc(100%+0.5rem)] justify-start gap-0.5 px-1 tracking-wide uppercase hover:text-text max-md:hidden',
+          // "Blocked" as one of several sort keys, with its arrow and number, needs those last pixels to be read in full.
+          width === 'flag' && sorted?.rank && 'px-0.5'
         )}
       >
         {glyph && (
-          <span className="inline-flex items-center gap-0.5 @3xl:hidden">
+          <span className="inline-flex items-center gap-0.5 @4xl:hidden">
             <HeadMark glyph={<Icon glyph={glyph} size="small" />} filtered={button.filtered ?? false} sorted={sorted ?? null} />
           </span>
         )}

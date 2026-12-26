@@ -12,7 +12,7 @@ test.describe('complete and scrap', () => {
     const id = await lif.create('Close me', { status: 'todo' });
     await app.goto(`/items?item=${id}`);
     await app.items.drawerMenu().click();
-    await expect(app.page.getByRole('menuitem')).toHaveText(['Complete', 'Scrap', 'Move', 'Move to parent…a', 'Copy', 'Delete']);
+    await expect(app.page.getByRole('menuitem')).toHaveText(['Show in Roadmap', 'Complete', 'Scrap', 'Move', 'Move to parent…a', 'Copy', 'Delete']);
     await app.items.menuEntry('Complete').click();
     const dialog = app.edit.closeDialog('Complete');
     await expect(dialog.getByText('Added to the end of the description.')).toBeVisible();

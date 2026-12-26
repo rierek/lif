@@ -51,6 +51,14 @@ export const items: ItemRowFragment[] = [
   row({ id: 'demo-m016', type: 'milestone', status: 'draft', priority: 'low', title: 'Backlog' })
 ];
 
+/** Open elements without rows: one with nothing in it (x002), one whose items are all archived (x003) and a finished one (x004). */
+export const emptyElements: ItemRowFragment[] = [
+  row({ id: 'demo-x001', type: 'milestone', status: 'in-progress', title: 'Design system' }),
+  row({ id: 'demo-x002', type: 'epic', parentId: 'demo-x001', title: 'Foundations' }),
+  row({ id: 'demo-x003', type: 'epic', parentId: 'demo-x001', title: 'Components' }),
+  row({ id: 'demo-x004', type: 'epic', status: 'completed', parentId: 'demo-x001', title: 'Naming' })
+];
+
 const lead = (id: string, text: string) => `${text}\n\nSee [the design notes](https://example.com/notes/${id}).`;
 
 /** Markdown bodies of some rows; a row without an entry has an empty body. */

@@ -66,6 +66,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   const connection = useConnectionState();
   const config = useOrderConfig();
   const searching = state.search.trim() !== '';
+  const filtered = isFiltered(state);
   const rows = useMemo(() => {
     const shown = found ? narrow(all, found) : [...all.values()];
     if (state.sort.length > 0) return orderRows(shown, state.sort, searching, config);
@@ -75,7 +76,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   useReturnFocus(itemId, held);
   const arrive = useRouterState({ select: (s) => s.location.state.arrive });
   // Once the rows of the archive and of the search are there, so that the focused row is not narrowed away.
-  const settled = arrive === true && loaded && (!searching || found !== undefined);
+  const settled = arrive === true && loaded && (!filtered || found !== undefined);
   useEffect(() => {
     if (!settled) return;
     const frame = requestAnimationFrame(() => focusList(null));
@@ -116,7 +117,6 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
           archived: true,
           connection
         });
-  const filtered = isFiltered(state);
   return (
     <Stack data-archive-view="">
       <ItemTable

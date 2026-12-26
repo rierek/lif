@@ -15,7 +15,7 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import { parentAction, type MoveVerbs } from '@/lib/move-actions';
-import { openParentIds, scopableIds } from '@/lib/scope';
+import { openParentIds, roadmapOff, scopableIds } from '@/lib/scope';
 import { useCardMove } from '@/lib/use-card-move';
 import { isFiltered } from '@/components/find/facet-state';
 import type { Found } from '@/lib/use-find';
@@ -49,7 +49,7 @@ interface BoardViewProps {
   onShowAll: (status: string) => void;
   onNewItem: () => void;
   /** What the menu of a card asks of the page. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'remove' | 'archive' | 'create' | 'itemOff'> &
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'roadmap' | 'waves' | 'remove' | 'archive' | 'create' | 'itemOff'> &
     Pick<MoveVerbs, 'moveToParent'> & {
       /** Open the dialog; `onEnd` hears whether it closed the item. */
       complete: (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => void;
@@ -139,6 +139,7 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       open: onOpen,
       childless: !openParents.has(row.id),
       scope: scopable.has(row.id) ? (id) => onChange({ ...state, scope: id }) : undefined,
+      roadmapOff: roadmapOff(row.id, all, workflow),
       waves: scopable.has(row.id) ? verbs.waves : undefined,
       finished: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,

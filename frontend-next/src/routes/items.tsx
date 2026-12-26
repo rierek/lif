@@ -140,8 +140,9 @@ export function ItemsPage() {
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
     if (view.search === '') view.searchIn = places;
-    return elsewhere ? { ...view, scope: null, ready: false } : view;
-  }, [search, narrow, elsewhere, places]);
+    // The Archive takes a scope ("Show them" of the Roadmap); Problems has none, and neither has Ready.
+    return elsewhere ? { ...view, scope: archive ? view.scope : null, ready: false } : view;
+  }, [search, narrow, elsewhere, archive, places]);
   if (state.search !== '' && state.searchIn.join() !== places.join()) setPlaces(state.searchIn);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
@@ -181,8 +182,12 @@ export function ItemsPage() {
   const switchView = (view: ItemsView) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
   const setSettings = (next: Partial<PageSettings>) => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), ...next }), replace: true });
 
-  // "Show all in the list" of a board column is one step: the List with this status, newest first, the rest as it is. Where the List
-  // has no room beside the drawer, the drawer would cover what was asked for: the open item closes with this step.
+  // The Archive, limited to `scope` where there is one, with the focus on its first row.
+  const showArchived = (scope?: string) =>
+    void navigate({ to: '/archive', search: scope === undefined ? {} : { view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view }, state: { arrive: true } });
+
+  // "Show all in the list" of a board column is one step: the List with this status, newest first, the rest as it is.
+  // Where the List has no room beside the drawer, the drawer would cover what was asked for: the open item closes with this step.
   const showAll = (status: string) => {
     const next: DataViewState = { ...state, facets: { ...state.facets, status: { include: [status], exclude: [] } }, sort: [{ id: 'updated', desc: true }] };
     navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), { ...readPage(prev), view: 'list' }), item: docksBeside(areaRem) ? prev.item : undefined }), state: () => ({}) });
@@ -260,6 +265,12 @@ export function ItemsPage() {
     (id) => dropped.includes(id)
   );
   const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
+  // The tree reports how to fold it once it has loaded.
+  const foldAll = roadmap ? counted?.foldAll : undefined;
+  const viewActions = foldAll && [
+    { label: 'Expand all', disabled: counted?.foldOff, run: () => foldAll(true) },
+    { label: 'Collapse all', disabled: counted?.foldOff, run: () => foldAll(false) }
+  ];
   // "5 of 7 columns" stands while a person has hidden a column.
   const tableHid = state.hidden.some((id) => !base.includes(id));
   const hid = list ? tableHid : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
@@ -366,6 +377,7 @@ export function ItemsPage() {
   const verbs = {
     copy: copyItems,
     waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)),
+    roadmap: (id: string) => void import('@/lib/show-in-roadmap').then((m) => m.showInRoadmap(router, id, (status) => workflow.status(status).archive)),
     status: (id: string, opener: HTMLElement | null) => openStep('status', opener, id),
     complete: asking('complete'),
     scrap: asking('scrap'),
@@ -478,7 +490,7 @@ export function ItemsPage() {
               columns={columns}
               rows={count.rows}
               total={count.total}
-              scopeLabel={state.scope === null ? undefined : all.get(state.scope)?.title}
+              scopeLabel={state.scope === null ? undefined : (all.get(state.scope) ?? tagged.get(state.scope))?.title}
               scopes={archive ? undefined : scopes}
               rooted={waves}
               sortable={!board}
@@ -494,7 +506,7 @@ export function ItemsPage() {
                   <ViewMenu columns={tableChecks} count={tableHid} />
                 ) : (
                   <>
-                    <ViewMenu view={{ value: page.view, onChange: switchView, offerWaves: state.scope !== null }} columns={viewColumns} options={viewOptions} />
+                    <ViewMenu view={{ value: page.view, onChange: switchView, offerWaves: state.scope !== null }} columns={viewColumns} options={viewOptions} actions={viewActions} />
                     {counting && viewColumns && <ViewMenu count columns={viewColumns} onOpenChange={setCountingOpen} />}
                     {board && (
                       // It stands at once, so the buttons before it do not move when the board has loaded.
@@ -598,6 +610,8 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 onClose={sheet.close}
                 onCount={setCounted}
+                onShowArchived={showArchived}
+                onNewOfType={(type) => void startWays().then((m) => m.startNewItem(router, undefined, { type }))}
                 filter={tableHeads.filter}
                 verbs={{ ...verbs, edit }}
               />

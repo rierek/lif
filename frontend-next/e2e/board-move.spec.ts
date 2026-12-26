@@ -412,7 +412,7 @@ test.describe('desk: keys and menu', () => {
     await expect(palette(page)).toHaveCount(0);
     await expect(title(page, 'Alpha')).toBeFocused();
     await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
-    await expect(page.getByRole('menuitem')).toHaveText([/^Open/, /^Edit/, /^Set status…/, /^Complete/, /^Scrap/, /^Move to parent…/, /^Copy/, /^Delete/]);
+    await expect(page.getByRole('menuitem')).toHaveText([/^Open/, /^Edit/, /^Show in Roadmap/, /^Set status…/, /^Complete/, /^Scrap/, /^Move to parent…/, /^Copy/, /^Delete/]);
     await expect(entry(page, 'Set status…').locator('svg')).toHaveClass(/lucide-arrow-right-left/);
     await entry(page, 'Set status…').click();
     await palette(page).getByRole('option', { name: 'in-progress' }).click();

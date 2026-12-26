@@ -42,6 +42,7 @@ export const CORE_INTERACTIONS = [
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.menu', label: 'Open the item menu', group: 'Item', scope: 'item', keys: ['Shift+F10', 'ContextMenu'] },
   { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
+  { id: 'item.in-roadmap', label: 'Show in Roadmap', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item', keys: ['e'] },
   { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item', keys: ['s'] },
@@ -173,6 +174,10 @@ export interface ItemActionVerbs {
   above?: readonly { id: string; title: string }[];
   /** Set the list scope to an item of `above`. */
   showIn?: (id: string) => void;
+  /** Show the item in the Roadmap, unfolded and focused. */
+  roadmap?: (id: string) => void;
+  /** Why the Roadmap does not show the item (`roadmapOff`): the entry is off with it. */
+  roadmapOff?: string;
   /** Show the waves of the item. Pass it only when the item has children. */
   waves?: (id: string) => void;
   /** Ask for another status: the host opens the step of the command palette that chooses it. */
@@ -247,12 +252,12 @@ export function selectionActions(ids: readonly string[], { step, copy, connectio
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Show only items in …" (the item itself, or an ancestor of the open one), the fold entries of a tree, "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Show only items in …" (the item itself, or an ancestor of the open one), "Show in Roadmap", the fold entries of a tree, "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
  * last (owner pick, beans-o0w9). An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
  * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
  * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { title, open, edit, scope, above = [], showIn, waves, status, complete, scrap, move, fold, remove, archive, unarchive, create, copy, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { title, open, edit, scope, above = [], showIn, roadmap, roadmapOff, waves, status, complete, scrap, move, fold, remove, archive, unarchive, create, copy, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
@@ -275,6 +280,7 @@ export function itemActions(id: string, { title, open, edit, scope, above = [], 
         : { id: 'item.show-in', label: 'Show only items in…', run: () => {}, items: above.map((a) => ({ id: `item.show-in:${a.id}`, label: `“${a.title}”`, run: () => showIn(a.id) })) }
     );
   }
+  add('item.in-roadmap', roadmap && (() => roadmap(id)), roadmapOff);
   if (fold) actions.push(...fold);
   add('go.waves', waves && (() => waves(id)));
   if (status && allowed('item.status', facts) === true) actions.push({ id: 'item.status', label: `${interactionLabel('item.status')}…`, keys: menuKey('item.status'), disabled: closeOff, run: (trigger) => status(id, trigger) });

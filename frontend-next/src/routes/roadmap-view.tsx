@@ -1,12 +1,13 @@
+import { useRouterState } from '@tanstack/react-router';
 import { Check, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ItemActions } from '@/components/item/item-menu';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered } from '@/components/find/facet-state';
 import { focusMain } from '@/lib/use-return-focus';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
-import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
+import { ItemRoadmap, type NoteAction } from '@/components/roadmap/item-roadmap';
 import { useBlockedIds } from '@/lib/blocked';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -19,6 +20,8 @@ import { parentAction, type MoveVerbs } from '@/lib/move-actions';
 import { useProgress } from '@/lib/progress';
 import { buildModel, flatten, roadmapNames, wayTo, type RoadmapRow } from '@/lib/roadmap';
 import { useRowActions } from '@/lib/row-actions';
+import { childAllowed } from '@/lib/start-new-item';
+import { WRITES_OFF } from '@/lib/connection';
 import { useFold } from '@/lib/use-fold';
 import { fetchEveryItemId } from '@/lib/item-ids';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
@@ -35,13 +38,24 @@ const EVERY = { has: () => true };
 export interface RoadmapCount {
   rows: Found['rows'];
   total: number;
+  /** "Expand all" and "Collapse all" of the view menu. */
+  foldAll?: (open: boolean) => void;
+  /** Why they are off. */
+  foldOff?: string;
 }
+
+/** Why no fold entry works: the folds are locked. */
+const FILTER_DECIDES = 'The filter decides what is open.';
 
 interface RoadmapViewProps {
   state: DataViewState;
   onChange: (next: DataViewState, replace?: boolean) => void;
   /** What the page found for the search and filters. */
   found: Found['rows'];
+  /** Opens the Archive, limited to `scope` where there is one. */
+  onShowArchived: (scope?: string) => void;
+  /** Opens the form of a new item of type `type`. */
+  onNewOfType: (type: string) => void;
   /** The page settings: Hide done, fold completed runs and Progress are the ones this view reads. */
   settings: PageSettings;
   onSettings: (next: Partial<PageSettings>) => void;
@@ -52,7 +66,7 @@ interface RoadmapViewProps {
   onOpen: (id: string) => void;
   onClose: () => void;
   /** What the menu of a row can do with its item. */
-  verbs: Parameters<typeof useRowActions>[1] & Pick<ItemActionVerbs, 'copy'> & Pick<MoveVerbs, 'moveToParent'>;
+  verbs: Parameters<typeof useRowActions>[1] & Pick<ItemActionVerbs, 'copy' | 'create'> & Pick<MoveVerbs, 'moveToParent'>;
   /** Called with what the tree counts, for the toolbar of the page; `null` when the view leaves. */
   onCount: (count: RoadmapCount | null) => void;
 }
@@ -62,12 +76,13 @@ interface RoadmapViewProps {
  * with the view button (hide done, fold done runs, progress) and the help, is the page's, so it shows while this view loads. The view
  * loads on its first use, so it stays out of the first load of the page.
  */
-export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onCount, filter, verbs }: RoadmapViewProps) {
+export default function RoadmapView({ state, onChange: change, found, settings, onSettings: setSettings, itemId, onOpen, onClose, onCount, filter, verbs, onShowArchived, onNewOfType }: RoadmapViewProps) {
   const blocked = useBlockedIds();
   const { hideDone, fold, progress } = settings;
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
-  const figures = useProgress(progress);
+  // Also with Progress off: they say why an open element shows no rows.
+  const figures = useProgress();
   const names = roadmapNames(workflow);
   const model = useMemo(() => buildModel(all.values(), workflow), [all, workflow]);
 
@@ -88,22 +103,58 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
 
   const connection = useConnectionState();
   const rowActions = useRowActions(all, verbs, (id) => change({ ...state, scope: id }), connection);
-  /** Folds or unfolds the row `key` and every row below it, the folded sets among them. */
-  const setBelow = (key: string, open: boolean) => {
+  /** Folds or unfolds every row, or the row `key` and every row below it, the folded sets among them. */
+  const foldRows = (open: boolean, key?: string) => {
     const full = flatten(model, workflow, view, EVERY);
-    const from = full.findIndex((row) => row.key === key);
-    const to = full.findIndex((row, at) => at > from && row.depth <= full[from]!.depth);
+    const from = key === undefined ? 0 : full.findIndex((row) => row.key === key);
+    const to = key === undefined ? -1 : full.findIndex((row, at) => at > from && row.depth <= full[from]!.depth);
     folds.setMany(
       full.slice(from, to < 0 ? undefined : to).flatMap((row) => (row.node.container && !row.note ? [row.key] : [])),
       open
     );
   };
+  // One function for the life of the view, so the count does not change with every fold.
+  const latestFold = useRef(foldRows);
+  latestFold.current = foldRows;
+  const foldAll = useCallback((open: boolean) => latestFold.current(open), []);
   const foldEntries = (key: string): ItemAction[] => {
-    const disabled = filtering ? 'The filter decides what is open.' : undefined;
+    const disabled = filtering ? FILTER_DECIDES : undefined;
     return [
-      { id: 'item.expand-all', label: 'Expand all below', glyph: ChevronsUpDown, disabled, run: () => setBelow(key, true) },
-      { id: 'item.collapse-all', label: 'Collapse all below', glyph: ChevronsDownUp, disabled, run: () => setBelow(key, false) }
+      { id: 'item.expand-all', label: 'Expand all below', glyph: ChevronsUpDown, disabled, run: () => foldRows(true, key) },
+      { id: 'item.collapse-all', label: 'Collapse all below', glyph: ChevronsDownUp, disabled, run: () => foldRows(false, key) }
     ];
+  };
+
+  // "Show in Roadmap": the way to the item opens, the folded sets around it too, and the item itself.
+  const reveal = useRouterState({ select: (s) => s.location.state.reveal });
+  const revealAt = useRouterState({ select: (s) => s.location.state.revealAt }) ?? 0;
+  const target = reveal !== undefined && model.byKey.has(reveal) ? reveal : undefined;
+  useEffect(() => {
+    if (target === undefined) return;
+    const full = flatten(model, workflow, view, EVERY);
+    let at = full.findIndex((row) => row.key === target);
+    if (at < 0) return;
+    const keys = [target];
+    for (let depth = full[at]!.depth; --at >= 0; ) {
+      if (full[at]!.depth >= depth) continue;
+      depth = full[at]!.depth;
+      keys.push(full[at]!.key);
+    }
+    folds.setMany(keys, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per ask; later folds are the person's
+  }, [target, revealAt]);
+  const revealing = useMemo(() => (target === undefined ? null : { key: target, at: revealAt }), [target, revealAt]);
+
+  const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
+  /** The ways out of an open element without rows; none before the numbers are there. */
+  const noteActions = ({ note, node }: RoadmapRow): NoteAction[] => {
+    const item = node.row;
+    const figure = item && figures?.get(item.id);
+    if (note !== 'empty' || !item || !figure) return [];
+    const actions: NoteAction[] = [];
+    if (figure.total > 0) actions.push({ label: 'Show them', run: () => onShowArchived(item.id) });
+    if (verbs.create && childAllowed(item, workflow) === true) actions.push({ label: 'New child', disabled: writesOff, run: () => verbs.create!(item.id) });
+    return actions;
   };
   const menu = (row: RoadmapRow): ItemActions | undefined => {
     const item = row.node.row;
@@ -111,6 +162,8 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
       ? () =>
           itemActions(item.id, {
             ...rowActions(item),
+            // The row is in the Roadmap already.
+            roadmap: undefined,
             fold: row.node.kids.length > 0 ? foldEntries(row.key) : undefined,
             move: [parentAction(item.id, item, workflow.types, verbs.moveToParent)]
           })
@@ -120,8 +173,8 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   // The toolbar counts what the tree can show: not the types the roadmap hides, and with Hide done not the done work.
   const count = useMemo(() => {
     const kept = new Set(model.rows.filter((row) => !(hideDone && workflow.status(row.status).archive)).map((row) => row.id));
-    return { rows: found.filter((row) => kept.has(row.id)), total: kept.size };
-  }, [model, found, hideDone, workflow]);
+    return { rows: found.filter((row) => kept.has(row.id)), total: kept.size, foldAll, foldOff: filtering ? FILTER_DECIDES : undefined };
+  }, [model, found, hideDone, workflow, filtering, foldAll]);
   useEffect(() => {
     onCount(count);
     return () => onCount(null);
@@ -145,6 +198,8 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const [headOpen, setHeadOpen] = useState(false);
   // While a head menu is open the head stays: a cleared filter must not turn into the "done" note before its rows are there.
   const notice = rows.length > 0 || (headOpen && !filtering && model.rows.length > 0) ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
+  // Under a scope only its element is missing, or the one above it that is done: the rest of the project may hold open work.
+  const doneInScope = way.map((key) => model.byKey.get(key)!).find((node) => node.row && workflow.status(node.row.status).archive);
 
   return (
     <>
@@ -165,22 +220,31 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             )}
           </Stack>
         ) : archived.ids.length > 0 ? (
-          <EmptyState data-testid="roadmap-archived" message={`Every ${names.line} is archived. The Archive holds them.`} />
+          <EmptyState
+            data-testid="roadmap-archived"
+            message={`Every ${names.line} is archived. The Archive holds them.`}
+            actions={
+              <Button appearance="outline" onClick={() => onShowArchived()}>
+                Go to Archive
+              </Button>
+            }
+          />
         ) : (
-        <EmptyState
-          data-testid="roadmap-empty"
-          message={
-            <>
-              No {names.line}s yet. Create the first one with <Text variant="code">{`lif create "First ${names.line}" -t ${names.line}`}</Text>, and add work under it
-              with <Text variant="code">--parent</Text>.
-            </>
-          }
-        />
+          <EmptyState
+            data-testid="roadmap-empty"
+            title={`No ${names.line}s yet`}
+            message={`Create ${/^[aeiou]/i.test(names.line) ? 'an' : 'a'} ${names.line}, then add work under it.`}
+            actions={
+              <Button appearance="outline" disabled={!!writesOff} title={writesOff} onClick={() => onNewOfType(names.line)}>
+                New {names.line}
+              </Button>
+            }
+          />
         )
       ) : notice === 'done' ? (
         <EmptyState
           data-testid="roadmap-done"
-          message="Nothing left to do: all work is done, and done items are hidden."
+          message={doneInScope ? `“${doneInScope.title}” is done, and done items are hidden.` : 'Nothing left to do: all work is done, and done items are hidden.'}
           actions={
             <Button appearance="outline" onClick={() => setSettings({ hideDone: false })}>
               Show done items
@@ -205,6 +269,8 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
               figures={figures}
               selected={itemId}
               locked={filtering}
+              noteActions={noteActions}
+              reveal={revealing}
               onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
               onOpenItem={onOpen}
               menu={menu}

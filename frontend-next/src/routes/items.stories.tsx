@@ -115,11 +115,13 @@ export const stateEmpty: Story = {
   parameters: { app: { rows: [] } }
 };
 
-/** An empty project in the Roadmap view: how to create the first line. */
+/** An empty project in the Roadmap view: what to do first, with its button. */
 export const stateRoadmapEmpty: Story = {
   parameters: { app: { url: '/items?view=roadmap', rows: [] } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId('roadmap-empty', {}, LAZY)).toHaveTextContent('lif create');
+    const empty = await canvas.findByTestId('roadmap-empty', {}, LAZY);
+    await expect(empty).toHaveTextContent('Create a milestone, then add work under it.');
+    await expect(within(empty).getByRole('button', { name: 'New milestone' })).toBeVisible();
   }
 };
 

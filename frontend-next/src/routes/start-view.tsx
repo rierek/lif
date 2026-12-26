@@ -50,7 +50,7 @@ interface StartViewProps {
   /** "Show only items in …" of a row menu: the list of Items. */
   onScope: (id: string) => void;
   /** What the menu of a row asks of the page. */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'> & Pick<MoveVerbs, 'moveToParent'>;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'roadmap' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'> & Pick<MoveVerbs, 'moveToParent'>;
 }
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

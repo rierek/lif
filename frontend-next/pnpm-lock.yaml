@@ -96,6 +96,9 @@ importers:
       tw-animate-css:
         specifier: ^1.5.0
         version: 1.5.0
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
       urql:
         specifier: ^5.0.5
         version: 5.0.5(@urql/core@6.0.4(graphql@17.1.0))(react@19.3.1)
@@ -4221,6 +4224,9 @@ packages:
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
+
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
 
   urlpattern-polyfill@10.1.0:
     resolution: {integrity: sha512-IGjKp/o0NL3Bso1PymYURCJxMPNAf/ILOpendP9f5B6e1rTJgdgiOvgfoT8VxCAdY+Wisb9uhGaJJf3yZ2V9nw==}
@@ -8695,6 +8701,8 @@ snapshots:
       browserslist: 4.29.6
       escalade: 3.2.0
       picocolors: 1.1.1
+
+  uqr@0.1.3: {}
 
   urlpattern-polyfill@10.1.0: {}
 

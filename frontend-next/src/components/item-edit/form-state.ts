@@ -2,6 +2,8 @@ import type { DisabledReason } from '@/lib/use-item-write';
 
 /** What the foot of the edit form says about it. */
 export interface FormFacts {
+  /** The sign-in ended: the page notice says it, and the foot says nothing beside it. */
+  signedOut?: boolean;
   /** Why the item takes no write now (`useItemWrite`), or `null`. */
   reason: DisabledReason;
   /** A save of the form or a one-click status write runs. */
@@ -40,7 +42,8 @@ export const SAVED_IN_PART = 'Saved, but a later step failed.';
 const state = (line: string, saveOff = false, message = false): FormState => ({ line, message, saveOff });
 
 /** The state line and whether Save is off: the first matching row of the design's table of states wins. */
-export function formState({ reason, saving, leaving = false, slow = false, unanswered = false, refused, inPart = false, titleEmpty, textLoading = false, dirty, saved }: FormFacts): FormState {
+export function formState({ signedOut = false, reason, saving, leaving = false, slow = false, unanswered = false, refused, inPart = false, titleEmpty, textLoading = false, dirty, saved }: FormFacts): FormState {
+  if (signedOut) return state('', true);
   if (reason === 'not-live' && dirty) return state('This item is no longer in the list.', true, true);
   // Save stays on: the person signs in again elsewhere, then saves; a reload of the page would cost the typed text.
   if (reason === 'read-only') return state('The server refuses changes. Save tries again.');

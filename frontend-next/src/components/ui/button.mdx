@@ -49,11 +49,13 @@ flowchart LR
   ConflictBanner["ConflictBanner (Molecule)"]
   Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
-  Button -->|"size=small"| CopyButton
+  Button --> CopyButton
   DependencyBar["DependencyBar (Molecule)"]
   Button -->|"appearance=outline"| DependencyBar
   DescriptionField["DescriptionField (Molecule)"]
   Button -->|"appearance=outline"| DescriptionField
+  DevicePanel["DevicePanel (Organism)"]
+  Button -->|"appearance=primary, appearance=outline"| DevicePanel
   DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
   Button -->|"appearance=danger"| DiscardChangesDialog
   Disclosure["Disclosure (Molecule)"]
@@ -108,6 +110,10 @@ flowchart LR
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
+  PageNotices["PageNotices (Page)"]
+  Button -->|"appearance=danger, appearance=primary"| PageNotices
+  PairDialog["PairDialog (Organism)"]
+  Button -->|"appearance=primary"| PairDialog
   PaletteItem["PaletteItem (Page)"]
   Button -->|"appearance=outline, size=small"| PaletteItem
   ParentField["ParentField (Molecule)"]
@@ -122,6 +128,8 @@ flowchart LR
   Button -->|"label=Ready"| ReadyToggle
   RelationField["RelationField (Molecule)"]
   Button -->|"appearance=link, size=small, appearance=outline"| RelationField
+  RemoveDeviceDialog["RemoveDeviceDialog (Organism)"]
+  Button -->|"appearance=danger"| RemoveDeviceDialog
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
   SavedViewBar["SavedViewBar (Molecule)"]

@@ -36,10 +36,12 @@ type TextProps = Omit<useRender.ComponentProps<'span'>, 'className'> & {
   clamp?: boolean;
   /** Never wraps, also where its row has no room: a label or an ID. */
   nowrap?: boolean;
+  /** Breaks inside a word where the line has no room: a long address. */
+  breakAnywhere?: boolean;
 };
 
 /** Text in one role (`<Text variant="id">beans-1</Text>`); `render` sets the element (`render={<h2 />}`), a span by default. */
-export function Text({ variant, tone, truncate = false, clamp = false, nowrap = false, render, ...props }: TextProps) {
-  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}${truncate ? ' block truncate' : ''}${clamp ? ' line-clamp-2 min-w-0 wrap-anywhere' : ''}${nowrap ? ' shrink-0 whitespace-nowrap' : ''}`;
+export function Text({ variant, tone, truncate = false, clamp = false, nowrap = false, breakAnywhere = false, render, ...props }: TextProps) {
+  const className = `${ROLE[variant]} ${tone ? TONE[tone] : COLOUR[variant]}${truncate ? ' block truncate' : ''}${clamp ? ' line-clamp-2 min-w-0 wrap-anywhere' : ''}${nowrap ? ' shrink-0 whitespace-nowrap' : ''}${breakAnywhere ? ' block min-w-0 wrap-anywhere' : ''}`;
   return useRender({ defaultTagName: 'span', render, props: mergeProps<'span'>({ className }, props) });
 }

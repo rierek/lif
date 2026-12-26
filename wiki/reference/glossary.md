@@ -43,6 +43,8 @@ Each entry has one line of definition and the page with the details.
 - **TUI:** the terminal interface, started with `lif tui`. [Start and repositories](../tui/start-and-repositories/).
 - **`lif-serve`:** the separate binary for the web server. [Web server](../web-server/).
 - **GraphQL:** the query and mutation interface. Use it in process with `lif graphql` (alias `lif query`) or over HTTP through `lif-serve`. [GraphQL](../graphql/).
+- **PWA (installable web app):** the web UI added to a phone's home screen: it opens in its own window and needs the server, with no offline copy. [Phones and other devices](../remote-access/#phones-and-other-devices).
+- **pairing:** how a phone signs in: a code of eight digits, or the QR code that carries it, made on the computer that signed in with the access token; it works once and for five minutes. [Sign-in and devices](../web-server/#sign-in-and-devices).
 
 ## Legacy terms
 

@@ -1,0 +1,181 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './device-panel.stories';
+
+<Meta of={Stories} />
+
+# DevicePanel
+
+## Purpose
+
+The Devices page: who is signed in, and the way to pair or lock out a phone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  DevicePanel["DevicePanel (Organism)"]:::self
+  Alert["Alert (Molecule)"]
+  Alert -->|"appearance=banner"| DevicePanel
+  Button["Button (Atom)"]
+  Button -->|"appearance=primary, appearance=outline"| DevicePanel
+  DeviceRow["DeviceRow (Molecule)"]
+  DeviceRow --> DevicePanel
+  EmptyState["EmptyState (Molecule)"]
+  EmptyState -->|"message=This server answers only on this computer. To use lif on a phone, start it for remote access., message=No phone is paired yet."| DevicePanel
+  ExternalLink["ExternalLink (Atom)"]
+  ExternalLink --> DevicePanel
+  List["List (Molecule)"]
+  List -->|"label=Signed-in devices"| DevicePanel
+  PageHeader["PageHeader (Layout)"]
+  PageHeader -->|"title=Devices, keepTitle=true"| DevicePanel
+  Stack["Stack (Layout)"]
+  Stack --> DevicePanel
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| DevicePanel
+  Devices["Devices (Page)"]
+  DevicePanel --> Devices
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Only the computer that signed in with the access token manages devices (D137).
+- "Sign out" uses `POST /signout`: one browser can hold two rows.
+
+## Variants
+
+None.
+
+## States
+
+### OnlyThisComputer
+
+#### Purpose
+
+No phone is paired yet.
+
+#### Preview
+
+<Canvas of={Stories.stateOnlyThisComputer} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SecondSignIn
+
+#### Purpose
+
+A second sign-in with the access token; rows of one name say how they signed in.
+
+#### Preview
+
+<Canvas of={Stories.stateSecondSignIn} />
+
+#### Decisions & Information
+
+None recorded.
+
+### OpenServer
+
+#### Purpose
+
+A server without a token answers only on this computer.
+
+#### Preview
+
+<Canvas of={Stories.stateOpenServer} />
+
+#### Decisions & Information
+
+None recorded.
+
+### PairedDevice
+
+#### Purpose
+
+A paired phone manages only itself.
+
+#### Preview
+
+<Canvas of={Stories.statePairedDevice} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NotKept
+
+#### Purpose
+
+The server keeps no devices across a restart.
+
+#### Preview
+
+<Canvas of={Stories.stateNotKept} />
+
+#### Decisions & Information
+
+None recorded.
+
+### LoadFailed
+
+#### Purpose
+
+The list could not be loaded.
+
+#### Preview
+
+<Canvas of={Stories.stateLoadFailed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### RemoveFailed
+
+#### Purpose
+
+Removing failed.
+
+#### Preview
+
+<Canvas of={Stories.stateRemoveFailed} />
+
+#### Decisions & Information
+
+None recorded.
+
+### OnPhone
+
+#### Purpose
+
+Phone width.
+
+#### Preview
+
+<Canvas of={Stories.stateOnPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+Rows are a named list; each Remove button names its device.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

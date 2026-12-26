@@ -188,7 +188,7 @@ func TestServeOverTLS(t *testing.T) {
 	if status, body, _ := p.do(t, "GET", "/playground", p.token, "", ""); status != 200 || !strings.Contains(body, "<title>Lif GraphQL</title>") {
 		t.Errorf("GET /playground over HTTPS with the token: status %d, body %.200q", status, body)
 	}
-	status, _, header := p.do(t, "GET", "/playground?token="+p.token, "", "", "")
+	status, _, header := p.getWithHeaders(t, "/playground?token="+p.token, "", http.Header{"Accept": {"text/html"}})
 	if cookie := header.Get("Set-Cookie"); status != http.StatusSeeOther || !strings.Contains(cookie, "Secure") {
 		t.Errorf("the printed address: status %d, Set-Cookie %q; want a 303 with a Secure cookie", status, cookie)
 	}

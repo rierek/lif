@@ -26,10 +26,14 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
+  ExternalLink["ExternalLink (Atom)"]
+  ExternalLink --> EmptyState
   Text["Text (Atom)"]
   Text -->|"variant=heading"| EmptyState
   ArchiveView["ArchiveView (Page)"]
   EmptyState -->|"title=No archived items, message=Finished items you archive are kept here."| ArchiveView
+  DevicePanel["DevicePanel (Organism)"]
+  EmptyState -->|"message=This server answers only on this computer. To use lif on a phone, start it for remote access., message=No phone is paired yet."| DevicePanel
   FoundNothing["FoundNothing (Molecule)"]
   EmptyState -->|"title=No items found"| FoundNothing
   ItemBoard["ItemBoard (Organism)"]

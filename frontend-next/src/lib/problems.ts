@@ -161,7 +161,8 @@ export function describe(finding: Finding, context: Context): Problem {
   // It names no item and offers nothing.
   if (rule === 'commit-unverified') return done([text], null);
   // The same rules name a setting of the project (no item): the server's words.
-  if (first === undefined) return done([text]);
+  // A setting is changed in a file, so its row names it.
+  if (first === undefined) return done([groupOf(finding) === 'Project settings' && finding.file ? `${finding.file}: ${text}` : text]);
   if (UNKNOWN.has(rule))
     return done([...x, ` has the ${field} “${value}”, which this project lacks.`], { kind: 'step', step: field as 'status' | 'type' | 'priority', id: first });
   if (rule === 'invalid-tag') return done([...x, ` has the tag “${value}”, which is not allowed.`], { kind: 'tag', id: first, tag: value });

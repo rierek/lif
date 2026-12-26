@@ -319,8 +319,12 @@ agent:
 		TypeColor:       {"types.color", "nohue"},
 		DefaultEffort:   {"agent.default_effort", "huge"},
 	} {
-		if f := found(t, report, rule); f.Field != want[0] || f.Value != want[1] {
+		f := found(t, report, rule)
+		if f.Field != want[0] || f.Value != want[1] {
 			t.Errorf("%s: field, value = %q, %q, want %q, %q", rule, f.Field, f.Value, want[0], want[1])
+		}
+		if f.File != filepath.Base(cfg.ConfigFile()) || f.File == "." {
+			t.Errorf("%s: file = %q, want the config file", rule, f.File)
 		}
 	}
 }

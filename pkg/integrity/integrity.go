@@ -85,7 +85,8 @@ type Finding struct {
 	// Via are items in path order: of a cycle all of them, of a redundant edge
 	// those between its two ends.
 	Via []string
-	// File is the file or directory concerned, relative to its store.
+	// File is the file or directory concerned, relative to its store, or the
+	// name of the config file for a finding on the configuration.
 	File string
 	// Reason says why an unreadable file cannot be read, ConflictLine is the
 	// line of its first Git conflict marker (0 without one) and Worktree names
@@ -163,8 +164,22 @@ func Check(core *itemcore.Core, cfg *config.Config, repoDir string) Report {
 	r.requiredFields(cfg, items, repoDir)
 	r.redundantEdges(items)
 	r.parentless(cfg, items)
+	r.nameConfigFile(cfg)
 	r.describeItems(items)
 	return r
+}
+
+// nameConfigFile says on each finding of the configuration which file holds it:
+// those are the findings that name neither an item nor a file.
+func (r *Report) nameConfigFile(cfg *config.Config) {
+	if cfg == nil || cfg.ConfigFile() == "" {
+		return
+	}
+	for i := range r.Findings {
+		if f := &r.Findings[i]; len(f.ItemIDs) == 0 && f.File == "" {
+			f.File = filepath.Base(cfg.ConfigFile())
+		}
+	}
 }
 
 // add appends a finding and returns it for its structured values, valid until

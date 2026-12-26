@@ -60,6 +60,11 @@ func TestServeLogLinesCarryTheLifPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// The worktree and forge lines come from the agent hub.
+	if err := os.WriteFile(filepath.Join(project, ".lif.yml"), []byte("agent:\n  enabled: true\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

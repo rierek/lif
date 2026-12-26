@@ -3087,6 +3087,8 @@ func TestAgentRefusedWithoutManager(t *testing.T) {
 	t.Run("manager present", func(t *testing.T) {
 		resolver, _ := setupTestResolver(t)
 		resolver.AgentMgr = agent.NewManager("", nil)
+		on := true
+		resolver.Core.Config().Agent.Enabled = &on
 
 		enabled, err := (&queryResolver{resolver}).AgentEnabled(ctx)
 		if err != nil || !enabled {

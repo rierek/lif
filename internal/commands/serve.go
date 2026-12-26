@@ -74,6 +74,10 @@ var serveCmd = &cobra.Command{
 	Short:   "Start the web server",
 	Long: `Start the web server.
 
+The server serves the items. It serves the agent hub (agent sessions, worktrees,
+file changes, the terminal and the editor) only when the config file sets
+"enabled: true" under "agent:".
+
 By default the server listens on 127.0.0.1 only, so only this machine can reach
 it. --host with any other address makes it reachable from the network
 (--host tailscale: on the Tailscale address of this machine, shown under its

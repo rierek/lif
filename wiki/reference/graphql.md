@@ -39,7 +39,7 @@ curl -s -X POST http://localhost:8080/api/graphql \
 
 ## Schema overview
 
-One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
+One schema file holds the item operations and, next to them, operations for `lif-serve` only: worktrees, agent sessions, terminal, file changes and diffs, run and stop, open in editor. `lif-serve` serves them only when the config file sets `agent.enabled: true` ([Files-only mode](../web-server/#files-only-mode)). In the CLI mode the mutations of that group fail (`worktree support not available`, `agent manager not available`, `terminal support not available`). Some query-only fields of the group still answer in the CLI when they need no manager, such as `{ agentEnabled }`.
 
 Item operations: `item`, `items`, `createItem`, `updateItem`, `updateItems`, `placeItem`, `deleteItem`, `completeItem`, `scrapItem`, `restoreItem`, `emptyTrash`, `trashedItems`, `extraKeys`, `copyText`, `waves`, `progress`, `integrity`, `setParent`, `addBlocking`, `removeBlocking`, `addBlockedBy`, `removeBlockedBy`, `archiveItem`, `saveItem`, `saveDirtyItems`, and the subscription `itemChanged`.
 

@@ -70,14 +70,16 @@ var (
 )
 
 // startServeProcess runs the real lif-serve binary on an ephemeral port in a
-// throwaway project and returns once it has printed its last startup line.
+// throwaway project with the agent hub turned on and returns once it has
+// printed its last startup line.
 func startServeProcess(t *testing.T, args ...string) *serveProcess {
 	t.Helper()
 	return startServeProcessWith(t, nil, args...)
 }
 
 // startServeProcessWith is startServeProcess with a setup step that runs on
-// the project and the home directory before the server starts.
+// the project and the home directory before the server starts. A setup step
+// that writes .lif.yml replaces the one that turns the hub on.
 func startServeProcessWith(t *testing.T, setup func(project, home string), args ...string) *serveProcess {
 	t.Helper()
 	project := t.TempDir()
@@ -93,6 +95,9 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 		if out, err := exec.Command("git", append([]string{"-C", project}, args...)...).CombinedOutput(); err != nil {
 			t.Skipf("git %s: %v\n%s", args[0], err, out)
 		}
+	}
+	if err := os.WriteFile(filepath.Join(project, ".lif.yml"), []byte("agent:\n  enabled: true\n"), 0644); err != nil {
+		t.Fatal(err)
 	}
 	home := t.TempDir()
 	if setup != nil {

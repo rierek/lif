@@ -52,7 +52,7 @@ lif:
 worktree:
     base_ref: main
 agent:
-    enabled: true
+    enabled: false      # true serves the agent hub in lif-serve
     default_mode: act
 server:
     port: 8080
@@ -78,7 +78,7 @@ server:
 | | `setup`, `run` | empty; `setup` is a shell command run in each new worktree (for example `pnpm install`). Both run with `sh -c` (on Windows, `setup` runs in PowerShell, as [task steps](tasks/) do, and `run` runs in the same PowerShell). Setup does not stop at the first failing command. Both are outside the [hook trust](hooks/#trust): read them in a cloned repository before you create a worktree or start a run in `lif-serve`. |
 | | `integrate` | `local` (or `pr`). `local` squash-merges in the local repository and hides the PR buttons; `pr` pushes the branch and opens a PR. |
 | | `fetch_timeout` | 10 seconds; 0 disables the fetch |
-| `agent` | `enabled` | true. `false` is files-only mode: `lif-serve` turns the whole hub off (worktrees, agent sessions, terminal, file changes, editor) and ignores worktrees that already exist; see [Files-only mode](../web-server/#files-only-mode). |
+| `agent` | `enabled` | false. `true` makes `lif-serve` serve the agent hub (agent chat, worktrees, terminal, file changes, editor). Unset or `false` is files-only mode: the hub is off and worktrees that already exist are ignored; see [Files-only mode](../web-server/#files-only-mode). |
 | | `default_mode` | `act` (or `plan`). `act` runs autonomously, `plan` is read-only. `yolo` is accepted as an alias for `act`; any other value falls back to `act`. |
 | | `default_effort` | empty = the tool's own default (`low`, `medium`, `high`, `max`) |
 | `server` | `port` | 8080 |

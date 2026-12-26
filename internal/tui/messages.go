@@ -477,14 +477,6 @@ func registerRepoCmd(repos []string, s config.Settings, slug string) tea.Cmd {
 	}
 }
 
-// lastRepoSavedMsg is setLastRepoCmd's outcome.
-type lastRepoSavedMsg struct{ err error }
-
-// setLastRepoCmd remembers dir as the repo to open next start.
-func setLastRepoCmd(dir string) tea.Cmd {
-	return func() tea.Msg { return lastRepoSavedMsg{err: config.SetLastRepo(dir)} }
-}
-
 // editorPreparedMsg is editInEditor's first hop: the temp file is written and
 // cmd is ready to be handed to tea.ExecProcess (or err says why not).
 type editorPreparedMsg struct {

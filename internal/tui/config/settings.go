@@ -1,9 +1,7 @@
 // Package config persists lif tui's TUI-wide configuration
-// (~/.config/lif/tui/config.yaml) and lightweight runtime state
-// (~/.config/lif/tui/state.json) -- ONE config directory for BOTH files
-// (E5 Task 5, bean bt-0l8c, design decision c), a deliberate deviation from
-// devd's split (~/.config/devd-cli/config.yaml vs. ~/.config/dd/state.json,
-// Port devd internal/config/{settings,state}.go).
+// (~/.config/lif/tui/config.yaml, E5 Task 5, bean bt-0l8c, design decision c),
+// a deliberate deviation from devd's ~/.config/devd-cli/config.yaml
+// (Port devd internal/config/settings.go).
 package config
 
 // settings.go — Port devd internal/config/settings.go, reduced to the
@@ -99,8 +97,8 @@ func DefaultSettings() Settings {
 	return Settings{Layout: LayoutSettings{TreeWidth: defTreeWidth}}
 }
 
-// configDir resolves ~/.config/lif/tui -- the ONE directory config.yaml
-// AND state.json (state.go) both live in (design decision c). Tests inject
+// configDir resolves ~/.config/lif/tui, the directory config.yaml lives in
+// (design decision c). Tests inject
 // a fake home via testhome.Set(t, t.TempDir()), which sets both $HOME and
 // %USERPROFILE% since os.UserHomeDir() reads one or the other depending on
 // the OS, so this needs no separate package-level override var (unlike
@@ -213,7 +211,7 @@ func SaveUserSettings(repos []string, editor, accent string, treeWidth int) erro
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(path, out, 0o644)
+	return writeFileAtomic(path, out)
 }
 
 // parseSettings decodes YAML into Settings (pure, FS-free -- testable).

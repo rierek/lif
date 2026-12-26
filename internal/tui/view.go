@@ -38,7 +38,7 @@ func breadcrumb(repo, title, globalHint string, width int) string {
 		left += theme.Chevron.Render(":") + " " + theme.Header.Render(title)
 	}
 	// D06 (design-spec.md §15 PF-16, bean bt-ntoz/bt-d8kc): globalHint
-	// arrives PRE-STYLED from renderBindings (Teal key / Subtext desc, no
+	// arrives PRE-STYLED from renderBindings (BindingKey / BindingDesc, no
 	// more ":") -- no outer Muted wash anymore. ANSI styles do not nest: an
 	// outer Style.Render's own trailing reset only wraps the string once,
 	// so any inner Reset (renderBindings emits one per key/desc span) would
@@ -64,7 +64,11 @@ func wrapText(s string, w int) string {
 	if w < 1 {
 		w = 1
 	}
-	return ansi.Hardwrap(ansi.Wordwrap(s, w, ""), w, true)
+	// A hint separator stays with the entry before it, so no wrapped line
+	// starts with it.
+	s = strings.ReplaceAll(s, " · ", nbsp+"· ")
+	s = ansi.Hardwrap(ansi.Wordwrap(s, w, ""), w, true)
+	return strings.ReplaceAll(s, nbsp+"·", " ·")
 }
 
 // statusBar renders footer Zone 4 (devd wireframe): the scroll indicator
@@ -83,13 +87,18 @@ func wrapText(s string, w int) string {
 // view and hit-test must agree on "is it there?" from the same expression.
 // I04: a failed data.Watch start (no live reload) must never degrade
 // silently -- it is the only tenant of this slot since bt-81f0 moved real
-// load failures to Toast.
+// load failures to Toast. A short terminal has no row for it: frameFooter
+// puts the notice in front of the footer line.
 func (m model) statusLine(width int) string {
 	indicator := ""
-	if m.watchUnavailable {
-		indicator = "watch unavailable — " + hk(keys.Refresh) + " for manual reload"
+	if m.watchUnavailable && !m.shortTerminal() {
+		indicator = watchNotice()
 	}
 	return statusBar(indicator, width)
+}
+
+func watchNotice() string {
+	return "watch unavailable — " + hk(keys.Refresh) + " for manual reload"
 }
 
 // statusLineHeight is the number of screen rows statusLine's result occupies
@@ -141,7 +150,7 @@ const nbsp = "\u00a0"
 // by " · " (D06, design-spec.md §15 PF-16, bean bt-ntoz/bt-d8kc Grilling-
 // Nachtrag, PO-Wortlaut "Taste in TEAL, Aktions-Wort grau (subtext), KEIN
 // ':' mehr — Farbtrennung ersetzt den Doppelpunkt"): key rendered
-// theme.BindingKey (Teal), description theme.BindingDesc (Subtext) --
+// theme.BindingKey, description theme.BindingDesc --
 // replaces the previous plain "key:desc" colon-joined, blanket-Dim-washed
 // rendering. This is the ONE shared render path for BOTH Header Zone 1
 // (globalBindings()) AND Footer Zone 3 (roadmapRepoLocalBindings/
@@ -188,6 +197,23 @@ func renderBindings(bs []keybind.Binding) string {
 // Hardwrap), so pre-styled input still wraps correctly across lines.
 func footer(hint string, width int) string {
 	return wrapText(hint, width)
+}
+
+// compactHeight is the terminal height below which the frames save rows.
+const compactHeight = 20
+
+func (m model) shortTerminal() bool { return m.height > 0 && m.height < compactHeight }
+
+// frameFooter is footer, cut to one line on a short terminal; `?` in the top
+// bar still lists every key.
+func (m model) frameFooter(hint string, width int) string {
+	if !m.shortTerminal() {
+		return footer(hint, width)
+	}
+	if m.watchUnavailable {
+		hint = theme.Accent.Render(watchNotice()) + " · " + hint
+	}
+	return truncate(hint, width)
 }
 
 // truncate ANSI-safely truncates s to w cells (never cuts an escape

@@ -28,12 +28,52 @@ func (l layoutMode) hasList() bool   { return l != layoutDetail }
 func (l layoutMode) hasDetail() bool { return l == layoutFilterDetail || l == layoutDetail }
 func (l layoutMode) hasFilter() bool { return l == layoutFilter || l == layoutFilterDetail }
 
-// filterRows is the height the filter bar takes in the current layout.
-func (m model) filterRows() int {
-	if m.view != viewWaves && m.layout.hasFilter() {
-		return filterBarHeight
+const (
+	// filterBarMinHeight is the terminal height from which the filter bar
+	// still leaves room for three list rows.
+	filterBarMinHeight = 15
+	// filterBarMinWidth is the terminal width from which the five fields
+	// stand side by side: dropdownBox is at least 8 cells wide.
+	filterBarMinWidth = 5*8 + 4*detailBoxFormGap + 2
+)
+
+// filterBarShown reports whether the frame draws the filter bar: the layout
+// has one, and the terminal is large enough or the bar has the focus. The
+// filter fields stay in the focus ring either way, so the focus is never on a
+// hidden field.
+func (m model) filterBarShown() bool {
+	fits := (m.height <= 0 || m.height >= filterBarMinHeight) && (m.width <= 0 || m.width >= filterBarMinWidth)
+	return m.view != viewWaves && m.layout.hasFilter() && (m.filterFocus || fits)
+}
+
+// filterBarFields is the range of filterFields the bar draws: all of them, or
+// only the focused one where they do not stand side by side.
+func (m model) filterBarFields() (first, end int) {
+	if m.width > 0 && m.width < filterBarMinWidth {
+		return m.filterField, m.filterField + 1
 	}
-	return 0
+	return 0, len(filterFields)
+}
+
+// filterBarCompact reports whether the focused bar is one line: below
+// filterBarMinHeight the boxed bar would leave no list row.
+func (m model) filterBarCompact() bool {
+	return m.filterFocus && m.height > 0 && m.height < filterBarMinHeight
+}
+
+// searchLineHidden reports whether the compact bar also takes the search
+// line's row. The bar shows the filters itself then.
+func (m model) searchLineHidden() bool { return m.filterBarCompact() && !m.searchActive }
+
+// filterRows is the height the filter bar takes in the current frame.
+func (m model) filterRows() int {
+	switch {
+	case !m.filterBarShown():
+		return 0
+	case m.filterBarCompact():
+		return 1
+	}
+	return filterBarHeight
 }
 
 // setLayout switches the layout and moves focus into a region the new layout

@@ -39,6 +39,9 @@ func glowRender(md string, width int) string {
 		w = 80
 	}
 	style := "dark"
+	if theme.Light {
+		style = "light"
+	}
 	if lipgloss.ColorProfile() == termenv.Ascii {
 		style = "notty"
 	}
@@ -60,7 +63,7 @@ func glowRender(md string, width int) string {
 // placeholder for an empty body -- digit-jump 2 must always show something.
 func bodySectionBody(b *item.Item, bodyW int) string {
 	if strings.TrimSpace(b.Body) == "" {
-		return theme.Dim.Render("(no body)")
+		return theme.Muted.Render("(no body)")
 	}
 	return glowRender(b.Body, bodyW)
 }

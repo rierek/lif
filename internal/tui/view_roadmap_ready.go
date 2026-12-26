@@ -38,9 +38,8 @@ package tui
 
 import (
 	"github.com/rierek/lif/pkg/item"
-	"sort"
+	"slices"
 	"strings"
-	"time"
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
@@ -101,8 +100,8 @@ func readySortDisplayLabel(mode string) string {
 }
 
 // readyVisible returns the items of m.readyIDs (the `lif list --ready` set,
-// Store.Ready) in canonical order (data.SortBeans, ID as the stable
-// tie-break), narrowed by the SAME shared search+facet predicate the Tree
+// Store.Ready) in canonical order (data.SortBeans, ending on the ID),
+// narrowed by the SAME shared search+facet predicate the Tree
 // uses (m.beanMatches, Task 3/4), then ordered per the active Sort-Toggle
 // mode (sortReady).
 func (m model) readyVisible() []*item.Item {
@@ -115,42 +114,18 @@ func (m model) readyVisible() []*item.Item {
 			out = append(out, b)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	data.SortBeans(out)
 	sortReady(out, m.readySort)
 	return out
 }
 
-// sortReady re-orders beans in place per mode -- "" leaves the canonical
-// (Status -> Priority -> Type -> Title) order readyVisible built untouched.
-// data.StatusRank/PriorityRank (E2 Task 1) back the status/priority modes;
-// created/updated compare CreatedAt/UpdatedAt via afterOrLast (nil-safe).
+// sortReady re-orders beans in place per mode, a pkg/item sort key (priority,
+// created, updated, status) applied stably on top of the canonical order
+// readyVisible built -- "" leaves that order untouched.
 func sortReady(beans []*item.Item, mode string) {
-	switch mode {
-	case "priority":
-		sort.SliceStable(beans, func(i, j int) bool {
-			return data.PriorityRank(beans[i].Priority) < data.PriorityRank(beans[j].Priority)
-		})
-	case "created":
-		sort.SliceStable(beans, func(i, j int) bool { return afterOrLast(beans[i].CreatedAt, beans[j].CreatedAt) })
-	case "updated":
-		sort.SliceStable(beans, func(i, j int) bool { return afterOrLast(beans[i].UpdatedAt, beans[j].UpdatedAt) })
-	case "status":
-		sort.SliceStable(beans, func(i, j int) bool {
-			return data.StatusRank(beans[i].Status) < data.StatusRank(beans[j].Status)
-		})
-	} // "" -- leave the canonical order in place
-}
-
-// afterOrLast orders newest-first; nil timestamps sort last, never panics.
-func afterOrLast(a, b *time.Time) bool {
-	if a == nil {
-		return false
+	if mode != "" {
+		slices.SortStableFunc(beans, data.Comparator(mode))
 	}
-	if b == nil {
-		return true
-	}
-	return a.After(*b)
 }
 
 // readySelected returns the bean under readyList's cursor, or nil for an
@@ -190,8 +165,11 @@ func readyRowParts(b *item.Item, slug string) (head, title string) {
 
 // readyRowLines renders one Ready/flat row as one or more terminal lines,
 // hanging-indented to the title column (treeRowLines' counterpart).
-func readyRowLines(b *item.Item, slug string, width int) []string {
+func readyRowLines(b *item.Item, slug string, width int, oneLine bool) []string {
 	head, title := readyRowParts(b, slug)
+	if oneLine {
+		return []string{truncate(head+title, width)}
+	}
 	return hangingWrap(head, lipgloss.Width(head), title, width)
 }
 
@@ -201,6 +179,9 @@ func readyRowLines(b *item.Item, slug string, width int) []string {
 // focus instead. Windowed around the cursor via the EXISTING windowAround
 // (E1 Task 8) -- no new fenestration mechanism (plan Port-Referenzen).
 func (m model) readyRows(vis []*item.Item, focused bool, bodyH, width int) []string {
+	if len(vis) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.readyBlocks(vis, focused, width), bodyH, m.readyList.cursor)
 	return rows
 }
@@ -227,7 +208,7 @@ func (m model) flatListBlocks(vis []*item.Item, width int) [][]string {
 		slug := m.beanIDPrefix()
 		blocks := make([][]string, len(vis))
 		for i, b := range vis {
-			blocks[i] = readyRowLines(b, slug, width)
+			blocks[i] = readyRowLines(b, slug, width, m.shortTerminal())
 		}
 		return blocks
 	}
@@ -235,7 +216,7 @@ func (m model) flatListBlocks(vis []*item.Item, width int) [][]string {
 	for i, b := range vis {
 		flat[i] = ui.FlatItem{Item: b, IsLast: true}
 	}
-	return ui.TreeBlocks(ui.RowsFromFlatItems(flat), width, false, data.ActiveConfig())
+	return ui.TreeBlocks(ui.RowsFromFlatItems(flat), width, false, m.shortTerminal(), data.ActiveConfig())
 }
 
 // renderReadyDetailPane renders the Detail box-form for the Ready's
@@ -251,6 +232,16 @@ func (m model) renderReadyDetailPane(vis []*item.Item, w, h int, focused bool) s
 	return m.renderBeanDetailBox(b, w, h, focused)
 }
 
+// readyHeadRows are the rows above the Ready rows: the search line with the
+// sort mode as a muted suffix (D02), or none while the compact filter bar
+// takes its row.
+func (m model) readyHeadRows(width int) []string {
+	if m.searchLineHidden() {
+		return nil
+	}
+	return []string{m.treeSearchLine(width, "sort "+readySortDisplayLabel(m.readySort))}
+}
+
 // readyChrome builds viewReady's own head/localKeys strings -- factored
 // out (E5 Task 4, bean bt-mne6) so readyClickRow (mouse.go) can
 // reconstruct this view's IDENTICAL geometry via clickPaneGeometry without a
@@ -259,7 +250,7 @@ func (m model) renderReadyDetailPane(vis []*item.Item, w, h int, focused bool) s
 // rationale, view_roadmap_repo.go).
 func (m model) readyChrome(innerW int) (head, localKeys string) {
 	head = breadcrumb(m.repoLabel(), "Ready", renderBindings(globalBindings()), innerW)
-	localKeys = footer(m.contextualLocalHint(m.footerBindings()), innerW)
+	localKeys = m.frameFooter(m.contextualLocalHint(m.footerBindings()), innerW)
 	return
 }
 
@@ -295,7 +286,7 @@ func (m model) viewReady() string {
 	// Roadmap facet filter (readyVisible -> beanMatches), so the bar shows in
 	// the filter layouts.
 	var filterBarRow string
-	if m.layout.hasFilter() {
+	if m.filterBarShown() {
 		filterBarRow = m.filterBar(innerW)
 		bodyH -= lipgloss.Height(filterBarRow)
 		if bodyH < 1 {
@@ -307,16 +298,8 @@ func (m model) viewReady() string {
 	if m.layout == layoutDetail {
 		body = m.renderReadyDetailPane(vis, rw, bodyH, true) // Detail alone at full width
 	} else {
-		// Same 1-header-row budget trade as the Tree's search head (Task 3):
-		// the search/filter summary line costs 1 line of the list pane's bodyH
-		// content budget, so the actual rows window to bodyH-1 (PF-10, bean
-		// bt-uyzf, widened from bodyH-3 now that renderPane no longer reserves
-		// its own title+separator lines).
-		// D02 (design-spec.md §15 PF-16, bean bt-ntoz/bt-d8kc): the Ready-Sort-
-		// Indicator -- a dezent (theme.Muted) suffix on the search line showing
-		// the active Sort-Toggle mode.
-		searchLine := m.treeSearchLine(lw-2, "sort "+readySortDisplayLabel(m.readySort))
-		rows := append([]string{searchLine}, m.readyRows(vis, m.listFocus(), bodyH-1, lw-2)...)
+		head := m.readyHeadRows(lw - 2)
+		rows := append(head, m.readyRows(vis, m.listFocus(), bodyH-len(head), lw-2)...)
 		listBox := renderPane(pane{rows: rows}, lw, bodyH, m.listFocus())
 		body = listBox
 		if rw > 0 {
@@ -441,7 +424,8 @@ func readyClickRow(m model, vis []*item.Item, msg tea.MouseMsg) (idx int, ok boo
 	if msg.X < originX || msg.X >= originX+lw {
 		return 0, false
 	}
-	clickRow := msg.Y - originY - 1 // row 0 is the search/facet head line, never a target
+	headRows := len(m.readyHeadRows(lw - 2))
+	clickRow := msg.Y - originY - headRows // the head line is never a target
 	if clickRow < 0 {
 		return 0, false
 	}
@@ -449,6 +433,6 @@ func readyClickRow(m model, vis []*item.Item, msg tea.MouseMsg) (idx int, ok boo
 	// bean bt-f68z: Ready titles wrap too, so the clicked LINE is resolved
 	// through the same blockWindow the renderer used instead of by dividing
 	// screen rows by one.
-	_, rowElem := blockWindow(m.readyBlocks(vis, m.listFocus(), lw-2), bodyH-1, m.readyList.cursor)
+	_, rowElem := blockWindow(m.readyBlocks(vis, m.listFocus(), lw-2), bodyH-headRows, m.readyList.cursor)
 	return blockWindowElemAt(rowElem, clickRow)
 }

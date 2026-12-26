@@ -29,7 +29,7 @@ func cliRoadmapLines(items []*item.Item, width int) []string {
 	cfg := data.ActiveConfig()
 	rows := ui.RoadmapRows(roadmap.Build(cfg, items, true, nil, nil))
 	var out []string
-	for _, b := range ui.TreeBlocks(rows, width, false, cfg) {
+	for _, b := range ui.TreeBlocks(rows, width, false, false, cfg) {
 		for _, l := range b {
 			out = append(out, strings.TrimRight(ansi.Strip(l), " "))
 		}
@@ -148,7 +148,7 @@ func TestSplitLayoutKeepsCompactRows(t *testing.T) {
 	var want []string
 	for _, n := range nodes {
 		if n.id == "tk-2" {
-			for _, l := range treeRowLines(n, m.beanIDPrefix(), w-1) {
+			for _, l := range treeRowLines(n, m.beanIDPrefix(), w-1, false) {
 				want = append(want, strings.TrimRight(ansi.Strip(l), " "))
 			}
 		}

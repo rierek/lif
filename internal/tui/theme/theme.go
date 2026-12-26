@@ -9,6 +9,7 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/lipgloss"
 
@@ -52,16 +53,13 @@ var (
 	Overlay lipgloss.Color // Input-/Feld-Border
 	Surface lipgloss.Color
 	Base    lipgloss.Color // App-/Body-Hintergrund
-)
 
-// Hint = Hinweis/Erklärung (Labels, Sub-Label, Shortcuts, Placeholder, inaktive
-// Tabs). Zwei-Klassen-Text-Regel: muted ggü. echter Info. Bewusst ≠ Overlay
-// (Feld-Border). Fest, folgt dem Theme nicht.
-// Select = Interaktions-/Auswahl-Signal (aktiver Auswahl-Button), Latte-Peach.
-// Bewusst ≠ Peach (struktureller Akzent). Fest, folgt dem Theme nicht.
-const (
-	Hint   = lipgloss.Color("#7c7c7c")
-	Select = lipgloss.Color("#fe640b")
+	// Hint = Hinweis/Erklärung (Labels, Sub-Label, Shortcuts, Placeholder,
+	// inaktive Tabs). subtext1, weil subtext0 in Latte unter 4.5:1 liegt.
+	Hint lipgloss.Color
+
+	// Light reports a light flavour (latte) for renderers with own colours.
+	Light bool
 )
 
 // Styles built from the palette above; rebuildStyles refreshes them.
@@ -73,7 +71,8 @@ var (
 	Accent         = lipgloss.NewStyle()
 
 	// BindingKey/BindingDesc render a keybinding hint's key/description
-	// halves (renderBindings in view.go): key Teal, description Subtext.
+	// halves (renderBindings in view.go): key Teal (Mauve in a light flavour),
+	// description Hint.
 	// Deliberately their own pair, not HeaderInactive (separate decision).
 	BindingKey  = lipgloss.NewStyle()
 	BindingDesc = lipgloss.NewStyle()
@@ -90,6 +89,8 @@ var (
 	PageDotOn  = lipgloss.NewStyle()
 	PageDotOff = lipgloss.NewStyle()
 	Defined    = lipgloss.NewStyle()
+	// Error = inline error text and the delete warning.
+	Error = lipgloss.NewStyle()
 )
 
 func init() { Apply(ui.DefaultTheme()) }
@@ -101,11 +102,12 @@ func Apply(t ui.Theme) {
 		&Rosewater: "rosewater", &Flamingo: "flamingo", &Pink: "pink", &Mauve: "mauve",
 		&Red: "red", &Maroon: "maroon", &Peach: "peach", &Yellow: "yellow",
 		&Green: "green", &Teal: "teal", &Sky: "sky", &Sapphire: "sapphire",
-		&Blue: "blue", &Lavender: "lavender", &Text: "text", &Subtext: "subtext0",
+		&Blue: "blue", &Lavender: "lavender", &Text: "text", &Subtext: "subtext0", &Hint: "subtext1",
 		&Overlay: "overlay1", &Surface: "surface1", &Base: "base",
 	} {
 		*c = lipgloss.Color(t.Hex(tone))
 	}
+	Light = t.Name == "latte"
 	rebuildStyles()
 }
 
@@ -115,13 +117,17 @@ func rebuildStyles() {
 	Key = lipgloss.NewStyle().Foreground(Sapphire)
 	Accent = lipgloss.NewStyle().Foreground(Lavender) // no default type carries Lavender; Mauve is the milestone colour (beans-70ba)
 	BindingKey = lipgloss.NewStyle().Foreground(Teal)
-	BindingDesc = lipgloss.NewStyle().Foreground(Subtext)
+	if Light { // latte's teal stays below 4.5:1 on the base
+		BindingKey = BindingKey.Foreground(Mauve)
+	}
+	BindingDesc = lipgloss.NewStyle().Foreground(Hint)
 	Dim = lipgloss.NewStyle().Foreground(Overlay)
 	Muted = lipgloss.NewStyle().Foreground(Hint)
 	Chevron = lipgloss.NewStyle().Foreground(Peach)
 	PageDotOn = lipgloss.NewStyle().Foreground(Subtext)
 	PageDotOff = lipgloss.NewStyle().Foreground(Surface)
 	Defined = lipgloss.NewStyle().Foreground(Green)
+	Error = lipgloss.NewStyle().Foreground(Red)
 }
 
 // accentHexRe validates SetAccent's own input independently of any caller
@@ -229,12 +235,17 @@ var priorityGlyphASCII = map[string]string{
 	"deferred": ">",
 }
 
-// priorityIconGlyph wählt den Priority-Glyph: ASCII-Tabelle im ASCII-Modus,
-// sonst das Symbol der Config. Leer oder unbekannt → fallbackGlyph.
+// priorityIconGlyph wählt den Priority-Glyph: Symbol der Config, im
+// ASCII-Modus die ASCII-Tabelle. Eine eigene Priorität behält dort ihr Symbol,
+// wenn es ASCII ist. Ohne Glyph → fallbackGlyph.
 func priorityIconGlyph(p string) string {
 	g := ui.GetPrioritySymbol(p)
 	if asciiIcons() {
-		g = priorityGlyphASCII[p]
+		if a, ok := priorityGlyphASCII[p]; ok {
+			g = a
+		} else if utf8.RuneCountInString(g) != len(g) {
+			g = ""
+		}
 	}
 	if g == "" {
 		return fallbackGlyph()

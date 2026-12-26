@@ -28,7 +28,7 @@ import { Stack } from '@/components/ui/stack';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
-import { NEW, reopens } from '@/lib/form-copy';
+import { isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { lazyPart } from '@/lib/lazy-part';
@@ -293,8 +293,8 @@ export function ItemsPage() {
   const loaded = useStoreLoaded();
   useEffect(() => {
     if (!loaded) return;
-    const id = sheet.creating ? NEW : top !== null && all.has(top) ? top : null;
-    if (reopens(id) && id !== NEW) setEditing(id);
+    const id = sheet.creating ? newId(search.parent) : top !== null && all.has(top) ? top : null;
+    if (reopens(id) && !isNew(id!)) setEditing(id);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows
   /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
   const edit = (id: string, from?: number) => {

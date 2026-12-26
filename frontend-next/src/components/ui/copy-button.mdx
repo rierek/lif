@@ -30,8 +30,8 @@ flowchart LR
   Button --> CopyButton
   FindingRow["FindingRow (Molecule)"]
   CopyButton --> FindingRow
-  FormCopyNotice["FormCopyNotice (Page)"]
-  CopyButton -->|"what=text, label=Copy text, size=default"| FormCopyNotice
+  FormCopyTold["FormCopyTold (Page)"]
+  CopyButton -->|"what=text, label=Copy text, size=default"| FormCopyTold
   ItemMeta["ItemMeta (Molecule)"]
   CopyButton -->|"what=the id"| ItemMeta
   ItemSideSheet["ItemSideSheet (Organism)"]

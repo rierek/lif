@@ -110,7 +110,7 @@ export default function ItemCreate({ sheet, state, page: { view, containers, hid
   const session = useItemCreate({ preset: parent, start, onCreated: created, onClose: close });
   /** A new start of the open form, with what it replaces in this history entry: Back never walks through old forms. */
   const take = (what: NewItemStart, parent?: string) =>
-    session.replace(what, () => {
+    session.replace(what, parent, () => {
       setStart(what);
       void router.navigate({ to: '.', search: (prev) => ({ ...prev, parent }), replace: true, state: { ...history.location.state, newItem: what } as HistoryState });
     });
@@ -185,7 +185,7 @@ export default function ItemCreate({ sheet, state, page: { view, containers, hid
               )
             }
             bannerFocus={session.attention}
-            facts={{ signedOut, connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
+            facts={{ restored: session.restored, signedOut, connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
             onShowMessage={session.showMessage}
             edge={docked ? 'docked' : 'edge'}
             onSubmit={session.submit}

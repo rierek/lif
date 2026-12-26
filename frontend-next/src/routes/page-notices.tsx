@@ -1,15 +1,24 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
-import { dropOpenCopies, useWaitingCopy } from '@/lib/form-copy';
+import { keepCopies, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
 import { lazyPart } from '@/lib/lazy-part';
-import { discardUnsaved, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
+import { discardUnsaved, hasBoxText, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
 const CopyNotice = lazyPart(() => import('@/routes/form-copy-notice').then((m) => m.FormCopyNotice));
 
 const HINT_KEY = 'lif.install-hint';
 /** How often a signed-out page looks whether the typed text is gone. */
 const LOOK_MS = 500;
+
+/** Whether all typed text comes back after a reload: the copies are written now, and no box without one holds any. */
+const covered = () => !hasBoxText() && keepCopies();
+/** Goes where the text comes back from: its copy is written first, and the browser asks nothing. */
+const leave = () => {
+  keepCopies();
+  discardUnsaved();
+  location.reload();
+};
 
 /** Whether this is an iPhone browser that was not asked before. `standalone` exists on iOS only; it is `true` in the installed app. */
 function wantsInstallHint(): boolean {
@@ -25,13 +34,14 @@ function wantsInstallHint(): boolean {
 
 /**
  * The one notice of the app, the first that applies: signed out (with nothing typed the page reloads into the sign-in page at
- * once), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
+ * once, and with text that has a copy it goes on the button), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
  */
 export function PageNotices({ phone }: { phone: boolean }) {
   const { signedOut, newer } = usePageStatus();
   const unsaved = useWaitingCopy();
+  const waiting = useWaitingCount();
   /** Signed out and still here: with text to lose, or because a reload did not help. */
-  const [stays, setStays] = useState<'text' | 'braked'>();
+  const [stays, setStays] = useState<'text' | 'kept' | 'braked'>();
   /** The reload that was asked for while text is unsaved; the notice then asks whether to drop it. */
   const [asked, setAsked] = useState(false);
   const [later, setLater] = useState<string>();
@@ -64,7 +74,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
     if (!signedOut) return setStays(undefined);
     // Looked at again and again: a form that is saved or dropped leaves no reason to keep the items on screen.
     const look = () => {
-      if (hasUnsaved()) setStays('text');
+      if (hasUnsaved()) setStays(covered() ? 'kept' : 'text');
       else if (reloadSignedOut()) clearInterval(timer);
       else setStays('braked');
     };
@@ -73,8 +83,8 @@ export function PageNotices({ phone }: { phone: boolean }) {
     return () => clearInterval(timer);
   }, [signedOut]);
 
-  /** iOS asks nothing before a reload, so the app asks. */
-  const reload = () => (hasUnsaved() ? setAsked(true) : location.reload());
+  /** iOS asks nothing before a reload, so the app asks about text that a reload would lose. */
+  const reload = () => (!hasUnsaved() ? location.reload() : covered() ? leave() : setAsked(true));
   const dismiss = () => {
     setHint(false);
     try {
@@ -104,11 +114,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
             </Button>
             <Button
               appearance="danger"
-              onClick={() => {
-                discardUnsaved();
-                dropOpenCopies();
-                location.reload();
-              }}
+              onClick={leave}
             >
               Discard
             </Button>
@@ -122,14 +128,14 @@ export function PageNotices({ phone }: { phone: boolean }) {
   if (signedOut) {
     return stays ? (
       <PageNotice key="signed-out" danger role="alert" actions={<Button ref={refocus} appearance="primary" onClick={reload}>Sign in</Button>}>
-        {stays === 'text' ? 'This device is signed out. Copy your text, then sign in.' : 'This device is signed out.'}
+        {stays === 'text' ? 'This device is signed out. Copy your text, then sign in.' : stays === 'kept' ? 'This device is signed out. Your text is kept.' : 'This device is signed out.'}
       </PageNotice>
     ) : null;
   }
   if (unsaved !== null) {
     return (
       <Suspense fallback={null}>
-        <CopyNotice key={unsaved} id={unsaved} />
+        <CopyNotice key={unsaved} id={unsaved} more={waiting - 1} />
       </Suspense>
     );
   }

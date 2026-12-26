@@ -311,7 +311,7 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
               }
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ signedOut, reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, inPart: edit.inPart, refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ restored: edit.restored, signedOut, reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, inPart: edit.inPart, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}

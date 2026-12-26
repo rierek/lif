@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { extraRows, type ExtraRow } from '@/components/item-edit/extra-keys-model';
 import type { CreateItemInput, ItemRowFragment } from '@/graphql/writes/generated';
-import { NEW, type NewCopy, readCopy, useFormCopy } from '@/lib/form-copy';
+import { newId, type NewCopy, readCopy, useFormCopy } from '@/lib/form-copy';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
 import type { ItemPatch } from '@/lib/live-store';
 import { NoAnswerError } from '@/lib/mutate';
@@ -11,7 +11,6 @@ import { addNotice } from '@/lib/notices';
 import { mergePatch, without, withoutExtraKey } from '@/lib/patch-merge';
 import { refusedField } from '@/lib/refusal';
 import { formOf, useHeldNavigation } from '@/lib/use-held-navigation';
-import { RESTORED } from '@/lib/use-item-edit';
 import { useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -24,6 +23,10 @@ function typedOnly(patch: ItemPatch, standard: Partial<ItemPatch>): ItemPatch {
 
 /** What a start carries counts as typed. */
 const typedBy = ({ title, type }: NewItemStart): ItemPatch => ({ ...(title && { title }), ...(type && { type }) });
+
+/** What the last create sent: its title, the form then, and what tells the items that were there before. */
+type Sent = { title: string; form: string; before: { has: (id: string) => boolean } };
+const sentBy = (copy: NewCopy | undefined): Sent => ({ title: copy?.sent?.title ?? '', form: '', before: new Set(copy?.sent?.before) });
 
 type Options = {
   /** The parent the URL preselects. */
@@ -45,10 +48,9 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const workflow = useWorkflow();
   const { rows } = useSnapshot();
   // What a form of this parent held when the page ended.
-  const [stored] = useState(() => {
-    const copy = readCopy<NewCopy>(NEW);
-    return copy && copy.parent === preset ? copy : undefined;
-  });
+  const slot = newId(preset);
+  const [stored] = useState(() => readCopy<NewCopy>(slot));
+  const [restored, setRestored] = useState(stored !== undefined);
   const [patch, setPatch] = useState<ItemPatch>(() => stored?.patch ?? typedBy(start));
   const [another, setAnother] = useState(() => start.previous !== undefined);
   // A create of this start failed: the line about the item before goes, so that it is not read as this one, until the next start.
@@ -57,8 +59,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const [added, setAdded] = useState<readonly string[]>(stored?.added ?? []);
   const [sending, setSending] = useState(false);
   // A create that ran when the page ended had no answer here.
-  const [error, setError] = useState<string | null>(stored?.sending ? NO_ANSWER : null);
-  const [unanswered, setUnanswered] = useState(stored?.sending ?? false);
+  const [error, setError] = useState<string | null>(stored?.sent ? NO_ANSWER : null);
+  const [unanswered, setUnanswered] = useState(stored?.sent !== undefined);
   const [attention, setAttention] = useState(0);
   const [asked, setAsked] = useState<'form' | 'unanswered' | null>(null);
   const [parentProblem, setParentProblem] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   const pending = useRef<(() => void) | null>(null);
 
   // What the last create sent, and the rows as they were then: after a lost answer the form looks for the item among the new ones.
-  const sent = useRef(stored?.sending ? { title: (stored.patch.title ?? '').trim(), form: '', before: new Map() as typeof rows } : { title: '', form: '', before: rows });
+  const sent = useRef<Sent>(sentBy(stored));
   const made = unanswered ? Array.from(rows.values()).find((row) => row.title === sent.current.title && !sent.current.before.has(row.id))?.id : undefined;
 
   // A parent that cannot hold the default type gives the form the first type it can hold.
@@ -105,14 +107,11 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
 
   const dirty = Object.keys(patch).length > 0 || prefix.trim() !== '' || added.length > 0;
   const running = useRef<Promise<boolean> | null>(null);
-  const copy = useFormCopy<NewCopy>(NEW, true, dirty || sending, () => ({ patch, prefix, added, parent: preset, start, sending }));
-  const told = useRef(false);
-  useEffect(() => {
-    if (!stored || told.current) return;
-    told.current = true;
-    copy.read();
-    addNotice(RESTORED);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the form mounts
+  const copy = useFormCopy<NewCopy>(slot, true, dirty || sending, () => {
+    const { title, before } = sent.current;
+    const same = sending || unanswered ? { title, before: Array.from(rows.values()).filter((row) => row.title === title && before.has(row.id)).map((row) => row.id) } : undefined;
+    return { patch, prefix, added, parent: preset, start, sent: same };
+  });
   // The form is over (created, discarded or left): nothing holds a step any more, and a late answer goes to the message region.
   const over = useRef(false);
   const holding = useRef(false);
@@ -223,22 +222,26 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
   };
 
   /** The form starts anew with the values of `start`; what was typed goes. */
-  const restart = (start: NewItemStart) => {
+  const restart = (start: NewItemStart, parent: string | undefined) => {
     copy.drop();
+    // What waits for this parent comes back instead of being written over.
+    const next = readCopy<NewCopy>(newId(parent));
+    setRestored(next !== undefined);
+    sent.current = sentBy(next);
     round.current++;
     pending.current = null;
     running.current = null;
     over.current = false;
     holding.current = false;
-    setPatch(typedBy(start));
+    setPatch(next?.patch ?? typedBy(start));
     // A start from outside opens the form with the box off.
     if (!start.previous) setAnother(false);
-    setPrefix('');
-    setAdded([]);
+    setPrefix(next?.prefix ?? '');
+    setAdded(next?.added ?? []);
     setSending(false);
-    setError(null);
+    setError(next?.sent ? NO_ANSWER : null);
     setFailed(false);
-    setUnanswered(false);
+    setUnanswered(next?.sent !== undefined);
     setAsked(null);
   };
 
@@ -260,6 +263,8 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
       setPrefix(next);
     },
     dirty,
+    /** The form holds what it held when the page ended. */
+    restored,
     /** After a lost answer: the item of that title that has reached the list since. */
     made,
     /** The form is over: nothing holds the step the host takes next. */
@@ -281,9 +286,9 @@ export function useItemCreate({ preset, start, onCreated, onClose, fetchIds = fe
      * A new start for the open form: at once while nothing is typed, else after "Discard changes?" (or "Leave without the answer?").
      * `apply` puts the rest of it, the parent and the name, where the host holds them.
      */
-    replace: (start: NewItemStart, apply: () => void) => {
+    replace: (start: NewItemStart, parent: string | undefined, apply: () => void) => {
       const go = () => {
-        restart(start);
+        restart(start, parent);
         apply();
       };
       if (over.current || !(dirty || running.current)) return go();

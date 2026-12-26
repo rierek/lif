@@ -28,8 +28,8 @@ flowchart LR
   Button -->|"appearance=danger"| DiscardChangesDialog
   Text["Text (Atom)"]
   Text -->|"variant=body"| DiscardChangesDialog
-  FormCopyNotice["FormCopyNotice (Page)"]
-  DiscardChangesDialog -->|"open=true"| FormCopyNotice
+  FormCopyTold["FormCopyTold (Page)"]
+  DiscardChangesDialog -->|"open=true, stored=true"| FormCopyTold
   ItemCreate["ItemCreate (Page)"]
   DiscardChangesDialog -->|"open=true, creates=true"| ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]

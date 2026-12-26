@@ -229,12 +229,29 @@ test('a server without a token says that it answers only on this computer', asyn
   await expect(page.getByRole('link', { name: 'Remote access' })).toBeVisible();
 });
 
+test('Sign out removes every copy of typed text', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed before');
+  const phone = await server.phone(browser, `/items?item=${id}`);
+  const app = new App(phone, server.app);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed before, private');
+  phone.once('dialog', (dialog) => void dialog.accept());
+  await phone.goto(`${server.app}/devices`);
+  const copies = () => phone.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')));
+  expect(await copies()).toHaveLength(1);
+  await phone.getByRole('button', { name: 'Sign out' }).click();
+  await phone.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+  await expect(signInPage(phone)).toBeVisible();
+  expect(await copies()).toEqual([]);
+});
+
 test.describe('signed out', () => {
   const removePhone = async (server: Server) => {
     const { devices } = await (await server.call('GET', '/api/devices')).json();
     await server.call('DELETE', `/api/devices/${devices[0].id}`);
   };
   const TEXT = 'This device is signed out. Copy your text, then sign in.';
+  const KEPT = 'This device is signed out. Your text is kept.';
 
   /** A phone with a changed title in the open form, then removed: the notice stands and the text stays. */
   async function typedAndRemoved(server: Server, browser: Browser, id: string) {
@@ -243,7 +260,7 @@ test.describe('signed out', () => {
     await app.edit.pencil().click();
     await app.edit.title().fill('Half typed, and more');
     await removePhone(server);
-    const notice = phone.getByRole('alert').filter({ hasText: TEXT });
+    const notice = phone.getByRole('alert').filter({ hasText: KEPT });
     await expect(notice).toBeVisible();
     await expect(app.edit.title()).toHaveValue('Half typed, and more');
     return { phone, app, notice };
@@ -258,7 +275,7 @@ test.describe('signed out', () => {
     await expect(phone.getByText('Seen on the phone')).toHaveCount(0);
   });
 
-  test('with unsaved text the page stays; Sign in asks in the notice, then returns to the item', async ({ server, lif, browser }) => {
+  test('with text that has a copy, Sign in goes at once and the same item and form come back', async ({ server, lif, browser }) => {
     const id = await lif.create('Half typed');
     const { phone, app, notice } = await typedAndRemoved(server, browser, id);
     // One message: no paused-changes line and no connection state beside the notice.
@@ -268,19 +285,17 @@ test.describe('signed out', () => {
     const drawerEnd = await phone.getByRole('dialog').evaluate((node) => node.getBoundingClientRect().bottom);
     expect(drawerEnd).toBeLessThanOrEqual((await notice.boundingBox())!.y);
 
+    // Neither the app nor the browser asks anything.
+    const asked: string[] = [];
+    phone.on('dialog', (dialog) => void (asked.push(dialog.type()), dialog.dismiss()));
     await notice.getByRole('button', { name: 'Sign in' }).click();
-    const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and sign in?' });
-    await expect(phone.getByText(TEXT)).toHaveCount(0);
-    await expect(question.getByRole('button', { name: 'Keep editing' })).toBeFocused();
-    await question.getByRole('button', { name: 'Keep editing' }).click();
-    await expect(notice.getByRole('button', { name: 'Sign in' })).toBeFocused();
-    await expect(app.edit.title()).toHaveValue('Half typed, and more');
-    await notice.getByRole('button', { name: 'Sign in' }).click();
-    await question.getByRole('button', { name: 'Discard' }).click();
     await expect(signInPage(phone)).toBeVisible();
+    expect(asked).toEqual([]);
     const { code } = await (await server.call('POST', '/api/pairing-code')).json();
     await signIn(phone, code);
     await expect(phone).toHaveURL(`${server.app}/items?item=${id}`);
+    await expect(app.edit.title()).toHaveValue('Half typed, and more');
+    await expect(app.edit.form().getByText('Your unsaved text is back. Not saved.')).toBeVisible();
   });
 
   test('once the form is discarded the page reloads by itself', async ({ server, lif, browser }) => {
@@ -303,7 +318,13 @@ test.describe('signed out', () => {
       await expect(notice).toBeVisible();
       await expect(phone.getByRole('textbox', { name: field })).toHaveValue('What was done');
       await notice.getByRole('button', { name: 'Sign in' }).click();
-      await phone.getByRole('button', { name: 'Discard' }).click();
+      const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and sign in?' });
+      await expect(phone.getByText(TEXT)).toHaveCount(0);
+      await expect(question.getByRole('button', { name: 'Keep editing' })).toBeFocused();
+      await question.getByRole('button', { name: 'Keep editing' }).click();
+      await expect(notice.getByRole('button', { name: 'Sign in' })).toBeFocused();
+      await notice.getByRole('button', { name: 'Sign in' }).click();
+      await question.getByRole('button', { name: 'Discard' }).click();
       await expect(signInPage(phone)).toBeVisible();
     });
   }
@@ -376,12 +397,33 @@ test('a new server version is offered after the socket starts again; Later hides
   await expect(notice).toHaveCount(0);
 });
 
+test('Reload of a new version goes at once where the form text has a copy, and the text is back', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed over');
+  const phone = await server.phone(browser, `/items?item=${id}`);
+  const app = new App(phone, server.app);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed over, not saved');
+  const notice = await newVersion(server, phone);
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  await expect(phone.locator('script[src$="entry-newer.js"]')).toHaveCount(1);
+  await expect(app.edit.title()).toHaveValue('Typed over, not saved');
+});
+
+/** The storage takes no copy any more: the form's text is then lost with a reload. */
+const fillStorage = (page: Page) =>
+  page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+
 test('Reload of a new version asks before it drops typed text', async ({ server, lif, browser }) => {
   const id = await lif.create('Typed over');
   const phone = await server.phone(browser, `/items?item=${id}`);
   const app = new App(phone, server.app);
   await app.edit.pencil().click();
   await app.edit.title().fill('Typed over, not saved');
+  await fillStorage(phone);
   const notice = await newVersion(server, phone);
   await notice.getByRole('button', { name: 'Reload' }).click();
   const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and reload?' });
@@ -392,11 +434,6 @@ test('Reload of a new version asks before it drops typed text', async ({ server,
   await notice.getByRole('button', { name: 'Reload' }).click();
   await question.getByRole('button', { name: 'Discard' }).click();
   await expect(phone.locator('script[src$="entry-newer.js"]')).toHaveCount(1);
-  // The text the person gave up does not come back.
-  await expect(app.items.drawerTitle('Typed over')).toBeVisible();
-  await expect(app.edit.form()).toHaveCount(0);
-  await expect(phone.getByText('Unsaved text in')).toHaveCount(0);
-  expect(await phone.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')))).toEqual([]);
 });
 
 test('the question of Reload goes once the text is saved', async ({ server, lif, browser }) => {
@@ -405,6 +442,7 @@ test('the question of Reload goes once the text is saved', async ({ server, lif,
   const app = new App(phone, server.app);
   await app.edit.pencil().click();
   await app.edit.title().fill('Saved meanwhile, indeed');
+  await fillStorage(phone);
   const notice = await newVersion(server, phone);
   await notice.getByRole('button', { name: 'Reload' }).click();
   const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and reload?' });

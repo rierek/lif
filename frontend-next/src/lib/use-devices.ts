@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listDevices, removeDevice, signOut, type Device, type DeviceList } from '@/lib/devices';
+import { clearCopies } from '@/lib/form-copy';
 import { apiUrl } from '@/lib/paths';
 
 export type DevicesState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; list: DeviceList };
@@ -29,6 +30,8 @@ export function useDevices() {
     try {
       if (device.current) {
         await signOut();
+        // The next person in this tab is shown nothing of what was typed.
+        clearCopies();
         location.assign(apiUrl(''));
       } else {
         await removeDevice(device.id);

@@ -43,6 +43,8 @@ export type ItemFormFieldsProps = {
   disabled?: string | null;
   /** A save runs: the links cannot change. */
   saving?: boolean;
+  /** The values came back after the page ended: the cursor stands behind the title, which is not selected. */
+  restored?: boolean;
   /** Replaces the query of the parent picker (a story answers it). */
   fetchIds?: FetchIds;
 };
@@ -52,7 +54,7 @@ export type ItemFormFieldsProps = {
  * the links and what the host adds. It holds no write and no form: the host wraps it in a `Form`, gives the values and takes each change.
  * The edit form and the form of a new item are both made of it.
  */
-export function ItemFormFields({ values, status, parent, parentError, parentFor, tagOptions, onChange, onCreateParent, links, description, extraKeys, disabled = null, saving = false, fetchIds }: ItemFormFieldsProps) {
+export function ItemFormFields({ values, status, parent, parentError, parentFor, tagOptions, onChange, onCreateParent, links, description, extraKeys, disabled = null, saving = false, restored = false, fetchIds }: ItemFormFieldsProps) {
   const workflow = useWorkflow();
   const type = workflow.type(values.type);
   const link = links && { ...links, ...linkValues(links) };
@@ -61,7 +63,7 @@ export function ItemFormFields({ values, status, parent, parentError, parentFor,
     <DetailGrid
       lead={
         <FormField label="Title">
-          {({ id }) => <TextField id={id} autoFocus value={values.title} disabled={disabled !== null} onValueChange={(title) => onChange({ title })} />}
+          {({ id }) => <TextField id={id} autoFocus caretAtEnd={restored} value={values.title} disabled={disabled !== null} onValueChange={(title) => onChange({ title })} />}
         </FormField>
       }
       side={

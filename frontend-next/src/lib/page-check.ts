@@ -101,8 +101,11 @@ export async function checkPage(): Promise<void> {
 
 /** The forms that hold something to lose (`useHeldNavigation` and `useUnsaved` put each here while it is mounted). */
 export const forms = new Set<RefObject<boolean>>();
+/** Those of `forms` whose text has no copy: it is lost with a reload. */
+const boxes = new Set<RefObject<boolean>>();
 let discarded = false;
 export const hasUnsaved = () => !discarded && Array.from(forms).some((form) => form.current);
+export const hasBoxText = () => !discarded && Array.from(boxes).some((box) => box.current);
 /** The person gave the typed text up: the reload that follows asks nothing more. */
 export const discardUnsaved = () => void (discarded = true);
 
@@ -112,6 +115,10 @@ export function useUnsaved(holds: boolean) {
   holding.current = holds;
   useEffect(() => {
     forms.add(holding);
-    return () => void forms.delete(holding);
+    boxes.add(holding);
+    return () => {
+      forms.delete(holding);
+      boxes.delete(holding);
+    };
   }, []);
 }

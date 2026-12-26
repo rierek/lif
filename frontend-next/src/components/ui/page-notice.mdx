@@ -26,8 +26,8 @@ flowchart LR
   PageNotice["PageNotice (Molecule)"]:::self
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> PageNotice
-  FormCopyNotice["FormCopyNotice (Page)"]
-  PageNotice --> FormCopyNotice
+  FormCopyTold["FormCopyTold (Page)"]
+  PageNotice --> FormCopyTold
   LoadFailed["LoadFailed (Molecule)"]
   PageNotice -->|"danger=true, role=alert"| LoadFailed
   PageNotices["PageNotices (Page)"]

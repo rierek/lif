@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reduce } from '@/components/item-editor/editor-host';
 import { type NewCopy, readCopy, removeCopy, writeCopy } from '@/lib/form-copy';
 
-const copy: NewCopy = { patch: { title: 'demo-a' }, prefix: '', added: [], parent: undefined, start: {}, sending: false };
+const copy: NewCopy = { patch: { title: 'demo-a' }, prefix: '', added: [], parent: undefined, start: {} };
 
 function fakeStorage() {
   const map = new Map<string, string>();
@@ -29,7 +29,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('the copy of a form', () => {
   it('is kept per server path and item', () => {
     writeCopy('a', copy);
-    expect([...storage.map.keys()]).toEqual(['lif.form:/lif/:a']);
+    expect([...storage.map.keys()]).toEqual(['lif.form:1:/lif/:a']);
     vi.stubGlobal('document', { baseURI: 'http://host/other/' });
     expect(readCopy('a')).toBeUndefined();
   });
@@ -39,6 +39,14 @@ describe('the copy of a form', () => {
     storage.full = true;
     writeCopy('a', { ...copy, patch: { title: 'demo-b' } });
     expect(readCopy('a')).toBeUndefined();
+  });
+
+  it('ignores and removes what it cannot read', () => {
+    for (const value of ['not json', '{"other":true}', 'null']) {
+      storage.map.set('lif.form:1:/lif/:a', value);
+      expect(readCopy('a')).toBeUndefined();
+      expect(storage.map.size).toBe(0);
+    }
   });
 
   it('throws nothing where storage is blocked', () => {

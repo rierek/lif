@@ -682,6 +682,13 @@ func (c *Core) ensureSearchIndexLocked() error {
 // index is created lazily on first use; Create, Update, Delete, the file
 // watcher and loadFromDisk keep it current afterwards.
 func (c *Core) Search(query string) ([]*item.Item, error) {
+	return c.SearchIn(query, 0)
+}
+
+// SearchIn is Search limited to the places in; their zero value is what Search
+// looks in. A part of the query that names its own field keeps it.
+func (c *Core) SearchIn(query string, in SearchFields) ([]*item.Item, error) {
+	in = in.Normalize()
 	// Ensure index is initialized (needs write lock for lazy init)
 	c.mu.Lock()
 	if err := c.ensureSearchIndexLocked(); err != nil {
@@ -696,7 +703,7 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	c.mu.Unlock()
 
 	// Perform search outside the lock (Bleve is thread-safe)
-	ids, plain, err := idx.Search(query, limit)
+	ids, plain, err := idx.Search(query, limit, in)
 	if errors.Is(err, search.ErrNoWords) {
 		return []*item.Item{}, nil
 	}
@@ -708,9 +715,9 @@ func (c *Core) Search(query string) ([]*item.Item, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 
-	match := search.LocalMatcher(query)
+	match := search.Matcher(query, in)
 	// Half-typed input also finds what its plain words find.
-	words := search.LocalMatcher(plain)
+	words := search.Matcher(plain, in)
 	seen := make(map[string]bool, len(ids))
 	result := make([]*item.Item, 0, len(ids))
 	for _, id := range ids {

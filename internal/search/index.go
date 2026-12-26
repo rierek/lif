@@ -3,6 +3,7 @@ package search
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -25,6 +26,12 @@ type itemDocument struct {
 	Slug  string `json:"slug"`
 	Title string `json:"title"`
 	Body  string `json:"body"`
+	// Meta is searched only when asked for, see Fields.
+	Meta []string `json:"meta"`
+}
+
+func newDocument(b *item.Item) itemDocument {
+	return itemDocument{ID: b.ID, Slug: b.Slug, Title: b.Title, Body: b.Body, Meta: slices.Collect(metaTexts(b))}
 }
 
 // NewIndex creates a new in-memory Bleve index.
@@ -53,6 +60,14 @@ func buildIndexMapping() mapping.IndexMapping {
 	itemMapping.AddFieldMappingsAt("slug", textFieldMapping)
 	itemMapping.AddFieldMappingsAt("title", textFieldMapping)
 	itemMapping.AddFieldMappingsAt("body", textFieldMapping)
+
+	// Tags and extra fields stay out of a search that names no field.
+	metaFieldMapping := bleve.NewTextFieldMapping()
+	metaFieldMapping.Analyzer = "standard"
+	metaFieldMapping.IncludeInAll = false
+	metaFieldMapping.Store = false
+	metaFieldMapping.DocValues = false
+	itemMapping.AddFieldMappingsAt("meta", metaFieldMapping)
 
 	// Create the index mapping with BM25 scoring for better relevance ranking
 	indexMapping := bleve.NewIndexMapping()
@@ -89,13 +104,7 @@ func staleKey(b *item.Item) string {
 // IndexItem adds or updates an item in the search index and records its
 // current staleness key, so a later Sync sees the item as already current.
 func (idx *Index) IndexItem(b *item.Item) error {
-	doc := itemDocument{
-		ID:    b.ID,
-		Slug:  b.Slug,
-		Title: b.Title,
-		Body:  b.Body,
-	}
-	if err := idx.index.Index(b.ID, doc); err != nil {
+	if err := idx.index.Index(b.ID, newDocument(b)); err != nil {
 		return err
 	}
 	idx.etags[b.ID] = staleKey(b)
@@ -123,7 +132,8 @@ var ErrNoWords = errors.New("no word to search for")
 // of them required, and plain returns these words separated by spaces; it is ""
 // for a valid query. A text without a word returns ErrNoWords.
 // The limit parameter controls the maximum number of results (0 uses DefaultSearchLimit).
-func (idx *Index) Search(queryStr string, limit int) (ids []string, plain string, err error) {
+// The zero value of in searches the default places (see Fields).
+func (idx *Index) Search(queryStr string, limit int, in Fields) (ids []string, plain string, err error) {
 	if limit <= 0 {
 		limit = DefaultSearchLimit
 	}
@@ -138,6 +148,9 @@ func (idx *Index) Search(queryStr string, limit int) (ids []string, plain string
 	// of the index itself fails the plain search too and keeps its own text.
 	parsed, err := bleve.NewQueryStringQuery(queryStr).Parse()
 	if err == nil {
+		if in != 0 {
+			parsed = inFields(parsed, in.indexed())
+		}
 		if ids, err := idx.run(parsed, limit); err == nil {
 			return ids, "", nil
 		}
@@ -147,10 +160,27 @@ func (idx *Index) Search(queryStr string, limit int) (ids []string, plain string
 	if len(found) == 0 {
 		return nil, "", ErrNoWords
 	}
-	words := bleve.NewMatchQuery(queryStr)
-	words.SetOperator(query.MatchQueryOperatorAnd)
-	ids, err = idx.run(words, limit)
+	ids, err = idx.run(idx.allWords(queryStr, in), limit)
 	return ids, strings.Join(found, " "), err
+}
+
+// allWords requires every word of text, each in any of the places in.
+func (idx *Index) allWords(text string, in Fields) query.Query {
+	if in == 0 {
+		words := bleve.NewMatchQuery(text)
+		words.SetOperator(query.MatchQueryOperatorAnd)
+		return words
+	}
+	// The words as the index knows them: a stop word is none.
+	tokens := idx.index.Mapping().AnalyzerNamed("standard").Analyze([]byte(text))
+	if len(tokens) == 0 {
+		return bleve.NewMatchNoneQuery()
+	}
+	words := make([]query.Query, len(tokens))
+	for i, token := range tokens {
+		words[i] = bleve.NewMatchQuery(string(token.Term))
+	}
+	return inFields(query.NewConjunctionQuery(words), in.indexed())
 }
 
 func (idx *Index) run(q query.Query, limit int) ([]string, error) {
@@ -192,8 +222,7 @@ func (idx *Index) Sync(items []*item.Item) error {
 
 	batch := idx.index.NewBatch()
 	for _, b := range changed {
-		doc := itemDocument{ID: b.ID, Slug: b.Slug, Title: b.Title, Body: b.Body}
-		if err := batch.Index(b.ID, doc); err != nil {
+		if err := batch.Index(b.ID, newDocument(b)); err != nil {
 			return err
 		}
 		idx.etags[b.ID] = staleKey(b)

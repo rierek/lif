@@ -77,6 +77,12 @@ export type ItemFilter = {
    * - "body:auth" - search only body field
    */
   search?: string | null | undefined;
+  /**
+   * The places search looks in, joined with "or". Empty or absent means TITLE and
+   * BODY. A part of the search that names its own field (title:login) keeps it.
+   * Without search it has no effect.
+   */
+  searchIn?: Array<SearchField> | null | undefined;
   /** Include only items with these statuses (OR logic) */
   status?: Array<string> | null | undefined;
   /** Include only items with any of these tags (OR logic) */
@@ -84,6 +90,16 @@ export type ItemFilter = {
   /** Include only items with these types (OR logic) */
   type?: Array<string> | null | undefined;
 };
+
+/** A place of an item that ItemFilter.search can look in. */
+export enum SearchField {
+  /** The body text */
+  Body = 'BODY',
+  /** Tags, and names and values of extra fields */
+  Meta = 'META',
+  /** Title, ID and file name */
+  Title = 'TITLE'
+}
 
 export type ItemRowFragment = { id: string, slug: string | null, title: string, status: string, type: string, priority: string, tags: Array<string>, createdAt: string, updatedAt: string, order: string, etag: string, parentId: string | null, blockingIds: Array<string>, blockedByIds: Array<string>, archived: boolean };
 

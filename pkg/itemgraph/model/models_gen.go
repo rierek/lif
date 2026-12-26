@@ -286,6 +286,10 @@ type ItemFilter struct {
 	// - "title:login" - search only title field
 	// - "body:auth" - search only body field
 	Search *string `json:"search,omitempty"`
+	// The places search looks in, joined with "or". Empty or absent means TITLE and
+	// BODY. A part of the search that names its own field (title:login) keeps it.
+	// Without search it has no effect.
+	SearchIn []SearchField `json:"searchIn,omitempty"`
 	// Include only items with these statuses (OR logic)
 	Status []string `json:"status,omitempty"`
 	// Exclude items with these statuses
@@ -886,6 +890,67 @@ func (e *InteractionType) UnmarshalJSON(b []byte) error {
 }
 
 func (e InteractionType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// A place of an item that ItemFilter.search can look in.
+type SearchField string
+
+const (
+	// Title, ID and file name
+	SearchFieldTitle SearchField = "TITLE"
+	// The body text
+	SearchFieldBody SearchField = "BODY"
+	// Tags, and names and values of extra fields
+	SearchFieldMeta SearchField = "META"
+)
+
+var AllSearchField = []SearchField{
+	SearchFieldTitle,
+	SearchFieldBody,
+	SearchFieldMeta,
+}
+
+func (e SearchField) IsValid() bool {
+	switch e {
+	case SearchFieldTitle, SearchFieldBody, SearchFieldMeta:
+		return true
+	}
+	return false
+}
+
+func (e SearchField) String() string {
+	return string(e)
+}
+
+func (e *SearchField) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SearchField(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SearchField", str)
+	}
+	return nil
+}
+
+func (e SearchField) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SearchField) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SearchField) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

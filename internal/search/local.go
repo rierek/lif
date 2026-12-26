@@ -24,30 +24,56 @@ func BodyMatcher(query string) func(*item.Item) bool {
 	return fieldMatcher(query, func(b *item.Item) string { return b.Body })
 }
 
-func fieldMatcher(query string, fields ...func(*item.Item) string) func(*item.Item) bool {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
-		return func(*item.Item) bool { return false }
+// Matcher is the substring rule of a search in the places in: LocalMatcher for
+// the title, and the same rule over tags and extra fields for Meta. The body
+// has none.
+func Matcher(query string, in Fields) func(*item.Item) bool {
+	if in == 0 {
+		return LocalMatcher(query)
 	}
-	if !strings.ContainsAny(q, "*?") {
-		return func(b *item.Item) bool {
-			for _, f := range fields {
-				if strings.Contains(strings.ToLower(f(b)), q) {
-					return true
-				}
-			}
-			return false
-		}
+	title := func(*item.Item) bool { return false }
+	if in&Title != 0 {
+		title = LocalMatcher(query)
 	}
-	re := globRegexp(q)
+	if in&Meta == 0 {
+		return title
+	}
+	match := stringMatcher(query)
 	return func(b *item.Item) bool {
-		for _, f := range fields {
-			if re.MatchString(f(b)) {
+		if title(b) {
+			return true
+		}
+		for text := range metaTexts(b) {
+			if match(text) {
 				return true
 			}
 		}
 		return false
 	}
+}
+
+func fieldMatcher(query string, fields ...func(*item.Item) string) func(*item.Item) bool {
+	match := stringMatcher(query)
+	return func(b *item.Item) bool {
+		for _, f := range fields {
+			if match(f(b)) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+// stringMatcher is the rule itself, on one text.
+func stringMatcher(query string) func(string) bool {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return func(string) bool { return false }
+	}
+	if !strings.ContainsAny(q, "*?") {
+		return func(s string) bool { return strings.Contains(strings.ToLower(s), q) }
+	}
+	return globRegexp(q).MatchString
 }
 
 // globCache keeps the last compiled pattern: the TUI asks once per item per

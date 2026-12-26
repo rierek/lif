@@ -120,6 +120,24 @@ The same search through GraphQL:
 lif graphql --json -v '{"s":"login"}' 'query($s:String){ items(filter:{search:$s}) { id title } }'
 ```
 
+## Search places
+
+GraphQL can say where a search looks, with `searchIn` next to `search`. The CLI and the TUI always look in the default places.
+
+| Place | Looks in |
+|---|---|
+| `TITLE` | title, ID, file name; also parts of words in title and ID |
+| `BODY` | the body text |
+| `META` | tags, names and values of extra fields (lists and nested values included); also parts of them, so `gate` finds the tag `gate-ux` |
+
+Without `searchIn`, or with an empty list, a search looks in `TITLE` and `BODY`. Status, type and priority are in no place; filter them with their own fields.
+
+```sh
+lif graphql --json 'query { items(filter:{search:"gate", searchIn:[META]}) { id title tags } }'
+```
+
+With other places than the default, every part of the search is looked for in each picked place: `login -user` with `TITLE` wants `login` in the title and drops only items with `user` in the title. A part that names its own field, such as `title:login` or `meta:gate`, keeps it.
+
 ## Limits
 
 - No AND, OR, NOT, no grouping. Use `+term` and `-term`.

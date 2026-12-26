@@ -153,6 +153,12 @@ export type ItemFilter = {
    * - "body:auth" - search only body field
    */
   search?: string | null | undefined;
+  /**
+   * The places search looks in, joined with "or". Empty or absent means TITLE and
+   * BODY. A part of the search that names its own field (title:login) keeps it.
+   * Without search it has no effect.
+   */
+  searchIn?: Array<SearchField> | null | undefined;
   /** Include only items with these statuses (OR logic) */
   status?: Array<string> | null | undefined;
   /** Include only items with any of these tags (OR logic) */
@@ -188,6 +194,16 @@ export type SavedViewInput = {
   name: string;
   query: string;
 };
+
+/** A place of an item that ItemFilter.search can look in. */
+export enum SearchField {
+  /** The body text */
+  Body = 'BODY',
+  /** Tags, and names and values of extra fields */
+  Meta = 'META',
+  /** Title, ID and file name */
+  Title = 'TITLE'
+}
 
 /** Input for updating an existing item */
 export type UpdateItemInput = {

@@ -34,7 +34,7 @@ export const CORE_INTERACTIONS = [
   // On the open item, from wherever the focus is: a key of the page, not of a row.
   { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
-  { id: 'item.scope', label: 'Scope to this item', group: 'Item', scope: 'item' },
+  { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
   { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
@@ -72,6 +72,9 @@ export const copyFormats = (count: number, childless = false) =>
 
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
 
+/** The name of the list scope action where the item is known by its title. */
+const showOnly = (title: string) => `Show only items in “${title}”`;
+
 /** The name of a format where "Copy" already stands around it (the submenu, the key hint): "Front matter". */
 export const formatName = (label: string) => label[5]!.toUpperCase() + label.slice(6);
 
@@ -104,7 +107,7 @@ export function allowed(id: string, { status, finished, container, archived = fa
 
 /** An entry of the item menu. */
 export interface ItemAction {
-  id: ItemActionId | CopyId | MoveId;
+  id: ItemActionId | CopyId | MoveId | ShowInId;
   label: string;
   /** The glyph of an entry the menu does not know itself. */
   glyph?: Glyph;
@@ -125,6 +128,9 @@ export interface ItemAction {
 /** The entries of "Move" and "Move to parent…" (`move-actions.ts`). */
 export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'item.last' | 'item.unparent' | 'item.parent';
 
+/** "Show only items in “X”" for an ancestor of the item; the second form is an entry of its submenu. */
+export type ShowInId = 'item.show-in' | `item.show-in:${string}`;
+
 /** The actions of the item menu. */
 export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'go.start' | 'item.new' | CopyId>;
 
@@ -133,12 +139,18 @@ type Ask = (id: string, trigger: HTMLElement | null) => void;
 
 /** What a host can do with an item. A host passes the verbs it has; an action is offered only for a verb that is there. */
 export interface ItemActionVerbs {
+  /** The title of the item: the scope entry names it. */
+  title?: string;
   /** Open the item (a row menu while a click on the row checks it instead). */
   open?: (id: string) => void;
   /** Open the item with its edit form (the row menu; the drawer has its own pencil). */
   edit?: (id: string) => void;
   /** Set the list scope to the item. Pass it only when the item can scope the list (it has children). */
   scope?: (id: string) => void;
+  /** The ancestors of the open item, the nearest first: the list can then show only the items in one of them. */
+  above?: readonly { id: string; title: string }[];
+  /** Set the list scope to an item of `above`. */
+  showIn?: (id: string) => void;
   /** Show the waves of the item. Pass it only when the item has children. */
   waves?: (id: string) => void;
   /** Ask for another status: the host opens the step of the command palette that chooses it. */
@@ -174,12 +186,12 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Scope to this item", "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Show only items in …" (the item itself, or an ancestor of the open one), "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
  * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
  * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
  * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { open, edit, scope, waves, status, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { title, open, edit, scope, above = [], showIn, waves, status, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
@@ -192,6 +204,16 @@ export function itemActions(id: string, { open, edit, scope, waves, status, comp
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
   add('item.scope', scope && (() => scope(id)));
+  const scoping = actions.find((action) => action.id === 'item.scope');
+  if (scoping && title !== undefined) scoping.label = showOnly(title);
+  if (showIn && above.length > 0) {
+    const [nearest] = above;
+    actions.push(
+      above.length === 1
+        ? { id: 'item.show-in', label: showOnly(nearest!.title), run: () => showIn(nearest!.id) }
+        : { id: 'item.show-in', label: 'Show only items in…', run: () => {}, items: above.map((a) => ({ id: `item.show-in:${a.id}`, label: `“${a.title}”`, run: () => showIn(a.id) })) }
+    );
+  }
   add('go.waves', waves && (() => waves(id)));
   if (status && allowed('item.status', facts) === true) actions.push({ id: 'item.status', label: `${interactionLabel('item.status')}…`, disabled: closeOff, run: (trigger) => status(id, trigger) });
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);

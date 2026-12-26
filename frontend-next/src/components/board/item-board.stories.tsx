@@ -80,7 +80,7 @@ export const varPhone: Story = {
 export const stateBoardLoading: Story = {
   args: { loading: true },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('status')).toHaveTextContent('Loading');
+    await expect(await within(canvasElement).findByRole('status', {}, { timeout: 3000 })).toHaveTextContent('Loading the board');
   }
 };
 

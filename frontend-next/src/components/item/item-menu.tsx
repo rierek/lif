@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import type { ItemAction, ItemActionId } from '@/lib/interaction-core';
 
 /** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.status': ArrowRightLeft, 'item.scrap': CircleX, 'item.create': Plus, 'item.archive': Archive, 'item.unarchive': ArchiveRestore, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId, unknown>;
+const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.show-in': Focus, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.status': ArrowRightLeft, 'item.scrap': CircleX, 'item.create': Plus, 'item.archive': Archive, 'item.unarchive': ArchiveRestore, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId | 'item.show-in', unknown>;
 
 interface ItemMenuProps {
   /** The item title: the trigger is named "Actions for <title>". */
@@ -26,7 +26,7 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true }: 
       <DropdownMenuTrigger render={<Button ref={trigger} icon={EllipsisVertical} label={`Actions for ${title}`} appearance="outline" size={size} tabIndex={tabbable ? 0 : -1} />} />
       <DropdownMenuContent>
         {actions.map((action) => {
-          const glyph = action.glyph ?? GLYPH[action.id as ItemActionId];
+          const glyph = action.glyph ?? GLYPH[action.id as ItemActionId | 'item.show-in'];
           return action.items ? (
             <DropdownMenuSub key={action.id} glyph={glyph} label={action.label} disabled={action.disabled}>
               {action.items.map((entry) => (

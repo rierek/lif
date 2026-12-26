@@ -22,7 +22,8 @@ type Story = StoryObj<typeof meta>;
 
 const open = async (canvasElement: HTMLElement, name: string) => {
   await userEvent.click(within(canvasElement).getByRole('button', { name }));
-  await screen.findByRole('menu');
+  // The popup's code loads with the first use.
+  await screen.findByRole('menu', {}, { timeout: 10000 });
 };
 /** Closes the menus and waits until they have gone, with the focus guards they brought. */
 const close = async () => {

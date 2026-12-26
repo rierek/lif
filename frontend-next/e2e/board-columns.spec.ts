@@ -58,9 +58,9 @@ test.describe('desk', () => {
     await app.goto(`/items?${query}&saved=flow`);
     await expect.poll(() => names(page)).toEqual(['todo', 'draft', ...FLOW.slice(2)]);
     await expect(page.getByRole('heading', { level: 1 })).toContainText('My flow');
-    await expect(page.getByRole('main').getByText('Changed', { exact: true })).toHaveCount(0);
+    await expect(page.locator('main h1').getByText('Changed', { exact: true })).toHaveCount(0);
     await (await columnEntry(page, 'draft', 'Move right')).click();
-    await expect(page.getByRole('main').getByText('Changed', { exact: true })).toBeVisible();
+    await expect(page.locator('main h1').getByText('Changed', { exact: true })).toBeVisible();
   });
 
   test('criterion 4: "Hide column" takes the column, the button beside the view offers it again, and the last one stays', async ({ page, lif, app }) => {

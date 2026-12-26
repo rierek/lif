@@ -88,7 +88,8 @@ test.describe('context menu with a pointer and keys', () => {
     await rightClick('demo-task');
     await expect(menu(page)).toHaveAccessibleName('“demo-task”');
     await rightClick('demo-epic');
-    await expect(menu(page)).toHaveAccessibleName('“demo-epic”');
+    // The first menu may still be on its way out.
+    await expect(page.getByRole('menu', { name: '“demo-epic”' })).toBeVisible();
     await expect(menu(page)).toHaveCount(1);
     expect(await browserMenu(page)).toBe('false');
   });

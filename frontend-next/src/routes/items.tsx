@@ -75,7 +75,7 @@ const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) =>
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
 // What the entries of an item menu open: in place before the menu opens, so that a picked form or dialog takes the keys at once.
 const placeItemParts = () =>
-  Promise.all([startWays(), ItemActionFlow.place(), ItemDetails.place(), ItemCreate.place(), import('@/components/item-detail/edit-parts').then((m) => m.placeEditForm())]);
+  Promise.all([startWays(), ItemActionFlow.place(), ItemDetails.place(), ItemCreate.place(), import('@/routes/item-details').then((m) => m.placeEditForm())]);
 setMenuParts(placeItemParts);
 /** Start asks the server for what is ready, as `lif next` orders it. */
 const READY: ItemFilter = { ready: true };

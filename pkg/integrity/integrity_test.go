@@ -194,12 +194,13 @@ func found(t *testing.T, r Report, rule Rule) Finding {
 func TestFindingsCarryFieldAndValue(t *testing.T) {
 	cfg := config.Default()
 	cfg.Display.Theme = "nix"
-	cfg.Items.RequireFieldsOn = map[string][]string{"completed": {"commit"}}
+	cfg.Items.RequireFieldsOn = map[string][]string{"completed": {"commit", "summary"}}
 	core := store(t, cfg, map[string]string{
 		"a--a.md":                  "---\ntitle: A\nstatus: bogus\ntype: chore\npriority: urgentest\ntags: [\"Bad Tag\"]\nblocked_by: [gone]\n---\n",
 		"m--m.md":                  "---\ntitle: M\nstatus: todo\ntype: milestone\nparent: t\n---\n",
 		"t--t.md":                  file("blocking: [t]\n"),
-		"c--c.md":                  "---\ntitle: C\nstatus: completed\ntype: task\ncommit: deadbeef\n---\n",
+		"c--c.md":                  "---\ntitle: C\nstatus: completed\ntype: task\ncommit: deadbeef\nsummary: done\n---\n",
+		"r--r.md":                  "---\ntitle: R\nstatus: completed\ntype: task\n---\n",
 		"attachments/nobody/f.txt": "x",
 	})
 	repo := t.TempDir()
@@ -220,6 +221,7 @@ func TestFindingsCarryFieldAndValue(t *testing.T) {
 		SelfLink:         {"blocking", "t"},
 		CommitNotFound:   {"commit", "deadbeef"},
 		AttachmentOrphan: {"", ""},
+		RequiredField:    {"commit, summary", "completed"},
 	} {
 		if f := found(t, report, rule); f.Field != want[0] || f.Value != want[1] {
 			t.Errorf("%s: field, value = %q, %q, want %q, %q", rule, f.Field, f.Value, want[0], want[1])

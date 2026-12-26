@@ -166,6 +166,9 @@ export function createConnection(socket: Socket, page: PageVisibility = document
 /** Delays before a new subscription after the old one ended; the last one repeats. */
 const RETRY_MS = [250, 500, 1_000, 2_000];
 
+/** A feed that says nothing about the connection of the app: its snapshot must not call old main rows live, nor its end pause the writes. */
+export const ASIDE: Pick<Connection, 'frame' | 'lost'> = { frame: () => {}, lost: () => {} };
+
 export interface Sink<T> {
   next(result: { data?: T | null }): void;
   error(error: unknown): void;

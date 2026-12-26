@@ -248,13 +248,13 @@ type IntegrityFinding {
   commit field, or the configuration key (default_type, default_priority,
   default_tags, agent.default_effort, display.theme, statuses.color,
   types.color). cycle: the links it runs over, blocking, parent or
-  blocking+parent.
+  blocking+parent. required-field: the missing keys, joined by ", ".
   """
   field: String!
   """
   The bad value of field: the status, tag, parent or missing link target; the
-  recorded ID; the commit hash; the configured value. Empty when the rule has
-  none.
+  recorded ID; the commit hash; the configured value. required-field: the
+  status that requires the keys. Empty when the rule has none.
   """
   value: String!
   """

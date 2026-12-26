@@ -1,0 +1,75 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './finding-group.stories';
+
+<Meta of={Stories} />
+
+# FindingGroup
+
+## Purpose
+
+The findings of one kind under its name and number.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  FindingGroup["FindingGroup (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=outline, appearance=link"| FindingGroup
+  FindingRow["FindingRow (Molecule)"]
+  FindingRow --> FindingGroup
+  List["List (Molecule)"]
+  List --> FindingGroup
+  Section["Section (Molecule)"]
+  Section --> FindingGroup
+  Text["Text (Atom)"]
+  Text -->|"variant=description"| FindingGroup
+  ProblemList["ProblemList (Organism)"]
+  FindingGroup --> ProblemList
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Ten rows, then "Show all n", at most 100 more per press; it stays open until the page is left.
+- "Remove all" counts only links whose declaring item is live and takes a write.
+
+## Variants
+
+None.
+
+## States
+
+### WritesOff
+
+#### Purpose
+
+Offline or read-only.
+
+#### Preview
+
+<Canvas of={Stories.stateWritesOff} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A `list` named after its half and group; the buttons are buttons.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

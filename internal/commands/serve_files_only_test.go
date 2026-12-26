@@ -88,11 +88,15 @@ func TestServeFilesOnly(t *testing.T) {
 					t.Errorf("notice for %s = %v, want %v:\n%s", flag, got, slices.Contains(tt.args, flag), p.log)
 				}
 			}
-			// The lines name the setting that turns the hub on.
+			// The start names the setting that turns the hub on, and the
+			// restart, once: on the Agent line.
 			for _, line := range lines {
-				if (strings.Contains(line, "is ignored") || strings.Contains(line, "has no effect") || strings.HasPrefix(line, "[lif] Agent: ")) && !strings.Contains(line, hubOnHint) {
-					t.Errorf("startup line lacks the hint %q: %s", hubOnHint, line)
+				if strings.Contains(line, hubOnHint) != strings.HasPrefix(line, "[lif] Agent: ") {
+					t.Errorf("want the hint %q on the Agent line only, got line: %s", hubOnHint, line)
 				}
+			}
+			if n := strings.Count(p.log, `under "agent:" in the config file and restart lif-serve`); n != 1 {
+				t.Errorf("startup log names the setting and the restart %d times, want once:\n%s", n, p.log)
 			}
 
 			// Every hub mutation fails with the reason, terminal and run ones too.
@@ -105,7 +109,7 @@ func TestServeFilesOnly(t *testing.T) {
 				`mutation { stopRun(workspaceId: "probe") }`,
 				`mutation { writeTerminalInput(sessionId: "s", data: "ls") }`,
 			} {
-				if resp := p.graphql(t, q); !strings.Contains(resp, "files-only mode") || !strings.Contains(resp, `under \"agent:\"`) {
+				if resp := p.graphql(t, q); !strings.Contains(resp, "files-only mode") || !strings.Contains(resp, `under \"agent:\" in the config file and restart lif-serve`) {
 					t.Errorf("%s: %s, want the files-only error", q, resp)
 				}
 			}

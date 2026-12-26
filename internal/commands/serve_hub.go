@@ -45,8 +45,9 @@ func (h *hub) Close() {
 // remote server that does not run with --allow-remote-agent.
 const remoteHubReason = "agent hub is off: the server is reachable from the network; start lif-serve with --allow-remote-agent to serve agent sessions, worktrees, file changes and the editor"
 
-// hubOnHint names the lines of the config file that turn the hub on.
-const hubOnHint = `to turn the hub on, set "enabled: true" under "agent:" in the config file`
+// hubOnHint names the lines of the config file that turn the hub on. The server
+// reads the file at start only, so it names the restart too.
+const hubOnHint = `to turn the hub on, set "enabled: true" under "agent:" in the config file and restart lif-serve`
 
 // filesOnlyReason is the error of every hub mutation and subscription in
 // files-only mode.
@@ -97,7 +98,7 @@ func ignoredWorktrees() []string {
 	}
 	lines := make([]string, 0, len(wts))
 	for _, wt := range wts {
-		lines = append(lines, fmt.Sprintf("[lif] Worktree %s (%s) is ignored: files-only mode (agent.enabled is not true), item edits go to the main store; %s", wt.ID, wt.Path, hubOnHint))
+		lines = append(lines, fmt.Sprintf("[lif] Worktree %s (%s) is ignored: files-only mode, item edits go to the main store", wt.ID, wt.Path))
 	}
 	return lines
 }

@@ -528,7 +528,7 @@ func (a serveAccess) startupLines(origins []string, interfaceAddrs []net.Addr) [
 			set  bool
 		}{{"--allow-remote-agent", a.allowRemoteAgent}, {"--allow-remote-terminal", a.allowRemoteTerminal}} {
 			if flag.set {
-				add("%s has no effect: files-only mode (agent.enabled is not true) turns the hub off; %s", flag.name, hubOnHint)
+				add("%s has no effect: files-only mode turns the hub off", flag.name)
 			}
 		}
 	}

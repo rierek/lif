@@ -23,7 +23,7 @@ Each entry lists the old form, the new form and the migration step. Work through
 
 ### lif-serve serves the agent hub only when asked (0.24)
 
-The agent hub (agent chat, worktree workspaces, terminal, file changes, editor) is off unless the config file turns it on. To keep it, add these two lines to `.lif.yml` (or `.beans.yml`) and restart `lif-serve`:
+The agent hub (agent chat, worktree workspaces, terminal, file changes, editor) is off unless the config file turns it on. To keep it, set `enabled: true` under `agent:` in `.lif.yml` (or `.beans.yml`) and restart `lif-serve`. Add the `agent:` line only if the file has none: with a second one, `lif` and `lif-serve` refuse the file.
 
 ```yaml
 agent:
@@ -34,9 +34,9 @@ Who must act: a project that uses the hub and whose config file has no `agent.en
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| no `agent.enabled`: hub on | no `agent.enabled`: files-only mode, as `false` | Add the two lines above. |
+| no `agent.enabled`: hub on | no `agent.enabled`: files-only mode, as `false` | Set `enabled: true` as above. |
 | item edits in the web UI go to the worktree that holds the item | with the hub off they go to the project's own store; existing worktrees are ignored and named at start | Nothing is deleted. Merge item changes that exist only in a worktree, or turn the hub on. |
-| `--allow-remote-agent`, `--allow-remote-terminal` serve the hub | with the hub off they have no effect, and the server says so at start | Add the two lines above; the flags can stay. |
+| `--allow-remote-agent`, `--allow-remote-terminal` serve the hub | with the hub off they have no effect, and the server says so at start | Turn the hub on as above; the flags can stay. |
 | `lif init` writes `enabled: true` | `lif init` writes `enabled: false` | Set `true` in a new project that needs the hub. |
 
 ### lif-serve signs in each browser (0.24)

@@ -60,7 +60,7 @@ Startup output with the defaults:
 [lif] GraphQL Playground: http://127.0.0.1:8080/playground
 [lif] Allowed origins: http://localhost:8080, http://127.0.0.1:8080
 [lif] Hooks: 2 project hooks (1 gates) active
-[lif] Agent: disabled (files-only mode): agent sessions, worktrees, file changes and the editor are off; to turn the hub on, set "enabled: true" under "agent:" in the config file.
+[lif] Agent: disabled (files-only mode): agent sessions, worktrees, file changes and the editor are off; to turn the hub on, set "enabled: true" under "agent:" in the config file and restart lif-serve.
 [lif] Terminal: disabled (files-only mode).
 ```
 
@@ -121,7 +121,7 @@ What may use the server depends on the address it listens on.
 - The `Host` header does not matter there: the token is the protection.
 - The origin check still applies to requests that change state, and the UI the server serves passes it as its own origin: open `http://192.168.1.50:8080/?token=<token>` and no `--cors-origin` is needed.
 - A page of another origin can use a server on the network only when `--cors-origin` lists its origin and it knows the token. The server answers its preflight without a token and allows the header `Authorization`; the request itself needs `Authorization: Bearer <token>`. The preflight of any other origin gets 403. The answers allow no cookies, so a page of another origin cannot read them with the sign-in of the browser. The cookie itself does not know ports: a browser sends it to every port of the host name (see [Remote access](../remote-access/#an-own-port-for-a-phone)).
-- `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. `--allow-remote-terminal` turns the terminal on; the token is still required.
+- `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. With the hub on in the config, `--allow-remote-terminal` turns the terminal on; the token is still required.
 - The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. With the hub on in the config, `--allow-remote-agent` serves it here too; the token is still required.
 - **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the session cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
 - **Behind a proxy.** A proxy connects from loopback, so on its own the server sees only local clients. Two flags make it safe. `--require-token` asks for the token on loopback. `--public-url <url>` also names the address clients use: the server adds its origin (`scheme://host[:port]`) to the origin list, which is also the list of host names it answers to, builds the links in the log and the playground endpoint from it, and sets `Secure` on the cookie when the URL is `https://`.

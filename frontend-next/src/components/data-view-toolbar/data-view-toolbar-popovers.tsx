@@ -75,7 +75,7 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, result, children 
             initialFocus={coarse() ? self : undefined}
             finalFocus={trigger}
             aria-label={title}
-            className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[min(80vh,calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-env(safe-area-inset-top)-0.5rem))] max-sm:min-h-[min(calc(var(--keyboard-inset,0px)*1000),calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-env(safe-area-inset-top)-0.5rem))] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
+            className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[min(80vh,calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-max(env(safe-area-inset-top),var(--keyboard-pan,0px))-0.5rem))] max-sm:min-h-[min(calc(var(--keyboard-inset,0px)*1000),calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-max(env(safe-area-inset-top),var(--keyboard-pan,0px))-0.5rem))] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
           >
             <p role="status" className="sr-only">
               {result}

@@ -188,17 +188,18 @@ test.describe('the filter popover under a finger', () => {
     const popup = page.getByRole('dialog', { name: 'Filter' });
     const field = popup.getByRole('searchbox');
     await field.click();
-    await keyboard(340);
-    const above = SIZES.phone.height - 340;
-    await expect.poll(async () => { const at = (await field.boundingBox())!; return at.y + at.height; }).toBeLessThanOrEqual(above);
+    const seen = await keyboard(340);
+    await expect.poll(async () => { const at = (await field.boundingBox())!; return at.y + at.height; }).toBeLessThanOrEqual(seen.bottom);
     const before = (await field.boundingBox())!.y;
-    expect(before).toBeGreaterThanOrEqual(0);
+    expect(before).toBeGreaterThanOrEqual(seen.top);
     await field.fill('stat');
     const found = popup.getByRole('button', { name: 'Status' });
     await expect(popup.getByRole('button', { name: 'Priority' })).toHaveCount(0);
     const at = (await found.boundingBox())!;
-    expect(at.y + at.height).toBeLessThanOrEqual(above);
+    expect(at.y + at.height).toBeLessThanOrEqual(seen.bottom);
     expect((await field.boundingBox())!.y).toBe(before);
+    const sheet = (await popup.boundingBox())!;
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(seen.bottom);
 
     // The notice area covers a part of the screen: the sheet ends above it and starts on the screen.
     await keyboard(0);

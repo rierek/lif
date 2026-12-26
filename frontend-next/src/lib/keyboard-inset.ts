@@ -1,6 +1,7 @@
 // The on-screen keyboard shrinks the visual viewport, not the layout one (iOS Safari, Chrome on Android): `dvh` and `fixed` do not
-// follow it. While it is up, `--keyboard-inset` on <html> is the height it covers at the foot of the window; the drawer and the
-// dialog keep their content above it. The drawer and the dialog load this module.
+// follow it. While it is up, `--keyboard-inset` on <html> is the height it covers at the foot of the window, and `--keyboard-pan`
+// how far the browser has panned the page up to show the focused field: what a fixed box holds above that is off the screen. The
+// drawer, the dialog and the filter sheet keep their content in what is left. Each loads this module.
 
 /** A smaller change of the visible height is a browser bar, not a keyboard. */
 const KEYBOARD_MIN_PX = 120;
@@ -10,18 +11,25 @@ const KEYBOARD_MIN_PX = 120;
  */
 const ACCESSORY_PX = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none') ? 56 : 0;
 
-let last = 0;
+let last = '0 0';
 
 function follow(event?: Event) {
   const viewport = window.visualViewport!;
-  const covered = window.innerHeight - viewport.height;
-  // A pinch zoom shrinks the visual viewport as well.
-  const inset = viewport.scale === 1 && covered > KEYBOARD_MIN_PX ? Math.round(covered - viewport.offsetTop) + ACCESSORY_PX : 0;
-  if (inset === last) return;
-  last = inset;
   const root = document.documentElement;
-  if (!inset) return void root.style.removeProperty('--keyboard-inset');
+  // Not `innerHeight`: iOS Safari takes what it panned off that too, and the pan would count twice.
+  const covered = root.clientHeight - viewport.height;
+  // A pinch zoom shrinks the visual viewport as well.
+  const up = viewport.scale === 1 && covered > KEYBOARD_MIN_PX;
+  const inset = up ? Math.round(covered - viewport.offsetTop) + ACCESSORY_PX : 0;
+  const pan = up ? Math.round(viewport.offsetTop) : 0;
+  if (`${inset} ${pan}` === last) return;
+  last = `${inset} ${pan}`;
+  if (!up) {
+    root.style.removeProperty('--keyboard-inset');
+    return void root.style.removeProperty('--keyboard-pan');
+  }
   root.style.setProperty('--keyboard-inset', `${inset}px`);
+  root.style.setProperty('--keyboard-pan', `${pan}px`);
   // A pan of the person only moves the edge: the view stays where they put it.
   if (event?.type === 'scroll') return;
   // The box of the text just got lower: the line of the caret, or the field, comes back into it.

@@ -57,7 +57,7 @@ export const varTree: Story = {
   }
 };
 
-/** An ID longer than its cell: the prefix ends in an ellipsis, the part after the last hyphen stays; the full ID is the tooltip and the status cell keeps its place. */
+/** An ID longer than its cell: the prefix ends in an ellipsis, the part after the configured prefix stays; the full ID is the tooltip and the status cell keeps its place. */
 export const varLongId: Story = {
   args: { row: { ...items[1], id: 'sproutling-feature-0042-a-very-long-identifier' } },
   play: async ({ canvasElement, args }) => {

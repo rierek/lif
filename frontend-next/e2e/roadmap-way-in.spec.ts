@@ -101,6 +101,36 @@ test.describe('an open element without rows', () => {
     await expect(app.roadmap.row('Line Old')).toBeVisible();
   });
 
+  test('under a scope on a done element below an open line with Hide done, the element is called done', async ({ lif, app, page }) => {
+    const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    const epic = await lif.create('Epic Over', { type: 'epic', status: 'completed', parent: line });
+    await lif.create('Task Open', { status: 'todo', parent: line });
+    await app.goto(`/items?view=roadmap&hidedone=1&scope=${epic}`);
+    await expect(page.getByTestId('roadmap-done')).toContainText('“Epic Over” is done, and done items are hidden.');
+    await page.getByTestId('roadmap-done').getByRole('button', { name: 'Show done items' }).click();
+    await expect(app.roadmap.row('Epic Over')).toBeVisible();
+  });
+
+  test('when another program deletes the focused row, the focus goes to the row above it that takes the tab stop', async ({ lif, app, page }) => {
+    const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
+    await lif.create('Task Stays', { status: 'in-progress', parent: epic });
+    const gone = await lif.create('Task Goes', { status: 'todo', parent: epic });
+    const other = await lif.create('Task Also', { status: 'todo', parent: epic });
+    await app.goto('/items?view=roadmap');
+    await app.roadmap.row('Task Goes').focus();
+    lif.run(['delete', gone, '--force']);
+    await expect(app.roadmap.row('Task Goes')).toHaveCount(0);
+    await expect(app.roadmap.row('Epic Now')).toBeFocused();
+
+    // A focus outside the tree stays where it is.
+    await app.roadmap.row('Task Also').focus();
+    await viewButton(page).focus();
+    lif.run(['delete', other, '--force']);
+    await expect(app.roadmap.row('Task Also')).toHaveCount(0);
+    await expect(viewButton(page)).toBeFocused();
+  });
+
   test('the Problems page without findings says so without a command', async ({ app, page }) => {
     await app.goto('/problems');
     await expect(page.getByText('Nothing is wrong with the items and their links.')).toBeVisible();
@@ -182,7 +212,7 @@ test.describe('Show in Roadmap', () => {
     const done = await lif.create('Done Beta', { status: 'completed', parent: epic });
     const second = await lif.create('B Line', { type: 'milestone', status: 'in-progress' });
     for (let i = 10; i < 30; i++) await lif.create(`Later ${i}`, { status: 'todo', parent: second });
-    return { done, epic };
+    return { done, epic, second, open: (await lif.graphql<{ items: { id: string }[] }>('{ items(filter: { search: "\\"Open 10\\"" }) { id } }'))!.items[0]!.id };
   }
 
   async function shown(page: Page, app: App, title: string) {
@@ -235,6 +265,40 @@ test.describe('Show in Roadmap', () => {
     }
   });
 
+  for (const [narrowing, query, title] of [
+    ['a scope that leaves the item out', (ids: { second: string }) => `scope=${ids.second}`, 'Done Beta'],
+    ['a search the item does not match', () => 'q=Later', 'Done Beta'],
+    ['Hide done on a done item', () => 'hidedone=1', 'Done Beta'],
+    ['a status filter the item does not pass', () => 'f.status=in-progress', 'Open 10']
+  ] as const) {
+    test(`from the drawer of a Roadmap narrowed by ${narrowing}`, async ({ lif, app, page }) => {
+      const ids = await far(lif);
+      await app.goto(`/items?view=roadmap&${query(ids)}&item=${title === 'Open 10' ? ids.open : ids.done}`);
+      await app.items.drawerMenu().click();
+      await entry(page, 'Show in Roadmap').click();
+      await expect(app.items.drawer()).toHaveCount(0);
+      await shown(page, app, title);
+    });
+  }
+
+  test('a fold made afterwards stays after a drawer was opened and closed', async ({ lif, app, page }) => {
+    const { open } = await far(lif);
+    await app.goto(`/items?view=roadmap&item=${open}`);
+    await app.items.drawerMenu().click();
+    await entry(page, 'Show in Roadmap').click();
+    await shown(page, app, 'Open 10');
+    const epic = app.roadmap.row('Epic Far');
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowLeft');
+    await expect(epic).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('Enter');
+    await expect(app.items.drawer()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(app.items.drawer()).toHaveCount(0);
+    await expect(epic).toBeFocused();
+    await expect(epic).toHaveAttribute('aria-expanded', 'false');
+  });
+
   test('from the palette, found by name, with the keyboard', async ({ lif, app, page }) => {
     const { done } = await far(lif);
     await app.goto(`/items?item=${done}`);
@@ -278,6 +342,14 @@ test.describe('Show in Roadmap', () => {
       await app.items.rowMenu('Hidden Epic').click();
       await expect(page.getByRole('menuitem', { name: 'Show in Roadmap' })).toHaveAttribute('aria-disabled', 'true');
       await expect(page.getByRole('menuitem', { name: 'Show in Roadmap' })).toHaveAccessibleDescription('The Roadmap does not show items of this type.');
+    });
+
+    test('an element whose only items are of that type says so, not that it has none', async ({ lif, app, page }) => {
+      const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+      await lif.create('Hidden Epic', { type: 'epic', status: 'todo', parent: line });
+      await app.goto('/items?view=roadmap');
+      await expect(note(page, 'The Roadmap does not show the type of its items.')).toBeVisible();
+      await expect(note(page, 'No items here')).toHaveCount(0);
     });
   });
 });
@@ -354,6 +426,62 @@ test.describe('widths', () => {
         // Without the drawer the widest window has the word heads, the three narrower ones the glyphs.
         if (!drawer) expect(wide, `${width}`).toBe(width === 1280);
       }
+    }
+  });
+
+  test('beside the drawer the title two levels deep keeps 160 px; no sideways scroll and no cut text', async ({ lif, app, page }) => {
+    const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
+    await lif.create('A task with a title far too long for any narrow column of the tree', { status: 'todo', parent: epic });
+    const stored = await lif.create('Feature Stored', { type: 'feature', status: 'in-progress', parent: epic });
+    await lif.create('Old One', { status: 'completed', parent: stored });
+    await lif.create('Old Two', { status: 'completed', parent: stored });
+    lif.run(['archive']);
+    await app.goto('/items?view=roadmap');
+    await app.roadmap.row('Feature Stored').getByRole('button', { name: 'Expand Feature Stored' }).click();
+    await expect(note(page, 'in the archive')).toBeVisible();
+    const measure = () =>
+      app.roadmap.grid().evaluate((grid) => {
+        // Every row two levels deep, among them one with the "all done" mark.
+        const deep = [...grid.querySelectorAll<HTMLElement>('[role="row"][aria-level="3"] [role="gridcell"].flex-1')];
+        const cut = [...grid.querySelectorAll<HTMLElement>('[data-testid="roadmap-note"] *')].filter((el) => el.childElementCount === 0 && el.textContent !== '');
+        const rows = grid.getBoundingClientRect();
+        return {
+          title: Math.min(...deep.map((cell) => cell.getBoundingClientRect().width)),
+          sideways: Math.max(grid.scrollWidth - grid.clientWidth, document.documentElement.scrollWidth - innerWidth),
+          past: Math.max(...cut.map((el) => el.getBoundingClientRect().right - rows.right))
+        };
+      });
+    // Without the drawer at the narrowest window that docks one, then beside it: 1024 px opens the navigation and is the tightest again.
+    await page.setViewportSize({ width: 820, height: 800 });
+    await expect.poll(async () => (await measure()).title).toBeGreaterThanOrEqual(160);
+    await app.roadmap.row('Epic Now').click();
+    await expect(app.items.drawer()).toBeVisible();
+    for (const width of [820, 860, 900, 940, 1000, 1023, 1024, 1060, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect.poll(async () => (await measure()).title, `${width}`).toBeGreaterThanOrEqual(160);
+      const { sideways, past } = await measure();
+      expect(sideways, `${width}`).toBeLessThanOrEqual(0);
+      expect(past, `${width}`).toBeLessThanOrEqual(0);
+    }
+  });
+
+  test('a narrow head of Blocked as a sort key keeps its icon beside the arrow and the number', async ({ lif, app, page }) => {
+    await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    for (const width of [860, 1060]) {
+      await page.setViewportSize({ width, height: 800 });
+      await app.goto('/items?view=roadmap&sort=title&sort=blocked');
+      const head = page.locator('[data-column-head="blocked"]');
+      await expect(head.locator('svg.lucide-ban'), `${width}`).toBeVisible();
+      await expect(head.locator('[data-mark]:visible'), `${width}`).toHaveCount(1);
+      await expect(head.locator('[data-rank="2"]:visible'), `${width}`).toHaveCount(1);
+      // What shows stays within its column and the gaps beside it.
+      const past = await head.evaluate((button) => {
+        const cell = button.closest('[role="columnheader"]')!.getBoundingClientRect();
+        const parts = [...button.querySelectorAll('svg, [data-rank]')].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+        return Math.max(cell.left - Math.min(...parts.map((box) => box.left)), Math.max(...parts.map((box) => box.right)) - cell.right);
+      });
+      expect(past, `${width}`).toBeLessThanOrEqual(8);
     }
   });
 

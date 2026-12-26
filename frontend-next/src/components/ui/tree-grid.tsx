@@ -46,11 +46,15 @@ function Head({ label, hidden, width, menu, glyph }: TreeGridColumn) {
           // The button reaches 4 px into the gap on both sides, and its parts stand close: "Blocked" with its marks fits its 5rem.
           '-mx-1 h-6 max-w-[calc(100%+0.5rem)] justify-start gap-0.5 px-1 tracking-wide uppercase hover:text-text max-md:hidden',
           // "Blocked" as one of several sort keys, with its arrow and number, needs those last pixels to be read in full.
-          width === 'flag' && sorted?.rank && 'px-0.5'
+          width === 'flag' && sorted?.rank && 'px-0.5',
+          // Narrow and sorted, its icon, arrow and number reach into the gaps beside its cell.
+          width === 'flag' && sorted && '@max-4xl:max-w-none @max-4xl:gap-0 @max-4xl:px-0 @max-2xl:w-auto'
         )}
       >
         {glyph && (
           <span className="inline-flex items-center gap-0.5 @4xl:hidden">
+            {/* A flag column has no word and no value that names it: its icon stays beside the arrow of a sort. */}
+            {width === 'flag' && sorted && <Icon glyph={glyph} size="small" />}
             <HeadMark glyph={<Icon glyph={glyph} size="small" />} filtered={button.filtered ?? false} sorted={sorted ?? null} />
           </span>
         )}

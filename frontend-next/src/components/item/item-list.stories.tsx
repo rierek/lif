@@ -37,7 +37,7 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const grid = within(canvasElement).getByRole('grid', { name: 'Children' });
     await expect(within(grid).getAllByRole('row')).toHaveLength(kids.length);
-    await expect(within(grid).getByText(kids[0].id)).toBeVisible();
+    await expect(within(grid).getByTitle(kids[0].id)).toBeVisible();
     await expect(await within(grid).findAllByRole('img', { name: 'Blocked' })).not.toHaveLength(0);
   }
 };
@@ -58,7 +58,7 @@ export const varNarrow: Story = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(kids[0].id)).not.toBeVisible();
+    await expect(within(canvasElement).getByTitle(kids[0].id)).not.toBeVisible();
   }
 };
 

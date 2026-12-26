@@ -86,14 +86,14 @@ export const varBlockedColumnHidden: Story = {
   }
 };
 
-/** An ID longer than its 130 px column truncates with an ellipsis, the full ID is the tooltip, and it does not reach the next cell (beans-rc65). */
+/** An ID longer than its 130 px column: the prefix ends in an ellipsis, the part after the last hyphen stays, the full ID is the tooltip, and it does not reach the next cell (beans-rc65). */
 export const varLongId: Story = {
   args: { rows: items.map((row, index) => (index === 1 ? { ...row, id: 'sproutling-feature-0042-a-very-long-identifier' } : row)) },
   play: async ({ canvasElement }) => {
-    const id = await within(canvasElement).findByText('sproutling-feature-0042-a-very-long-identifier');
+    const id = await within(canvasElement).findByTitle('sproutling-feature-0042-a-very-long-identifier');
     const cell = id.closest('td')!;
-    await expect(id.scrollWidth).toBeGreaterThan(id.clientWidth);
-    await expect(id).toHaveAttribute('title', 'sproutling-feature-0042-a-very-long-identifier');
+    const prefix = id.querySelector<HTMLElement>('[aria-hidden] > span')!;
+    await expect(prefix.scrollWidth).toBeGreaterThan(prefix.clientWidth);
     await expect(cell.getBoundingClientRect().width).toBeLessThanOrEqual(130);
     await expect(id.getBoundingClientRect().right).toBeLessThanOrEqual(cell.getBoundingClientRect().right);
     await expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left + 1);

@@ -5,6 +5,9 @@
 // the module id patterns. vite.config.ts runs this in generateBundle: a hit fails the build.
 export type ChunkInfo = { fileName: string; isEntry: boolean; imports: string[]; moduleIds: string[] };
 
+/** The patterns write paths with `/`; a module id from Windows may use `\`, which would pass every one of them. */
+const matches = (pattern: RegExp, id: string) => pattern.test(id.replaceAll('\\', '/'));
+
 /** One line per forbidden module found in the static closure of the `roots`, `of` naming them. */
 function forbiddenInClosure(chunks: ChunkInfo[], roots: ChunkInfo[], patterns: RegExp[], of: string): string[] {
   const byName = new Map(chunks.map((c) => [c.fileName, c]));
@@ -19,7 +22,7 @@ function forbiddenInClosure(chunks: ChunkInfo[], roots: ChunkInfo[], patterns: R
   return [...seen].flatMap((name) =>
     byName
       .get(name)!
-      .moduleIds.filter((id) => patterns.some((p) => p.test(id)))
+      .moduleIds.filter((id) => patterns.some((p) => matches(p, id)))
       .map((id) => `${id} is in ${name}, in the static closure of ${of} (it must load on demand)`)
   );
 }
@@ -33,6 +36,6 @@ export const forbiddenInFirstLoad = (chunks: ChunkInfo[], patterns: RegExp[]) =>
  * A part no chunk holds is a finding too: the check must not pass empty.
  */
 export function forbiddenWithPart(chunks: ChunkInfo[], part: RegExp, patterns: RegExp[]): string[] {
-  const roots = chunks.filter((c) => c.moduleIds.some((id) => part.test(id)));
+  const roots = chunks.filter((c) => c.moduleIds.some((id) => matches(part, id)));
   return roots.length ? forbiddenInClosure(chunks, roots, patterns, String(part)) : [`no chunk holds ${part}: its closure cannot be checked`];
 }

@@ -22,6 +22,12 @@ describe('forbiddenInFirstLoad', () => {
     expect(forbiddenInFirstLoad([entry, lazy], editor)).toEqual([]);
   });
 
+  it('finds a forbidden module under an id with backslashes, and a part by such an id', () => {
+    const entry = chunk('index.js', { isEntry: true, moduleIds: ['C:\\app\\node_modules\\@codemirror\\view\\index.js'] });
+    expect(forbiddenInFirstLoad([entry], editor)).toHaveLength(1);
+    expect(forbiddenWithPart([entry], /\/node_modules\/@codemirror\//, editor)).toHaveLength(1);
+  });
+
   it('survives an import cycle', () => {
     const a = chunk('a.js', { isEntry: true, imports: ['b.js'] });
     const b = chunk('b.js', { imports: ['a.js'] });

@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startServe } from '../scripts/harness.mjs';
+import { startServe, homeEnv } from '../scripts/harness.mjs';
 import { test as lifTest, expect } from './fixtures';
 import { PREFIX, startStrippingProxy } from './proxy';
 
@@ -28,7 +28,7 @@ const test = lifTest.extend<{ server: Server; publicUrl: string }>({
 
     const args = ['--lif-path', lif.lifPath, '--ui-dir', process.env.LIF_UI_DIR!, '--require-token', '--token-file', tokenFile, '--cors-origin', notes];
     if (publicUrl) args.push('--public-url', publicUrl);
-    const { server, port } = await startServe(process.env.LIF_SERVE_BINARY!, args, { cwd: lif.projectDir, env: { HOME: home } });
+    const { server, port } = await startServe(process.env.LIF_SERVE_BINARY!, args, { cwd: lif.projectDir, env: homeEnv(home) });
     const proxy = await startStrippingProxy(port);
     const app = `http://127.0.0.1:${proxy.port}${PREFIX}`;
     await use({ app, direct: `http://127.0.0.1:${port}`, notes, call: (method, path) => fetch(`${app}${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}` } }) });

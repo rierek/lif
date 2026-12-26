@@ -78,3 +78,39 @@ jobs:
         run: just check-web
       - name: Test e2e
         run: just test-e2e
+      # The new web UI (frontend-next/), beside the old one until the switch. frontend-next.yml runs all of
+      # its gates on Linux.
+      - name: Install new web UI dependencies
+        working-directory: frontend-next
+        run: pnpm install --frozen-lockfile
+      - name: Install new web UI Playwright browsers
+        working-directory: frontend-next
+        run: pnpm exec playwright install chromium chromium-headless-shell
+      - name: Codegen drift of the new web UI
+        working-directory: frontend-next
+        run: pnpm codegen && git diff --exit-code -- src/graphql
+      - name: Check new web UI
+        working-directory: frontend-next
+        run: pnpm typecheck
+      - name: Lint new web UI
+        working-directory: frontend-next
+        run: pnpm lint
+      - name: Test new web UI
+        working-directory: frontend-next
+        run: pnpm test
+      # Only the specs that touch the system (processes, files, signals, clipboard, proxy): the whole desk
+      # project would triple the time of this job, and Linux runs it.
+      - name: Test e2e of the new web UI (system specs, desktop)
+        working-directory: frontend-next
+        timeout-minutes: 15
+        run: >-
+          node e2e/run.mjs --project=desk
+          /deep-links.spec /signin.spec /dev-server.spec /partial-write.spec /archive.spec /live.spec
+          /connection.spec /copy.spec /item-close.spec /files-only.spec /slice1.spec
+      - name: Upload e2e traces of the new web UI
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-next-windows-test-results
+          path: frontend-next/test-results/
+          if-no-files-found: ignore

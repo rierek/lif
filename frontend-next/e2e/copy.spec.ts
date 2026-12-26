@@ -5,7 +5,11 @@ import { expect, test } from './app';
 
 test.use({ permissions: ['clipboard-read', 'clipboard-write'] });
 
-const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+// Chromium on Windows puts CR LF on the clipboard for every line break a page writes there.
+const clipboard = async (page: Page) => {
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  return process.platform === 'win32' ? text.replaceAll('\r\n', '\n') : text;
+};
 const message = (page: Page, text: string | RegExp) => page.getByRole('status').filter({ hasText: text });
 const hint = (page: Page) => page.getByRole('status').filter({ hasText: 'Press a key. Esc cancels.' });
 const entry = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name, exact: typeof name === 'string' });

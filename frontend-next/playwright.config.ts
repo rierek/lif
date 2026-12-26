@@ -13,7 +13,7 @@ export default defineConfig({
   // A retry hides a flake: only CI retries.
   retries: process.env.CI ? 2 : 0,
   workers: 4,
-  // run.sh gives every run its own output folder, so two runs at once do not clobber each other.
+  // run.mjs gives every run its own output folder, so two runs at once do not clobber each other.
   outputDir: process.env.LIF_E2E_OUT,
   use: {
     trace: 'on-first-retry'

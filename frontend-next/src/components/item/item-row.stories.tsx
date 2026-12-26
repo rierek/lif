@@ -52,18 +52,18 @@ export const varTree: Story = {
     await expect(canvas.getAllByRole('row').filter((row) => row.getAttribute('aria-current') === 'true')).toHaveLength(1);
     const long = items.find((item) => item.title.startsWith('Collect every'))!;
     await expect(canvas.getByTitle(long.title)).toHaveClass('truncate');
-    await userEvent.click(canvas.getByText(long.id));
+    await userEvent.click(canvas.getByTitle(long.id));
     await expect(args.onOpen).toHaveBeenCalledWith(long.id);
   }
 };
 
-/** An ID longer than its cell truncates with an ellipsis; the full ID is the tooltip and the status cell keeps its place. */
+/** An ID longer than its cell: the prefix ends in an ellipsis, the end of the ID stays; the full ID is the tooltip and the status cell keeps its place. */
 export const varLongId: Story = {
   args: { row: { ...items[1], id: 'sproutling-feature-0042-a-very-long-identifier' } },
   play: async ({ canvasElement, args }) => {
     const cell = within(canvasElement).getByTitle(args.row.id);
-    await expect(cell).toHaveClass('truncate');
-    await expect(cell.scrollWidth).toBeGreaterThan(cell.clientWidth);
+    const prefix = cell.querySelector<HTMLElement>('[aria-hidden] > span')!;
+    await expect(prefix.scrollWidth).toBeGreaterThan(prefix.clientWidth);
     const status = within(canvasElement).getByRole('row').querySelector<HTMLElement>('[data-slot="status-name"]');
     await expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(status!.getBoundingClientRect().left);
   }

@@ -13084,7 +13084,7 @@ func (ec *executionContext) unmarshalInputItemFilter(ctx context.Context, obj an
 		asMap[k] = v
 	}
 
-	fieldsInOrder := [...]string{"search", "status", "excludeStatus", "type", "excludeType", "priority", "excludePriority", "tags", "excludeTags", "hasParent", "parentId", "hasBlocking", "blockingId", "isBlocked", "isExplicitlyBlocked", "isImplicitlyBlocked", "hasBlockedBy", "blockedById", "noParent", "noBlocking", "noBlockedBy", "excludeImplicitTerminal", "excludeArchived", "descendantsOf", "ready", "eligibleParentFor", "eligibleParentForType", "eligibleLinkFor"}
+	fieldsInOrder := [...]string{"search", "searchIn", "status", "excludeStatus", "type", "excludeType", "priority", "excludePriority", "tags", "excludeTags", "hasParent", "parentId", "hasBlocking", "blockingId", "isBlocked", "isExplicitlyBlocked", "isImplicitlyBlocked", "hasBlockedBy", "blockedById", "noParent", "noBlocking", "noBlockedBy", "excludeImplicitTerminal", "excludeArchived", "descendantsOf", "ready", "eligibleParentFor", "eligibleParentForType", "eligibleLinkFor"}
 	for _, k := range fieldsInOrder {
 		v, ok := asMap[k]
 		if !ok {
@@ -13098,6 +13098,13 @@ func (ec *executionContext) unmarshalInputItemFilter(ctx context.Context, obj an
 				return it, err
 			}
 			it.Search = data
+		case "searchIn":
+			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("searchIn"))
+			data, err := ec.unmarshalOSearchField2ᚕgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchFieldᚄ(ctx, v)
+			if err != nil {
+				return it, err
+			}
+			it.SearchIn = data
 		case "status":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("status"))
 			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
@@ -16994,6 +17001,16 @@ func (ec *executionContext) marshalNSavedViews2ᚖgithubᚗcomᚋrierekᚋlifᚋ
 	return ec._SavedViews(ctx, sel, v)
 }
 
+func (ec *executionContext) unmarshalNSearchField2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchField(ctx context.Context, v any) (model.SearchField, error) {
+	var res model.SearchField
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNSearchField2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchField(ctx context.Context, sel ast.SelectionSet, v model.SearchField) graphql.Marshaler {
+	return v
+}
+
 func (ec *executionContext) unmarshalNString2string(ctx context.Context, v any) (string, error) {
 	res, err := graphql.UnmarshalString(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -17656,6 +17673,42 @@ func (ec *executionContext) unmarshalOReplaceOperation2ᚕᚖgithubᚗcomᚋrier
 		}
 	}
 	return res, nil
+}
+
+func (ec *executionContext) unmarshalOSearchField2ᚕgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchFieldᚄ(ctx context.Context, v any) ([]model.SearchField, error) {
+	if v == nil {
+		return nil, nil
+	}
+	vSlice := graphql.CoerceList(v)
+	var err error
+	res := make([]model.SearchField, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNSearchField2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchField(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalOSearchField2ᚕgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchFieldᚄ(ctx context.Context, sel ast.SelectionSet, v []model.SearchField) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	ret := graphql.MarshalSliceConcurrently(ctx, len(v), 0, false, func(ctx context.Context, i int) graphql.Marshaler {
+		fc := graphql.GetFieldContext(ctx)
+		fc.Result = &v[i]
+		return ec.marshalNSearchField2githubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐSearchField(ctx, sel, v[i])
+	})
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalOString2string(ctx context.Context, v any) (string, error) {

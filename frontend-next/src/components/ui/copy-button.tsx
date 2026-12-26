@@ -38,7 +38,7 @@ export function CopyButton({ text, what, label, about, size = 'small' }: CopyBut
       label={label ? undefined : copied ? `Copied ${text}` : `Copy ${what} ${text}`}
       {...(label && about ? { 'aria-label': `${copied ? 'Copied' : label}: ${about}` } : {})}
       // The ID is a control of its own, not a link in a line of text: its 16 px line takes a 44 px hit area under a coarse pointer.
-      className={label ? undefined : 'min-w-0 shrink pointer-coarse:after:block pointer-coarse:after:-inset-y-3.5'}
+      className={label ? 'pointer-coarse:min-h-11' : 'min-w-0 shrink pointer-coarse:after:block pointer-coarse:after:-inset-y-3.5'}
       onClick={copy}
     >
       {label ? (copied ? 'Copied' : label) : (

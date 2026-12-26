@@ -603,3 +603,14 @@ test.describe('problems page', () => {
     await expect(again).toBeFocused();
   });
 });
+
+test('under a finger the "Copy" button of a finding is 44 px high', async ({ lif, app, page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'a finger is the phone');
+  chain(lif);
+  put(lif, 'demo-k', { title: 'Login' });
+  await lif.waitCount(4);
+  writeFileSync(file(lif, 'demo-k'), '---\ntitle: [\n---\n');
+  await app.goto('/problems');
+  const copy = page.getByRole('button', { name: /^Copy path/ });
+  await expect.poll(async () => (await copy.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+});

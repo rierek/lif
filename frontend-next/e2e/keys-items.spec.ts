@@ -305,7 +305,9 @@ test('5: Enter right after typing waits for the answer and takes the first row o
 test('6: y then u while the copy code loads takes nothing back', async ({ page, lif, app }, testInfo) => {
   test.skip(testInfo.project.name !== 'desk', 'desktop only');
   const alpha = await lif.create('demo-alpha');
-  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+  // The executor form: the project's `lib` has no `Promise.withResolvers`.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
   await page.route(/\/copy-flow-[^/]*\.js$/, async (route) => {
     await held;
     await route.continue();

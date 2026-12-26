@@ -32,7 +32,7 @@ The bug form asks whether you want to fix it. If you do, I add the label `contri
 ## Before you open a pull request
 
 - One concern per pull request.
-- `just test` passes; `just test-web` and `just test-e2e` too if you touched `frontend/`.
+- `just test` passes; `just test-web` and `just test-e2e` too if you touched `frontend/`, `just verify-web-next` if you touched `frontend-next/`.
 - Behavior changes come with a test that fails without them.
 - User-visible changes update `README.md` or the matching page under `wiki/`.
 - Commit titles follow Conventional Commits: `<type>(<scope>): <subject>`, for example `fix(cli): reject empty titles`.
@@ -43,7 +43,7 @@ CI runs on every pull request. For first-time contributors GitHub holds it until
 
 ## Windows
 
-Windows needs Git, `just` and the tools `mise.toml` pins, but no Git Bash or WSL. `just lint`, `just test`, `just test-web`, `just check-web` and `just test-e2e` work there, and CI runs them on `windows-latest`. The recipes that drive bash, tmux or `install` stay Unix-only, and `just --list` on Windows leaves them out. The mise tasks `release:*`, `dev:kill` and `test:zsh` stay Unix-only too.
+Windows needs Git, `just` and the tools `mise.toml` pins, but no Git Bash or WSL. `just lint`, `just test`, `just test-web`, `just check-web` and `just test-e2e` work there, and CI runs them on `windows-latest`, next to the codegen, typecheck, lint, unit and desktop e2e checks of `frontend-next/`. `just verify-web-next` works there too. The recipes that drive bash, tmux or `install` stay Unix-only, and `just --list` on Windows leaves them out. The mise tasks `release:*`, `dev:kill` and `test:zsh` stay Unix-only too.
 
 ## License
 

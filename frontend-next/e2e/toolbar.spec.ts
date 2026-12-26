@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
+import { onScreenKeyboard } from './keyboard';
 import { closeColumns, openColumns, viewButton } from './pages';
 
 // The proof of the convention Conventions/Toolbar (src/design/conventions/toolbar.mdx): the items page shows, in both views, the compact toolbar
@@ -177,5 +178,32 @@ test.describe('the filter popover under a finger', () => {
     const values = page.getByRole('dialog', { name: 'Status' });
     await expect(values.getByRole('searchbox')).toBeVisible();
     await expect(values.getByRole('searchbox')).not.toBeFocused();
+  });
+
+  test('with the keyboard up the sheet stays above it, its search field does not move, and a notice does not push it off the screen', async ({ page, lif, app }) => {
+    const keyboard = await onScreenKeyboard(page);
+    await lif.create('Some item', { tags: ['web-ui'] });
+    await app.goto('/items');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const popup = page.getByRole('dialog', { name: 'Filter' });
+    const field = popup.getByRole('searchbox');
+    await field.click();
+    await keyboard(340);
+    const above = SIZES.phone.height - 340;
+    await expect.poll(async () => { const at = (await field.boundingBox())!; return at.y + at.height; }).toBeLessThanOrEqual(above);
+    const before = (await field.boundingBox())!.y;
+    expect(before).toBeGreaterThanOrEqual(0);
+    await field.fill('stat');
+    const found = popup.getByRole('button', { name: 'Status' });
+    await expect(popup.getByRole('button', { name: 'Priority' })).toHaveCount(0);
+    const at = (await found.boundingBox())!;
+    expect(at.y + at.height).toBeLessThanOrEqual(above);
+    expect((await field.boundingBox())!.y).toBe(before);
+
+    // The notice area covers a part of the screen: the sheet ends above it and starts on the screen.
+    await keyboard(0);
+    await field.fill('');
+    await page.evaluate(() => document.documentElement.style.setProperty('--notices-cover', '400px'));
+    await expect.poll(async () => (await popup.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   });
 });

@@ -94,6 +94,7 @@ test.describe('keys of an item', () => {
       await expect(search).toBeFocused();
     }
     await app.goto('/items');
+    await expect(new ItemToolbarPage(page).count()).toHaveText(/[1-9]/);
     await page.keyboard.press('/');
     await search.pressSequentially('demo-alpha');
     await expect(row(page, 'demo-alpha')).toBeVisible();

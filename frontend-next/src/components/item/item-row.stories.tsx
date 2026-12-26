@@ -18,7 +18,7 @@ const meta = {
       </div>
     )
   ],
-  args: { row: items[1], progress: { completed: 0, total: 3, percent: 0 }, actions: itemActions(items[1].id, { scope }), onOpen: fn() }
+  args: { row: items[1], progress: { completed: 0, total: 3, percent: 0 }, actions: itemActions(items[1].id, { title: items[1].title, scope }), onOpen: fn() }
 } satisfies Meta<typeof ItemRow>;
 export default meta;
 
@@ -87,7 +87,7 @@ export const interactionToggleChildren: Story = {
 export const interactionMenu: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
-    await userEvent.click(await screen.findByRole('menuitem', { name: 'Scope to this item' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: `Show only items in “${items[1].title}”` }));
     await expect(scope).toHaveBeenCalledWith(items[1].id);
     await expect(args.onOpen).not.toHaveBeenCalled();
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());

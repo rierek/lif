@@ -7,7 +7,7 @@ import * as Stories from './breadcrumb.stories';
 
 ## Purpose
 
-A trail of steps in small muted text, each followed by a slash; a step that can be chosen is a link-like button.
+A trail of steps in small muted text, each followed by a slash; a step that can be chosen is a link (`href`) or a link-like button.
 
 Use it for the ancestors of an item above its parent. Navigation between pages is NavigationList.
 
@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=link, size=small"| Breadcrumb
   ItemContent["ItemContent (Organism)"]
-  Breadcrumb -->|"label=Ancestors"| ItemContent
+  Breadcrumb -->|"label=Ancestors, nowrap=true"| ItemContent
   ItemDetails["ItemDetails (Page)"]
   Breadcrumb -->|"label=Path"| ItemDetails
   ItemWaves["ItemWaves (Organism)"]
@@ -42,7 +42,8 @@ flowchart LR
 ## Decisions & Information
 
 - New in wave 6d for the ancestors in the item properties; the steps are Button atoms (`link`), so a long name wraps flush left (review of wave 6d: the link look resets the centring of a button).
-- `nowrap` keeps the trail on one line above the Waves board: the steps share the room and end with an ellipsis, the whole name in the tooltip (beans-hr5l).
+- With `href` a step is a real link (new tab, copy address), underlined like an item link: the ancestors of an item (beans-anfv).
+- `nowrap` keeps the trail on one line above the Waves board and in the Parent row of an item (beans-2fdu): the steps share the room and end with an ellipsis, the whole name in the tooltip (beans-hr5l).
 
 ### Information
 
@@ -64,13 +65,27 @@ A long step wraps flush left within its line; its hit area stays on its own line
 
 None recorded.
 
+### One line links
+
+#### Purpose
+
+Long names as links on one line.
+
+#### Preview
+
+<Canvas of={Stories.varOneLineLinks} />
+
+#### Decisions & Information
+
+No "/" stands on a line of its own; the whole name is the accessible name and the `title`. The parent below the trail keeps two lines, so it has priority over far ancestors.
+
 ## States
 
 None.
 
 ## Accessibility
 
-A `navigation` landmark named by `label` with an ordered list; the slashes are generated content. A step with an action is a button.
+A `navigation` landmark named by `label` with an ordered list; the slashes are generated content. A step with an action is a button, one with an address a link.
 
 Choosing a step runs its action.
 

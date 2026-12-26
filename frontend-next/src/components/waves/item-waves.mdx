@@ -38,6 +38,8 @@ flowchart LR
   EmptyState -->|"title=Choose an item, message=Waves shows the children of one item., title=This item does not exist."| ItemWaves
   ItemPicker["ItemPicker (Molecule)"]
   ItemPicker -->|"label=Item"| ItemWaves
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=waves"| ItemWaves
   Stack["Stack (Layout)"]
   Stack --> ItemWaves
   Text["Text (Atom)"]
@@ -52,8 +54,6 @@ flowchart LR
   WaveLine --> ItemWaves
   WaveList["WaveList (Organism)"]
   WaveList --> ItemWaves
-  WaveLoading["WaveLoading (Molecule)"]
-  WaveLoading --> ItemWaves
   WavesView["WavesView (Page)"]
   ItemWaves --> WavesView
   classDef self stroke-width:3px

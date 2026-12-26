@@ -1,15 +1,15 @@
 import { Meta, Canvas, Controls, ArgTypes } from '@storybook/addon-docs/blocks';
-import * as Stories from './wave-loading.stories';
+import * as Stories from './loading-note.stories';
 
 <Meta of={Stories} />
 
-# WaveLoading
+# LoadingNote
 
 ## Purpose
 
-The line "Loading waves", after a second of waiting.
+The line `Loading <what>`, after a second of waiting.
 
-Use it while the Waves board or its code is on the way. A failed load is an Alert, not this.
+Use it while a view, an item or its code is on the way. A failed load is an Alert, not this.
 
 ## Preview
 
@@ -25,11 +25,21 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 
 ```mermaid
 flowchart LR
-  WaveLoading["WaveLoading (Molecule)"]:::self
+  LoadingNote["LoadingNote (Molecule)"]:::self
   Text["Text (Atom)"]
-  Text -->|"variant=body, role=status"| WaveLoading
+  Text -->|"variant=body, role=status"| LoadingNote
+  ItemBoard["ItemBoard (Organism)"]
+  LoadingNote -->|"what=the board"| ItemBoard
+  ItemContent["ItemContent (Organism)"]
+  LoadingNote -->|"what=the item"| ItemContent
+  Items["Items (Page)"]
+  LoadingNote -->|"what=the page, what=the board, what=the roadmap"| Items
   ItemWaves["ItemWaves (Organism)"]
-  WaveLoading --> ItemWaves
+  LoadingNote -->|"what=waves"| ItemWaves
+  ProblemList["ProblemList (Organism)"]
+  LoadingNote -->|"what=the findings"| ProblemList
+  StartSection["StartSection (Molecule)"]
+  LoadingNote --> StartSection
   classDef self stroke-width:3px
 ```
 

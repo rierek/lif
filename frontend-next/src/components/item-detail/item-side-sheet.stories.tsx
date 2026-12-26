@@ -23,7 +23,7 @@ function Host({ id: first, docked, editing: startEditing = false }: { id: string
   const [editing, setEditing] = useState(startEditing);
   // The host opens the item a link names, as the items page does: a link in the content changes the item the sheet shows.
   const [id, setId] = useState(first);
-  const nav = { href: (to: string) => `#${to}`, open: setId, scope: () => {} };
+  const nav = { href: (to: string) => `#${to}`, open: setId };
   const [open, setOpen] = useState(true);
   const [expanded, setExpanded] = useState(false);
   const [dock, setDock] = useState<HTMLElement | null>(null);

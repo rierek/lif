@@ -203,7 +203,7 @@ test.describe('facets and filters', () => {
     await page.goto(`${lif.baseURL}/items`);
 
     await row(page, /The epic/).getByRole('button', { name: 'Row actions' }).click();
-    await page.getByRole('menuitem', { name: 'Scope to this item' }).click();
+    await page.getByRole('menuitem', { name: /^Show only items in “/ }).click();
     await expect(page.getByTestId('scope')).toContainText('The epic');
     await expect(row(page, /Child task/)).toBeVisible();
     await expect(row(page, /Stray task/)).toHaveCount(0);

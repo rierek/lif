@@ -45,7 +45,7 @@ const PREFIX = 'lif:\n  path: .lif\n  prefix: demo-\n  id_length: 4\n  default_s
 test.use({ lifConfigExtra: PREFIX });
 
 test.describe('problems page', () => {
-  test('the navigation lists Problems between Archive and Trash, with the errors counted and nothing at 0', async ({ lif, app, page }) => {
+  test('the navigation lists Problems between Archive and Trash, with the findings counted and nothing at 0', async ({ lif, app, page }) => {
     put(lif, 'demo-a', { title: 'Login' });
     await lif.waitCount(1);
     await app.goto('/items');
@@ -57,6 +57,24 @@ test.describe('problems page', () => {
     // On the bottom bar of a phone the mark stands inside the bar.
     const bar = page.getByTestId('bottom-navigation');
     if (await bar.isVisible()) expect((await link(page).locator('[data-count-mark]').boundingBox())!.y).toBeGreaterThanOrEqual((await bar.boundingBox())!.y);
+  });
+
+  test('the number counts errors and warnings, in the warning tone without an error, and agrees with the head', async ({ lif, app, page }) => {
+    const mark = link(page).locator('[data-count-mark]');
+    const head = page.getByRole('main');
+    chain(lif);
+    await lif.waitCount(3);
+    await open(app);
+    await expect(link(page)).toHaveAccessibleName('Problems, 1 warning');
+    await expect(link(page)).toHaveAttribute('title', 'Problems, 1 warning');
+    await expect(mark).toHaveAttribute('data-count-mark', '1');
+    await expect(mark).toHaveClass(/text-status-warning/);
+    await expect(head.getByText('No errors, 1 warning')).toBeVisible();
+    put(lif, 'demo-t', { title: 'Rate limit', blocked_by: '[demo-x9]' });
+    await expect(link(page)).toHaveAccessibleName('Problems, 1 error, 1 warning');
+    await expect(mark).toHaveAttribute('data-count-mark', '2');
+    await expect(mark).toHaveClass(/text-status-danger/);
+    await expect(head.getByText('1 error, 1 warning', { exact: true })).toBeVisible();
   });
 
   test('findings are grouped, errors first; a title opens the drawer and closing it returns there', async ({ lif, app, page }) => {
@@ -476,7 +494,7 @@ test.describe('problems page', () => {
     await expect(archived).toContainText('“Old export” is archived. Unarchive it to change it.');
     await lif.stopServer();
     await expect(page.getByRole('button', { name: /^Remove link/ }).nth(1)).toBeDisabled();
-    await expect(page.getByText('The list may be out of date. Changes are paused.')).toBeVisible();
+    await expect(page.getByText('No connection to lif-serve. Changes are paused until it answers.')).toBeVisible({ timeout: 15_000 });
     await expect(row(page, 'demo-x8')).toBeVisible();
   });
 
@@ -542,7 +560,14 @@ test.describe('problems page', () => {
     await expect(link(page)).toHaveAccessibleName('Problems, 300 errors');
     await expect(link(page).locator('[data-count-mark]')).toHaveAttribute('data-count-mark', '99+');
     await expect(page.locator('[data-problem]')).toHaveCount(10);
-    // "99+" stands whole inside the closed sidebar as well.
+    // "99+" stands whole on a phone tab and inside the closed sidebar.
+    const bar = page.getByTestId('bottom-navigation');
+    if (await bar.isVisible()) {
+      const tab = (await link(page).boundingBox())!;
+      const mark = (await link(page).locator('[data-count-mark]').boundingBox())!;
+      expect(mark.x + mark.width).toBeLessThanOrEqual(tab.x + tab.width);
+      expect(mark.y).toBeGreaterThanOrEqual(tab.y);
+    }
     const collapse = page.getByRole('button', { name: 'Collapse navigation' });
     if (await collapse.isVisible()) {
       await collapse.click();

@@ -32,8 +32,8 @@ flowchart LR
   Button -->|"appearance=primary, appearance=outline"| ItemBoard
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"message=No items yet, title=No cards yet, title=No cards to show"| ItemBoard
-  Text["Text (Atom)"]
-  Text -->|"variant=body, role=status"| ItemBoard
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the board"| ItemBoard
   BoardView["BoardView (Page)"]
   ItemBoard --> BoardView
   classDef self stroke-width:3px

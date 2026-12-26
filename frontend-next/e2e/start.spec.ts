@@ -329,7 +329,7 @@ test.describe('start: after the list', () => {
     await lif.stopServer();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
     await nav.getByRole('link', { name: 'Start' }).click();
-    await expect(section(page, 'Ready to start').getByRole('status')).toHaveText('Loading');
+    await expect(section(page, 'Ready to start').getByRole('status')).toHaveText('Loading the ready items');
     await expect(rowsOf(page, 'Ready to start')).toHaveCount(0);
     await lif.startServer();
     await expect(rowsOf(page, 'Ready to start')).toHaveCount(1);
@@ -347,7 +347,7 @@ test.describe('start: the server comes and goes', () => {
     await lif.stopServer();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'stale');
     await nav.getByRole('link', { name: 'Start' }).click();
-    await expect(changed(page).getByRole('status')).toHaveText('Loading');
+    await expect(changed(page).getByRole('status')).toHaveText('Loading the changes');
     await lif.startServer();
     await expect(rowsOf(page, 'Changed')).toHaveCount(1);
   });

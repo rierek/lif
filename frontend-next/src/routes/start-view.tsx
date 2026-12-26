@@ -46,7 +46,7 @@ interface StartViewProps {
   onOpen: (id: string) => void;
   onClose: () => void;
   onNewItem: () => void;
-  /** "Scope to this item" of a row menu: the list of Items. */
+  /** "Show only items in …" of a row menu: the list of Items. */
   onScope: (id: string) => void;
   /** What the menu of a row asks of the page. */
   verbs: Pick<ItemActionVerbs, 'copy' | 'edit' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'create' | 'itemOff'> & Pick<MoveVerbs, 'moveToParent'>;
@@ -150,6 +150,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const inProgress = (
     <StartSection
       title="In progress"
+      loadingWhat="the items in progress"
       total={ready ? working : undefined}
       keys={[...work.slice(0, LIMIT), ...containers.slice(0, CONTAINERS)].map((row) => row.id)}
       loading={!ready}
@@ -180,10 +181,11 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const blockedSection = (
     <StartSection
       title="Blocked"
+      loadingWhat="the blocked items"
       total={ready ? blocked?.length : undefined}
       keys={causes.flatMap(({ row }) => [row.id, `cause:${row.id}`])}
       loading={!ready || !blocked}
-      error={blockers.error && `The blocked items could not be loaded: ${blockers.error}`}
+      error={blockers.error && 'The blocked items could not be loaded.'}
       onRetry={blockers.retry}
       empty={blocked?.length === 0 ? 'Nothing is blocked.' : undefined}
       // The list also holds the items that wait through an ancestor, so the foot names no number.
@@ -206,10 +208,12 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const readySection = (
     <StartSection
       title="Ready to start"
+      loadingWhat="the ready items"
       total={ready && answered ? readyRows.length : undefined}
       keys={readyRows.slice(0, LIMIT).map((row) => row.id)}
       loading={!ready || !answered}
-      error={found.error && `The ready items could not be loaded: ${found.error}`}
+      error={found.error && 'The ready items could not be loaded.'}
+      onRetry={found.retry}
       empty={readyRows.length === 0 ? `Nothing is ready to start.${waiting ? ` ${count(waiting, 'item is', 'items are')} blocked.` : ''}` : undefined}
       foot={readyRows.length > LIMIT ? { label: `Show all ${readyRows.length} in the list`, onClick: () => showList({ ready: true }) } : undefined}
     >
@@ -217,7 +221,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     </StartSection>
   );
 
-  const { base, first } = useVisit(all, loaded);
+  const { base, first, newcomer } = useVisit(all, loaded);
   const since = useMemo(() => {
     if (base === undefined) return undefined;
     const rows = [...all.values()];
@@ -242,7 +246,8 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const rest = base ? byId.size - changes.shown.length : 0;
   const changedSection = (
     <StartSection
-      title={base === null ? 'Latest changes' : base ? `Changed since ${formatStamp(new Date(base.at).toISOString())}` : 'Changed'}
+      title={base === null || (base === undefined && newcomer) ? 'Latest changes' : base ? `Changed since ${formatStamp(new Date(base.at).toISOString())}` : 'Changed'}
+      loadingWhat="the changes"
       total={base ? byId.size : undefined}
       keys={changes.shown}
       loading={!ready || since === undefined}

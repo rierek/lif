@@ -32,12 +32,14 @@ flowchart LR
   EmptyState -->|"title=No problems, message=lif check finds nothing wrong."| ProblemList
   FindingGroup["FindingGroup (Molecule)"]
   FindingGroup --> ProblemList
+  LoadingNote["LoadingNote (Molecule)"]
+  LoadingNote -->|"what=the findings"| ProblemList
   Section["Section (Molecule)"]
   Section -->|"level=part"| ProblemList
   Stack["Stack (Layout)"]
   Stack --> ProblemList
   Text["Text (Atom)"]
-  Text -->|"variant=description, variant=body, role=status"| ProblemList
+  Text -->|"variant=description"| ProblemList
   ProblemsView["ProblemsView (Page)"]
   ProblemList --> ProblemsView
   classDef self stroke-width:3px

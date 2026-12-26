@@ -74,6 +74,48 @@ None recorded.
 
 ## States
 
+### FilterItemGone
+
+#### Purpose
+
+The filter or scope names an item that is not there.
+
+#### Preview
+
+<Canvas of={Stories.stateFilterItemGone} />
+
+#### Decisions & Information
+
+Reloading does not help here; clearing the filter does.
+
+### FilterRefused
+
+#### Purpose
+
+A refused filter or scope over an earlier result.
+
+#### Preview
+
+<Canvas of={Stories.stateFilterRefused} />
+
+#### Decisions & Information
+
+The sentence says "filter" where no search text is set.
+
+### SearchRefused
+
+#### Purpose
+
+The server refused the search.
+
+#### Preview
+
+<Canvas of={Stories.stateSearchRefused} />
+
+#### Decisions & Information
+
+The server text stays out: it names no next step (beans-rhd3). Before the first answer nothing narrowed the list.
+
 ### Rooted
 
 #### Purpose

@@ -187,7 +187,11 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     <>
       {open?.kind === 'delete' && <ItemDeleteDialog id={open.id} onClose={giveBack(open.id)} onDeleted={deleted} />}
       {(open?.kind === 'complete' || open?.kind === 'scrap') && (
-        <ItemCloseDialog key={`${open.kind}:${open.id}`} id={open.id} kind={open.kind} onClose={() => {
+        <ItemCloseDialog
+          key={`${open.kind}:${open.id}`}
+          id={open.id}
+          kind={open.kind}
+          onClose={() => {
             open.onEnd?.(false);
             giveBack(open.id)();
           }}

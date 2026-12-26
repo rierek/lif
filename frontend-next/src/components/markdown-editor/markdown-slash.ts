@@ -420,8 +420,8 @@ function layoutTop(doc: Document) {
 }
 
 /**
- * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, above the
- * foot under the box the field scrolls in. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
+ * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, within
+ * the box the field scrolls in: that box cuts off what reaches past it, under a head or a foot. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
  */
 function visibleSpace(view: EditorView) {
   const root = view.dom.ownerDocument.documentElement
@@ -436,7 +436,9 @@ function visibleSpace(view: EditorView) {
   space.bottom += top - inset
   for (let box = view.dom.parentElement; box; box = box.parentElement) {
     if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
-    space.bottom = Math.min(space.bottom, box.getBoundingClientRect().bottom)
+    const cut = box.getBoundingClientRect()
+    space.top = Math.max(space.top, cut.top)
+    space.bottom = Math.min(space.bottom, cut.bottom)
     break
   }
   return space

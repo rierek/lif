@@ -34,6 +34,13 @@ function writesOf(page: Page) {
   return sent;
 }
 
+/** Whether the middle of the element is the element: nothing lies over it and no box cuts it off. */
+async function inSight(at: Locator) {
+  // The box as Playwright measures it, not as the page does: `onScreenKeyboard` may shift what the page reads.
+  const { x, y, width, height } = (await at.boundingBox())!;
+  return at.evaluate((el, [left, top]) => el.contains(document.elementFromPoint(left, top)), [x + width / 2, y + height / 2] as const);
+}
+
 async function openItem(lif: Lif, app: App, title: string, opts: Parameters<Lif['create']>[1] = {}) {
   const id = await lif.create(title, opts);
   await app.goto(`/items?item=${id}`);
@@ -398,6 +405,8 @@ test('with the keyboard up the slash list stays above it, and Enter picks no ent
   const edges = () => page.locator('.cm-tooltip-autocomplete').evaluate((list) => [list.getBoundingClientRect().top, list.getBoundingClientRect().bottom]);
   await expect.poll(async () => (await edges())[1]).toBeLessThanOrEqual(seen.bottom);
   expect((await edges())[0]).toBeGreaterThanOrEqual(seen.top);
+  // The picked entry is the one in sight: the list does not reach under the head of the sheet, where Enter would pick unseen.
+  await expect.poll(() => inSight(picked)).toBe(true);
   // The person scrolls the form until the caret, and with it the list, is out of sight.
   await editor(app).evaluate((text) => {
     let box = text.closest('.cm-editor')!.parentElement!;
@@ -437,7 +446,7 @@ for (const rects of ['layout', 'visible'] as const) {
     await expect(picked).toBeVisible();
     // Parked off the screen, the list counts as visible too: where it stands tells.
     await expect.poll(async () => (await picked.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
-    expect((await picked.boundingBox())!.y).toBeLessThan(seen.bottom);
+    await expect.poll(() => inSight(picked)).toBe(true);
   });
 }
 

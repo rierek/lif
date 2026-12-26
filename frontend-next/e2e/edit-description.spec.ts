@@ -440,3 +440,23 @@ for (const rects of ['layout', 'visible'] as const) {
     expect((await picked.boundingBox())!.y).toBeLessThan(seen.bottom);
   });
 }
+
+test('on a phone held sideways, with the keyboard up, the sheet keeps to what can be seen and its head scrolls with the form', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize({ width: 740, height: 390 });
+  await openItem(lif, app, 'Held sideways');
+  await openForm(app);
+  const seen = await keyboard(220, { pan: 135 });
+  const sheet = page.getByRole('dialog').first();
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  // Every part comes into the little room there is: the last button of the foot, and the head again.
+  for (const part of [sheet.getByRole('button', { name: 'Save', exact: true }), sheet.getByRole('button', { name: 'Close', exact: true })]) {
+    await part.scrollIntoViewIfNeeded();
+    const at = (await part.boundingBox())!;
+    expect(at.y).toBeGreaterThanOrEqual(seen.top);
+    expect(at.y + at.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  }
+  expect(await sheet.evaluate((panel) => panel.scrollHeight > panel.clientHeight && getComputedStyle(panel.querySelector('[data-sheet-title]')!.parentElement!).position)).toBe('static');
+});

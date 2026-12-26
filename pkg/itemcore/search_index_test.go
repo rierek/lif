@@ -18,22 +18,22 @@ import (
 // dependency introduced from another file or a free function in the
 // package would still be caught -- and asserts the Core.searchIndex field
 // is referenced only inside the known, already-audited seams: the lazy
-// initializer, Search itself, the incremental maintenance hooks on
+// build, Search itself, the incremental maintenance hooks on
 // Create/Update/Delete, the resync on reload, and Close. Any other
 // function touching it (in particular anything backing
 // list/roadmap/milestones/progress/next/show/graph) fails this test before
 // it ever reaches a behavioral difference.
 func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 	allowed := map[string]bool{
-		"ensureSearchIndexLocked": true,
-		"Search":                  true,
-		"loadFromDisk":            true,
-		"Create":                  true,
-		"Update":                  true,
-		"deleteLocked":            true,
-		"dropVanishedLocked":      true,
-		"Close":                   true,
-		"restoreLocked":           true, // Restore indexes the item it brings back, as Create does
+		"ensureSearchIndex":  true,
+		"Search":             true,
+		"loadFromDisk":       true,
+		"Create":             true,
+		"Update":             true,
+		"deleteLocked":       true,
+		"dropVanishedLocked": true,
+		"Close":              true,
+		"restoreLocked":      true, // Restore indexes the item it brings back, as Create does
 		// The widened, whole-package scan also caught fsnotify-driven
 		// incremental maintenance in watcher.go/worktree_watcher.go for
 		// long-running processes (lif-serve, the TUI): the same

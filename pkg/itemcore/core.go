@@ -210,8 +210,11 @@ type Core struct {
 	problemGen   atomic.Uint64
 	announcedGen atomic.Uint64
 
-	// Search index (optional, lazy-initialized)
+	// Search index (optional, see search_build.go)
 	searchIndex *search.Index
+	indexBuild  *indexBuild // the build under way
+	// newSearchIndex replaces search.NewIndex in tests of the build.
+	newSearchIndex func() (*search.Index, error)
 
 	// File watching (optional)
 	watching               bool
@@ -654,46 +657,23 @@ func (c *Core) allItemsLocked() []*item.Item {
 	return allItems
 }
 
-// ensureSearchIndexLocked lazily creates the private in-memory search index
-// and fills it from the in-memory items. Must be called with lock held. The
-// index lives for the lifetime of this Core; nothing is persisted, so each
-// process indexes the store once, on its first search.
-func (c *Core) ensureSearchIndexLocked() error {
-	if c.searchIndex != nil {
-		return nil
-	}
-	idx, err := search.NewIndex()
-	if err != nil {
-		return fmt.Errorf("initializing search index: %w", err)
-	}
-	if err := idx.Sync(c.allItemsLocked()); err != nil {
-		idx.Close()
-		return fmt.Errorf("populating search index: %w", err)
-	}
-	c.searchIndex = idx
-	return nil
-}
-
 // Search performs full-text search and returns matching items: the Bleve hits
 // (whole words, phrases, fields, fuzzy) followed by items whose title or ID
 // contains the query as a substring (see search.LocalMatcher). The item whose ID
 // the query is comes first. A text that is no valid query and holds no word
 // finds nothing. The search
-// index is created lazily on first use; Create, Update, Delete, the file
+// index is built on first use unless BuildSearchIndex built it; Create, Update, Delete, the file
 // watcher and loadFromDisk keep it current afterwards.
 func (c *Core) Search(query string) ([]*item.Item, error) {
-	// Ensure index is initialized (needs write lock for lazy init)
-	c.mu.Lock()
-	if err := c.ensureSearchIndexLocked(); err != nil {
-		c.mu.Unlock()
+	idx, err := c.ensureSearchIndex()
+	if err != nil {
 		return nil, err
 	}
-	// Capture searchIndex reference while holding lock
-	idx := c.searchIndex
+	c.mu.RLock()
 	// The index holds one document per item, so the store size is a limit no
 	// hit list can exceed: a body-only hit is never cut off.
 	limit := max(len(c.items), 1)
-	c.mu.Unlock()
+	c.mu.RUnlock()
 
 	// Perform search outside the lock (Bleve is thread-safe)
 	ids, plain, err := idx.Search(query, limit)
@@ -2155,6 +2135,9 @@ func (c *Core) Close() error {
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
+
+	// A build under way drops its result.
+	c.indexBuild = nil
 
 	// Close search index if open
 	if c.searchIndex != nil {

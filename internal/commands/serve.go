@@ -162,6 +162,15 @@ func loadTLSConfig(certFile, keyFile string) (*tls.Config, error) {
 // runServer serves the web UI and the API on host:port until it is told to
 // stop. The address the listener really gets decides who may use the server;
 // see serveAccess.
+func buildSearchIndex(c *itemcore.Core) {
+	start := time.Now()
+	if err := c.BuildSearchIndex(); err != nil {
+		fmt.Fprintf(os.Stderr, "[lif] %v\n", err)
+		return
+	}
+	fmt.Printf("[lif] search index built in %s\n", time.Since(start).Round(time.Millisecond))
+}
+
 func runServer(host string, port int, origins []string, opts serveOptions) error {
 	// A certificate that does not load fails before anything is bound.
 	tlsConfig, err := loadTLSConfig(opts.tlsCert, opts.tlsKey)
@@ -204,6 +213,10 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		return fmt.Errorf("failed to start file watcher: %w", err)
 	}
 	defer core.Unwatch()
+
+	// Build the search index beside the first requests, so that no search waits
+	// for it. A failure costs nothing: the first search tries again.
+	go buildSearchIndex(core)
 
 	// Set up origin checker for CORS and WebSocket
 	checker := cors.NewChecker(origins)

@@ -38,6 +38,11 @@ export const REVIEWED: Reviewed = {
   'path-data-parser@0.1.0': { licence: 'MIT', from: 'npm path-data-parser@0.1.0, LICENSE', text: copy('path-data-parser-0.1.0.txt'), bundledIn: 'roughjs@4.6.6' },
   'points-on-curve@0.2.0': { licence: 'MIT', from: 'npm points-on-curve@0.2.0, LICENSE', text: copy('points-on-curve-0.2.0.txt'), bundledIn: 'roughjs@4.6.6' },
   'points-on-path@0.2.1': { licence: 'MIT', from: 'npm points-on-path@0.2.1, LICENSE', text: copy('points-on-path-0.2.1.txt'), bundledIn: 'roughjs@4.6.6' },
+  // cytoscape builds its devDependencies into its file; the version is the one its package.json asks for.
+  'heap@0.2.7': { licence: 'MIT', from: 'npm heap@0.2.7, LICENSE, with the author of its package.json', text: copy('heap-0.2.7.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'lodash@4.17.21': { licence: 'MIT', from: 'npm lodash@4.17.21, LICENSE', text: copy('lodash-4.17.21.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'gl-matrix@3.4.3': { licence: 'MIT', from: 'npm gl-matrix@3.4.3, LICENSE.md', text: copy('gl-matrix-3.4.3.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'Babel helpers in cytoscape': { licence: 'MIT', from: 'npm @babel/helpers, LICENSE', text: copy('babel-helpers.txt'), bundledIn: 'cytoscape@3.35.1' },
   // Code of another author copied into a package, whose notice the package's licence file does not repeat (the build strips comments).
   'Brotli decoder by Google': { licence: 'MIT', from: 'github.com/google/brotli, LICENSE', text: copy('brotli.txt'), bundledIn: 'pdfjs-dist@6.5.438' },
   'Bezier curve generator by Gaetan Renaudeau': { licence: 'MIT', from: 'npm bezier-easing, LICENSE', text: copy('bezier-easing.txt'), bundledIn: 'cytoscape@3.35.1' },

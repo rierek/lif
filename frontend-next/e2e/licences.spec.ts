@@ -12,6 +12,6 @@ test('the help dialog opens the licences of what ships', async ({ app, page }) =
 
   // A package of the first load, one that only a late chunk uses, one that a source map names, one that only the reviewed list knows, and the font.
   const text = (await opened).locator('body');
-  for (const name of ['react-dom ', 'mermaid ', 'langium ', 'fmin ', '@fontsource-variable/geist ']) await expect(text).toContainText(name);
+  for (const name of ['react-dom ', 'mermaid ', 'langium ', 'fmin ', 'heap ', '@fontsource-variable/geist ']) await expect(text).toContainText(name);
   await expect(text).toContainText('SIL OPEN FONT LICENSE');
 });

@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -37,8 +38,10 @@ func TestSaveReplacesSymlinkedConfigAtomically(t *testing.T) {
 	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Errorf("config is no longer a symlink: %v, %v", info, err)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("target mode = %v, %v, want 0600", info.Mode().Perm(), err)
+	if info, err := os.Stat(target); err != nil {
+		t.Error(err)
+	} else if runtime.GOOS != "windows" && info.Mode().Perm() != 0o600 { // Windows has no file modes
+		t.Errorf("target mode = %v, want 0600", info.Mode().Perm())
 	}
 	for path, want := range map[string]string{target: "new-editor", old: "old-editor"} {
 		if data, err := os.ReadFile(path); err != nil || !strings.Contains(string(data), want) {

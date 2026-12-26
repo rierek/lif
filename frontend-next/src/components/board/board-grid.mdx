@@ -24,10 +24,16 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BoardGrid["BoardGrid (Molecule)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> BoardGrid
+  ArchiveAll["ArchiveAll (Molecule)"]
+  ArchiveAll --> BoardGrid
   BoardCard["BoardCard (Molecule)"]
-  BoardCard -->|"placed=true"| BoardGrid
+  BoardCard -->|"open=false, tabbable=false"| BoardGrid
   BoardFoot["BoardFoot (Molecule)"]
   BoardFoot --> BoardGrid
+  BoardList["BoardList (Molecule)"]
+  BoardList --> BoardGrid
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| BoardGrid
   GroupLabel["GroupLabel (Molecule)"]
@@ -38,6 +44,8 @@ flowchart LR
   LaneHead --> BoardGrid
   StatusLabel["StatusLabel (Molecule)"]
   StatusLabel -->|"decorative=true"| BoardGrid
+  Text["Text (Atom)"]
+  Text -->|"variant=meta"| BoardGrid
   ItemBoard["ItemBoard (Organism)"]
   BoardGrid --> ItemBoard
   classDef self stroke-width:3px
@@ -66,6 +74,20 @@ A card that goes to another column or lane is a new node: when it had the focus 
 #### Decisions & Information
 
 A lane starts open when it has a card in the first status that is not finished, else only the first one; the first fold by a person takes this over, and a search opens all lanes. A finished cell shows 3 cards and "N more", which opens this cell only.
+
+### ArchiveAll
+
+#### Purpose
+
+A finished column takes all its cards to the archive.
+
+#### Preview
+
+<Canvas of={Stories.varArchiveAll} />
+
+#### Decisions & Information
+
+The button names the number; it asks nothing and the message offers Undo.
 
 ## States
 
@@ -138,6 +160,12 @@ A finished column that is cut ends with “20 of N, newest first” and the way 
 On a lane head left and right fold and unfold, Enter and Space too; the arrows go from a head into its lane and back.
 
 <Canvas of={Stories.interactionLanes} />
+
+A drag says start, target and end in a live region, with the title and the status. Every drag has the way of Shift with an arrow and of the menu.
+
+<Canvas of={Stories.interactionDrag} />
+
+<Canvas of={Stories.interactionDragRefused} />
 
 ## Properties
 

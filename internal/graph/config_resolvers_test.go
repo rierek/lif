@@ -2,6 +2,7 @@ package graph
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -148,6 +149,25 @@ priorities:
     color: red
     symbol: "!!"
 `
+
+// closedBy names the status each close mutation sets, and no other.
+func TestStatusesSayWhichCloseSetsThem(t *testing.T) {
+	resolver, _ := setupTestResolver(t)
+	statuses, err := resolver.Query().Statuses(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]model.CloseVerb{}
+	for _, s := range statuses {
+		if s.ClosedBy != nil {
+			got[s.Name] = *s.ClosedBy
+		}
+	}
+	want := map[string]model.CloseVerb{itemgraph.StatusCompleted: model.CloseVerbComplete, itemgraph.StatusScrapped: model.CloseVerbScrap}
+	if !maps.Equal(got, want) {
+		t.Errorf("closedBy = %v, want %v", got, want)
+	}
+}
 
 // childTypes lists what may hang under a type, by the rule that accepts or
 // refuses a parent: the parents list of a type, else the lower ranks.

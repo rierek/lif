@@ -458,7 +458,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       // Only while the answer is still out: later answers (a new connection) open nothing.
       onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}
       onRowMove={() => (waiting.current = false)}
-      finalFocus={ask.at ? () => (opener?.isConnected ? opener : (focus.title() ?? true)) : () => !moved.current}
+      // A card that left for its new place before the palette closed gets the focus from `onMoved`, not the one focused before it.
+      finalFocus={ask.at ? () => (opener?.isConnected ? opener : (focus.title() ?? !focus.onBoard)) : () => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}
     />
     </>

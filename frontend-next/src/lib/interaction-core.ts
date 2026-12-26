@@ -37,6 +37,7 @@ export const CORE_INTERACTIONS = [
   { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
   { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
+  { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
   { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },
   { id: 'item.scrap', label: 'Scrap', group: 'Item', scope: 'item' },
   { id: 'item.archive', label: 'Archive', group: 'Item', scope: 'item' },
@@ -152,6 +153,8 @@ export interface ItemActionVerbs {
   showIn?: (id: string) => void;
   /** Show the waves of the item. Pass it only when the item has children. */
   waves?: (id: string) => void;
+  /** Ask for another status: the host opens the step of the command palette that chooses it. */
+  status?: Ask;
   /** Ask to complete the item: the host opens the Complete dialog. */
   complete?: Ask;
   /** Ask to scrap the item: the host opens the Scrap dialog. */
@@ -183,12 +186,12 @@ export interface ItemActionVerbs {
 }
 
 /**
- * The entries of the item menu, in menu order: Open, Edit, "Show only items in …" (the item itself, or an ancestor of the open one), "Show waves", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
+ * The entries of the item menu, in menu order: Open, Edit, "Show only items in …" (the item itself, or an ancestor of the open one), "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete, the destructive one,
  * last (owner pick, beans-o0w9). "Copy N selected", about the checked items, is a group of its own before Delete. An action the rules refuse is left out: Complete and Scrap never stand beside Archive,
  * and an archived item has Show waves, Copy and Unarchive. Every write action is off with the reason while `connection` forbids writes; Complete, Scrap and the moves also while `itemOff` names
  * a reason for the item (j5m4-1).
  */
-export function itemActions(id: string, { title, open, edit, scope, above = [], showIn, waves, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
+export function itemActions(id: string, { title, open, edit, scope, above = [], showIn, waves, status, complete, scrap, move, remove, archive, unarchive, create, copy, selected, childless, finished = false, archived = false, connection = 'live', itemOff }: ItemActionVerbs): ItemAction[] {
   const off = connection === 'live' ? undefined : WRITES_OFF[connection];
   const closeOff = off ?? itemOff?.(id);
   // The verbs `scope` and `waves` are there only for an item with children; the menu shows no status name.
@@ -212,6 +215,7 @@ export function itemActions(id: string, { title, open, edit, scope, above = [], 
     );
   }
   add('go.waves', waves && (() => waves(id)));
+  if (status && allowed('item.status', facts) === true) actions.push({ id: 'item.status', label: `${interactionLabel('item.status')}…`, disabled: closeOff, run: (trigger) => status(id, trigger) });
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
   if (move) actions.push(...move.map((entry) => ({ ...entry, disabled: closeOff ?? entry.disabled })));

@@ -3,9 +3,11 @@ import { Plus } from 'lucide-react';
 import { Suspense, type ReactNode } from 'react';
 import type { BoardGridProps } from '@/components/board/board-grid';
 import { BoardList } from '@/components/board/board-list';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { lazyPart } from '@/lib/lazy-part';
+import type { MoveBanner } from '@/lib/use-card-move';
 
 // The grid is its own chunk: a phone never draws it.
 const BoardGrid = lazyPart(() => import('@/components/board/board-grid').then((m) => m.BoardGrid));
@@ -35,11 +37,13 @@ export interface ItemBoardProps extends BoardGridProps {
   onNewItem?: () => void;
   /** "Show containers" of a board that holds containers only. */
   onShowContainers: () => void;
+  /** Why the last move of a card did not go through, above the board. */
+  banner?: MoveBanner | null;
 }
 
 /** The Board view of the items in each of its states: the cards as a grid or on a phone by status, or what stands in their place and the way on. */
-export function ItemBoard({ phone, loading, items, total, found, hidden, containerTypes, nothing, onNewItem, onShowContainers, onShowHidden, ...grid }: ItemBoardProps) {
-  const { expanded: _expanded, locked: _locked, picked: _picked, onEscape: _onEscape, ...list } = grid;
+export function ItemBoard({ phone, loading, items, total, found, hidden, containerTypes, nothing, onNewItem, onShowContainers, onShowHidden, banner, ...grid }: ItemBoardProps) {
+  const { expanded: _expanded, locked: _locked, picked: _picked, onEscape: _onEscape, movable: _movable, onMove: _onMove, onSetStatus: _onSetStatus, ...list } = grid;
   const loadingText = <LoadingNote what="the board" />;
   const newItem = onNewItem && (
     <Button appearance="primary" icon={Plus} onClick={onNewItem}>
@@ -47,7 +51,7 @@ export function ItemBoard({ phone, loading, items, total, found, hidden, contain
     </Button>
   );
   const plural = AND.format(containerTypes.map((name) => `${name}s`));
-  return loading ? (
+  const body = loading ? (
     loadingText
   ) : items === 0 ? (
     <EmptyState data-testid="board-empty" message="No items yet" actions={newItem} />
@@ -84,5 +88,31 @@ export function ItemBoard({ phone, loading, items, total, found, hidden, contain
     <Suspense fallback={loadingText}>
       <BoardGrid {...grid} />
     </Suspense>
+  );
+  return (
+    <>
+      {banner && (
+        <Alert
+          appearance="banner"
+          tone={banner.again ? 'warning' : 'danger'}
+          data-testid="board-banner"
+          actions={
+            <>
+              {banner.again && (
+                <Button appearance="outline" onClick={banner.again}>
+                  Apply again
+                </Button>
+              )}
+              <Button appearance="ghost" onClick={banner.dismiss}>
+                Dismiss
+              </Button>
+            </>
+          }
+        >
+          {banner.message}
+        </Alert>
+      )}
+      {body}
+    </>
   );
 }

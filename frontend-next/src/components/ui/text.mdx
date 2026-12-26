@@ -28,10 +28,14 @@ flowchart LR
   Text["Text (Atom)"]:::self
   Alert["Alert (Molecule)"]
   Text -->|"variant=body, tone=danger, variant=label"| Alert
+  ArchiveAll["ArchiveAll (Molecule)"]
+  Text -->|"variant=meta"| ArchiveAll
   BoardCard["BoardCard (Molecule)"]
   Text -->|"variant=id, tone=dim, variant=meta"| BoardCard
   BoardFoot["BoardFoot (Molecule)"]
   Text -->|"variant=meta"| BoardFoot
+  BoardGrid["BoardGrid (Molecule)"]
+  Text -->|"variant=meta"| BoardGrid
   BoardList["BoardList (Molecule)"]
   Text -->|"variant=body"| BoardList
   BulkLinkMenu["BulkLinkMenu (Molecule)"]

@@ -8,6 +8,7 @@ import type { ConnectionState } from '@/lib/connection';
 import { itemActions } from '@/lib/interactions';
 import { startLiveStore } from '@/lib/live';
 import type { Row } from '@/lib/live-store';
+import { boardPlaces } from '@/lib/use-board-focus';
 import { useWorkflow } from '@/lib/workflow';
 import { boardGroup, boardRows, boardStatus } from '@/testing/board';
 import { reset } from '@/testing/fake-client';
@@ -34,7 +35,7 @@ const meta = {
   title: 'Molecules/BoardGrid',
   component: BoardGrid,
   parameters: { layout: 'padded' },
-  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), expanded: new Set<string>(), locked: false, onEscape: fn(() => false) },
+  args: { columns: [], lanes: [], parentOf: (row: Row) => titles.get(row.parentId ?? ''), menu: () => [], openId: null, onOpen: fn(), onShowAll: fn(), expanded: new Set<string>(), locked: false, onEscape: fn(() => false), movable: true, onMove: fn(), onSetStatus: fn() },
   // `parameters.rows`, `parameters.group` and `parameters.connection`: the sample rows of the Board, no groups and a live
   // connection by default.
   render: function Render({ columns: _c, lanes: _l, menu: _m, expanded: _e, ...args }, { parameters }) {
@@ -48,6 +49,8 @@ const meta = {
     );
   },
   beforeEach: () => {
+    // "Show all" of an earlier story left a place to return to.
+    boardPlaces.clear();
     reset(boardRows);
     const stops = [startLiveStore(), startBlockedStore(client)];
     return () => stops.forEach((stop) => stop());
@@ -79,6 +82,16 @@ export const varLanes: Story = {
     await expect(canvas.getByRole('button', { name: /^Release notes, \d+ cards$/ })).toHaveAttribute('aria-expanded', 'false');
     await expect(canvas.getByRole('button', { name: 'Actions for Board view' })).toBeInTheDocument();
     await expect(canvas.getByRole('progressbar', { name: /^Board view: \d+ of \d+ done$/ })).toBeInTheDocument();
+  }
+};
+
+const archiveRun = fn();
+/** A finished column takes all its cards to the archive at once. */
+export const varArchiveAll: Story = {
+  args: { archive: { off: () => undefined, busy: () => false, run: archiveRun } },
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Archive all 26 completed cards' }));
+    await expect(archiveRun).toHaveBeenCalled();
   }
 };
 
@@ -186,5 +199,51 @@ export const interactionShowAll: Story = {
   play: async ({ canvasElement, args }) => {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Show all in the list' }));
     await expect(args.onShowAll).toHaveBeenCalledWith(boardStatus.completed);
+  }
+};
+
+const middle = (element: Element) => {
+  const rect = element.getBoundingClientRect();
+  return { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 };
+};
+/** Lifts the first todo card and holds it over the column `over`. */
+const holdOver = async (canvasElement: HTMLElement, over: number) => {
+  // The first todo list: on a board with lanes, that of the first lane that has one.
+  const card = cardsIn(within(canvasElement).getAllByRole('list', { name: /^todo\b/ })[0]!)[0]!;
+  const from = middle(card);
+  // Across, at the height of the card: a cell may reach beyond what the board shows.
+  const cell = within(canvasElement).getAllByTestId('board-cell')[over]!.getBoundingClientRect();
+  const to = { clientX: cell.left + cell.width / 2, clientY: from.clientY };
+  await userEvent.pointer([
+    { keys: '[MouseLeft>]', target: card, coords: from },
+    { target: card, coords: { clientX: from.clientX + 10, clientY: from.clientY + 10 } },
+    { target: card, coords: to }
+  ]);
+  return card;
+};
+
+/** Ends the drag without a drop: a drag left open would hold the clicks of the next story. */
+const letGo = async () => {
+  await userEvent.keyboard('{Escape}');
+  await userEvent.pointer({ keys: '[/MouseLeft]' });
+};
+
+/** A lifted card over a column that takes it: the column is framed, the text under the card names the effect. */
+export const interactionDrag: Story = {
+  play: async ({ canvasElement }) => {
+    const card = await holdOver(canvasElement, 0);
+    await waitFor(() => expect(within(canvasElement).getByTestId('board-hand')).toHaveTextContent('Set status to in-progress'));
+    await expect(card).toHaveAttribute('data-lifted');
+    await letGo();
+  }
+};
+
+/** In lanes another lane refuses the card: its columns are dim. */
+export const interactionDragRefused: Story = {
+  parameters: { group: boardGroup.epic },
+  play: async ({ canvasElement }) => {
+    await holdOver(canvasElement, 0);
+    await waitFor(() => expect(within(canvasElement).getAllByTestId('board-cell').some((cell) => cell.dataset.verdict === 'refused')).toBe(true));
+    await letGo();
   }
 };

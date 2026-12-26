@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Browser, Page } from '@playwright/test';
 import { test, expect } from './app';
+import { frames } from './perf';
 
 // The frame guard of the Waves board (beans-hr5l): 300 cards and 360 arrows, panned and zoomed with 300 wheel inputs at 60 Hz,
 // judged by the compositor trace (spike beans-93ge: requestAnimationFrame alone does not prove it).
@@ -23,33 +23,6 @@ function writeBoard(lifPath: string): string {
   return 'demo-big';
 }
 
-interface TraceEvent {
-  name: string;
-  ph: string;
-  ts: number;
-  args?: { chrome_frame_reporter?: { state?: string }; frame_reporter?: { state?: string } };
-}
-
-/** Sends 300 wheel inputs 16.7 ms apart and reads what the compositor did with the frames. */
-async function drive(browser: Browser, page: Page, step: (at: number) => [number, number]) {
-  await browser.startTracing(page, { categories: ['cc', 'benchmark', 'disabled-by-default-devtools.timeline.frame'] });
-  const start = Date.now();
-  const sent: Promise<void>[] = [];
-  for (let at = 0; at < 300; at++) {
-    await page.waitForTimeout(Math.max(0, start + at * (1000 / 60) - Date.now()));
-    sent.push(page.mouse.wheel(...step(at)));
-  }
-  await Promise.all(sent);
-  const trace = JSON.parse((await browser.stopTracing()).toString()) as { traceEvents: TraceEvent[] };
-  const drawn = trace.traceEvents.filter((event) => event.name === 'DrawFrame').map((event) => event.ts).sort((a, b) => a - b);
-  const states = trace.traceEvents.flatMap((event) => (event.name === 'PipelineReporter' ? [(event.args?.chrome_frame_reporter ?? event.args?.frame_reporter)?.state ?? []] : [])).flat();
-  return {
-    drawn: drawn.length,
-    dropped: states.filter((state) => state === 'STATE_DROPPED').length,
-    longestMs: Math.max(...drawn.slice(1).map((ts, i) => (ts - drawn[i]!) / 1000))
-  };
-}
-
 test.describe('waves frames', () => {
   test('pan and zoom over 300 cards drop at most 3 of 300 frames and none takes 50 ms', { tag: '@timing' }, async ({ browser, lif, app, page }, testInfo) => {
     test.setTimeout(90_000);
@@ -62,9 +35,9 @@ test.describe('waves frames', () => {
     await page.getByTestId('wave-canvas').hover();
 
     // Down and right for the first half, back for the second.
-    const pan = await drive(browser, page, (at) => (at < 150 ? [12, 14] : [-12, -14]));
+    const pan = await frames(browser, page, (at) => page.mouse.wheel(...((at < 150 ? [12, 14] : [-12, -14]) as [number, number])));
     await page.keyboard.down('Control');
-    const zoom = await drive(browser, page, (at) => [0, Math.floor(at / 50) % 2 ? -8 : 8]);
+    const zoom = await frames(browser, page, (at) => page.mouse.wheel(0, Math.floor(at / 50) % 2 ? -8 : 8));
     await page.keyboard.up('Control');
 
     await testInfo.attach('frames', { body: JSON.stringify({ pan, zoom }), contentType: 'application/json' });

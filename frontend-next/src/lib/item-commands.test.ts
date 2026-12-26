@@ -49,6 +49,12 @@ describe('archiveItems', () => {
     });
   });
 
+  it('names the first of several refused items and counts the others', async () => {
+    const failures = [{ id: 'a', code: 'VALIDATION_ERROR', message: 'no' }, { id: 'b', code: 'VALIDATION_ERROR', message: 'no' }];
+    updateItems.mockRejectedValueOnce(new BatchError('no', 'VALIDATION_ERROR', failures, [], []));
+    expect((await archiveItems([alpha])).message).toBe('Nothing was changed. no And 1 more.');
+  });
+
   it('says of a refused Undo that the item is still archived, only when the server says so', async () => {
     const said = await archiveItems([alpha]);
     updateItems.mockRejectedValue(refused('CONFLICT', 'etag mismatch'));

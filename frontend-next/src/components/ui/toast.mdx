@@ -32,6 +32,8 @@ flowchart LR
   Text -->|"variant=body, variant=meta"| Toast
   ToastRegion["ToastRegion (Layout)"]
   ToastRegion --> Toast
+  BoardView["BoardView (Page)"]
+  Toast --> BoardView
   CopyFlow["CopyFlow (Page)"]
   Toast --> CopyFlow
   ItemActionFlow["ItemActionFlow (Page)"]

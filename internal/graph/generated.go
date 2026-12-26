@@ -109,6 +109,7 @@ type ComplexityRoot struct {
 		AllowedParents func(childComplexity int) int
 		Archive        func(childComplexity int) int
 		ChildTypes     func(childComplexity int) int
+		ClosedBy       func(childComplexity int) int
 		Color          func(childComplexity int) int
 		Description    func(childComplexity int) int
 		Emphasis       func(childComplexity int) int
@@ -762,6 +763,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.ConfigValue.ChildTypes(childComplexity), true
+	case "ConfigValue.closedBy":
+		if e.ComplexityRoot.ConfigValue.ClosedBy == nil {
+			break
+		}
+
+		return e.ComplexityRoot.ConfigValue.ClosedBy(childComplexity), true
 	case "ConfigValue.color":
 		if e.ComplexityRoot.ConfigValue.Color == nil {
 			break
@@ -2589,6 +2596,8 @@ func (ec *executionContext) childFields_ConfigValue(ctx context.Context, field g
 		return ec.fieldContext_ConfigValue_color(ctx, field)
 	case "archive":
 		return ec.fieldContext_ConfigValue_archive(ctx, field)
+	case "closedBy":
+		return ec.fieldContext_ConfigValue_closedBy(ctx, field)
 	case "started":
 		return ec.fieldContext_ConfigValue_started(ctx, field)
 	case "short":
@@ -5244,6 +5253,29 @@ func (ec *executionContext) _ConfigValue_archive(ctx context.Context, field grap
 }
 func (ec *executionContext) fieldContext_ConfigValue_archive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, "Boolean")
+}
+
+func (ec *executionContext) _ConfigValue_closedBy(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return ec.fieldContext_ConfigValue_closedBy(ctx, field)
+		},
+		func(ctx context.Context) (any, error) {
+			return obj.ClosedBy, nil
+		},
+		nil,
+		func(ctx context.Context, selections ast.SelectionSet, v *model.CloseVerb) graphql.Marshaler {
+			return ec.marshalOCloseVerb2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCloseVerb(ctx, selections, v)
+		},
+		true,
+		false,
+	)
+}
+func (ec *executionContext) fieldContext_ConfigValue_closedBy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	return graphql.NewScalarFieldContext("ConfigValue", field, false, false, "CloseVerb")
 }
 
 func (ec *executionContext) _ConfigValue_started(ctx context.Context, field graphql.CollectedField, obj *model.ConfigValue) (ret graphql.Marshaler) {
@@ -13978,6 +14010,11 @@ func (ec *executionContext) _ConfigValue(ctx context.Context, sel ast.SelectionS
 			if out.Values[i] == graphql.RequiredNull {
 				out.Invalids++
 			}
+		case "closedBy":
+			out.Values[i] = ec._ConfigValue_closedBy(ctx, field, obj)
+			if out.Values[i] == graphql.RequiredNull {
+				out.Invalids++
+			}
 		case "started":
 			out.Values[i] = ec._ConfigValue_started(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
@@ -17398,6 +17435,22 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	_ = ctx
 	res := graphql.MarshalBoolean(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOCloseVerb2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCloseVerb(ctx context.Context, v any) (*model.CloseVerb, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.CloseVerb)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOCloseVerb2ᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐCloseVerb(ctx context.Context, sel ast.SelectionSet, v *model.CloseVerb) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOExtraKeyInput2ᚕᚖgithubᚗcomᚋrierekᚋlifᚋpkgᚋitemgraphᚋmodelᚐExtraKeyInputᚄ(ctx context.Context, v any) ([]*model.ExtraKeyInput, error) {

@@ -1,0 +1,47 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks';
+import * as BoardStories from '../../components/board/board-grid.stories';
+
+<Meta title="Conventions/Move a card" />
+
+# Move a card
+
+## Purpose
+
+A person moves a card to another status on the Board, by drag, by key or by menu, and takes it back. Every drag has a way without a drag.
+
+## Scope
+
+The Board view (`src/components/board/`, `src/lib/use-card-move.ts`, `moveTarget` in `src/lib/board.ts`). A phone drags nothing: there the menu is the way.
+
+## Behaviour
+
+1. A move changes the status only: no order, no parent, no priority.
+2. Ways: a mouse or pen lifts a card anywhere on it, a finger at its grip (44 px), both from 4 px on; a tap on the grip opens the item, and elsewhere a finger scrolls. Both ways are one `PointerSensor` subclass (`CardSensor` in `board-grid.tsx`), not the library's mouse and touch sensors. Shift with left or right moves one shown column. "Set status…" in the menu and `s` open the command palette at that step. "Complete" and "Scrap" are menu entries.
+3. While a card is lifted, the columns that refuse it are dim, the one under it is framed, and a line under the card names the effect or the reason. Card and line stay inside the window. The shown cards stay where they are until the drag ends.
+4. A column head takes a drop too: that column in the own lane.
+5. A drop on the status that Complete or Scrap sets opens that dialog; the card stays where it was while it asks. The API says which status that is (`closedBy`).
+6. A plain status is written at once: the card stands in the new column, a message offers Undo, and the focus stays on the card. Until the list has the new version, another move of the card is refused.
+7. Refused targets: another lane, also a folded one at its head, a status that is not configured, Complete or Scrap for a finished card. Nothing is written and a message says why, with a way out where there is one.
+8. A write that did not go through returns the card and says so in a banner above the board. A card that changed meanwhile offers "Apply again". The banner's buttons give the focus back to the card.
+9. Escape ends a drag and nothing else: the drawer and the search stay. So do a resize of the window and a hidden tab. The card comes back into view.
+10. A screen reader hears the start, the target with its effect, and a drag that ends without a target. What a drop did is said by the message, the banner or the dialog.
+11. "Archive" on a finished card and "Archive all" on a finished column ask nothing: the message offers Undo. After "Archive all" the focus goes to the first card of the board.
+
+## Exceptions
+
+- While writes are off no card can be lifted; Shift with an arrow and the menu say why.
+
+## Proof
+
+The story `Molecules/BoardGrid` `Drag` is shown here; `DragRefused` is a refusing lane.
+
+<Canvas of={BoardStories.interactionDrag} />
+
+The spec `e2e/board-move.spec.ts` (mouse, finger, keys, menu, dialogs, refusals, conflict, Undo, archive); `e2e/board-timing.spec.ts` (frames of a drag over 2,000 items).
+
+## Components
+
+- `BoardGrid` (`Molecules/BoardGrid`): the drag, the dimmed columns and the line under the card.
+- `BoardCard` (`Molecules/BoardCard`): the grip and the place a lifted card left.
+- `ArchiveAll` (`Molecules/ArchiveAll`): the button of a finished column.
+- `Toast` and `Alert`: the message with Undo and the refusal.

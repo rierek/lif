@@ -160,8 +160,9 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       const undo = () => undoWrite(itemWriter, written, itemWriter.version(id) === undefined ? undefined : latest.current.get(id));
       say({
         message,
+        // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
         undo: finding && !finding.undone ? undefined : () =>
-          void (patch.parent === undefined ? undo() : holdUntilListed(id, undo)).then((result) => {
+          void holdUntilListed(id, undo).then((result) => {
             say({ message: result });
             onMoved?.(id);
             finding?.undone?.();

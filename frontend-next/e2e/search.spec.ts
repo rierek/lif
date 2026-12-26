@@ -365,6 +365,21 @@ test.describe('search places', () => {
     expect(asked(page)).toEqual(['title']);
   });
 
+  test('"Search titles…" is off with its reason while rows are checked', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name === 'phone', 'a phone has no boxes');
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items`);
+    await page.getByRole('row', { name: /Charger/ }).getByRole('checkbox').check();
+    const entry = page.getByRole('menuitem', { name: 'Search titles…' });
+    await head(page).click();
+    await expect(entry).toHaveAttribute('aria-disabled', 'true');
+    await expect(entry).toHaveAccessibleDescription('Clear the selection first.');
+    await page.keyboard.press('Escape');
+    await page.getByRole('row', { name: /Charger/ }).getByRole('checkbox').uncheck();
+    await head(page).click();
+    await expect(entry).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
   test('on a phone the open field takes the whole row', async ({ page, lif }, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
     await seed(lif);

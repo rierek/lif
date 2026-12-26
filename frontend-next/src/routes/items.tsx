@@ -249,7 +249,6 @@ export function ItemsPage() {
     (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
     changed ? () => void resetColumns() : undefined
   );
-  const tableHeads = { filter: { rows: count.rows, columns }, order: page.columnOrder, onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }), onSearchTitles: searchTitles };
   const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
   // "5 of 7 columns" stays while a person has hidden a column; on a phone the view button says it.
   const hid = list ? state.hidden.some((id) => !base.includes(id)) : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
@@ -275,6 +274,15 @@ export function ItemsPage() {
   const [checked, setChecked] = useState(NONE);
   // The bar outlives its rows while it has a result or an Undo to show: a change can move the checked rows out of the view.
   const [keepBar, setKeepBar] = useState(false);
+  // The bulk bar lies over the toolbar, search field included.
+  const barUp = (checked.size > 0 || keepBar) && sheet.desk;
+  const tableHeads = {
+    filter: { rows: count.rows, columns },
+    order: page.columnOrder,
+    onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }),
+    onSearchTitles: searchTitles,
+    searchTitlesOff: barUp ? 'Clear the selection first.' : undefined
+  };
   // Opening another view starts with no row checked.
   const shownList = problems ? 'problems' : archive ? 'archive' : start ? 'start' : page.saved;
   const [opened, setOpened] = useState(shownList);
@@ -420,8 +428,7 @@ export function ItemsPage() {
             <ItemToolbar
               ready={!archive}
               cover={
-                (checked.size > 0 || keepBar) &&
-                sheet.desk && (
+                barUp && (
                   <Suspense fallback={null}>
                     {archive ? (
                       <ArchiveBar checked={checked} onCheckedChange={setChecked} rows={archived.rows} onKeep={setKeepBar} />

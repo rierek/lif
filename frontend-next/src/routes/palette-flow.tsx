@@ -374,6 +374,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       found.ids.flatMap((id) => rows.get(id) ?? []),
       found.text
     );
+    // Hits of the text before stay in sight until the answer is there, and cannot be opened; so do those of a text that is the ID
+    // of an archived item until the server has named it, which then stands first. "Search in" waits with them.
+    const unready = !fresh || exact.line === 'Loading';
     const items: CommandPaletteRow[] = hits.slice(0, SHOWN).map((hit) => ({
       id: `item:${hit.id}`,
       name: hit.title,
@@ -384,9 +387,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
           <StatusLabel status={hit.status} />
         </>
       ),
-      // Hits of the text before stay in sight until the answer is there, and cannot be opened; so do those of a text that is the ID
-      // of an archived item until the server has named it, which then stands first.
-      waiting: !fresh || exact.line === 'Loading',
+      waiting: unready,
       onRun: () => openItem(hit.id)
     }));
     if (hits.length > SHOWN) {
@@ -402,7 +403,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       heading,
       note,
       // While the answer is out it waits with the hits, so an Enter typed ahead opens the first hit and not this step.
-      rows: [...items, { id: 'search.places', name: `Search in: ${placeWords(places)}…`, icon: <Icon glyph={Search} />, waiting: !fresh, onRun: () => setStep('places') }]
+      rows: [...items, { id: 'search.places', name: `Search in: ${placeWords(places)}…`, icon: <Icon glyph={Search} />, waiting: unready, onRun: () => setStep('places') }]
     };
     groups = [
       ...(actions.length ? [{ id: 'actions', heading: 'Actions', rows: actions }] : []),
@@ -417,6 +418,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       rows: [{ id: 'search.archive', name: `Search the archive for “${query}”`, icon: <Icon glyph={Archive} />, onRun: () => go(() => navigate({ to: '/archive', search }), focusMain) }]
     };
     const named = fresh ? exact.item : undefined;
+    const withPlaces = searched ? groups : [...groups, itemGroup];
     if (named) {
       const row: CommandPaletteRow = {
         id: `item:${named.id}`,
@@ -430,7 +432,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
         ),
         onRun: () => openItem(named.id)
       };
-      groups = [{ id: 'archived', heading: 'Archived item', rows: [row] }, ...groups, archive];
+      groups = [{ id: 'archived', heading: 'Archived item', rows: [row] }, ...withPlaces, archive];
     } else if (!groups.length) {
       // Nothing live. With an archived hit in the answer, Enter searches the archive before it starts a second item of that title;
       // else the text is new, and "New item" stands first.
@@ -438,10 +440,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       const create = { id: 'create', heading: 'Create', rows: [newRow(`New item “${query}”`, writesOff, { title: query })] };
       empty = held ? `No item outside the archive matches “${query}”${where}.` : `Nothing matches “${query}”${where}.`;
       groups = [...(held ? [archive, create] : [create, archive]), itemGroup];
-    } else {
-      if (!searched) groups = [...groups, itemGroup];
-      if (fresh) groups = [...groups, archive];
-    }
+    } else groups = fresh ? [...withPlaces, archive] : withPlaces;
     if (!fresh) result = 'Searching';
     else if (note !== undefined) result = note;
     else if (!empty) result = count(actions.length + foundViews.length + hits.length + (named ? 1 : 0), 'result');

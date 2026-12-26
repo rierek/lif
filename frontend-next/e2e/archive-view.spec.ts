@@ -243,10 +243,22 @@ test.describe('archive view', () => {
     await app.goto('/items');
     await type(page, gone);
     const hit = palette(page).getByRole('option', { name: /^Follow up/ });
+    const searchIn = palette(page).getByRole('option', { name: /^Search in:/ });
     await expect(hit).toHaveAttribute('aria-disabled', 'true');
+    await expect(searchIn).toHaveAttribute('aria-disabled', 'true');
     release();
     await expect(lead(page)).toHaveText(/^Poster draft/);
     await expect(hit).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(searchIn).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('the archived item of the ID as the only hit still offers where to search', async ({ lif, app, page }) => {
+    const gone = await lif.create('Poster draft', { status: 'completed' });
+    await archive(lif, gone);
+    await app.goto('/items');
+    await type(page, gone);
+    await expect(lead(page)).toHaveText(/^Poster draft/);
+    await expect(palette(page).getByRole('option', { name: /^Search in:/ })).toBeVisible();
   });
 
   test('the palette keeps the drawer of the Archive view: a hit opens there, and Edit opens its form there', async ({ lif, app, page }) => {

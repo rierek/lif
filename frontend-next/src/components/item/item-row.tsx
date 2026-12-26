@@ -7,7 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { GridCell, GridCellGroup, GridInstead, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
-import { BlockedGlyph } from './blocked-glyph';
+import { BlockedMark, useBlockedMark } from './blocked-glyph';
 import { ItemMenu, type ItemActions } from './item-menu';
 import { StatusLabel } from './status-label';
 import { TypeGlyph } from './type-glyph';
@@ -86,6 +86,8 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
   const dim = status.archive || context === true || stale === true;
   const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
+  // One subscription for both places of the mark: the Blocked column, and before the title where a tree has let that column go.
+  const blocked = useBlockedMark(row.id);
   const barOf = bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />;
   const counted = bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress ? 'No items yet' : undefined;
   const fraction = bar ? `${bar.completed}/${bar.total}` : progress && '–';
@@ -93,9 +95,9 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
   const title = (
     <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
       {/* Where a tree has no room for the Blocked column, its mark stands before the title, as in the List beside the drawer. */}
-      {tree && (
+      {tree && blocked && (
         <GridInstead of="flag">
-          <BlockedGlyph id={row.id} dim={dim} />
+          <BlockedMark label={blocked} dim={dim} />
         </GridInstead>
       )}
       {row.title}
@@ -165,7 +167,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         <StatusLabel status={row.status} dim={dim} />
       </GridCell>
       <GridCell width="flag">
-        <BlockedGlyph id={row.id} dim={dim} />
+        <BlockedMark label={blocked} dim={dim} />
       </GridCell>
       {tree && showProgress && (
         <>

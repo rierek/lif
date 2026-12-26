@@ -46,7 +46,7 @@ test.describe('the toolbar convention', () => {
     await expect(page.getByRole('button', { name: 'Help (?)' })).toBeFocused();
   });
 
-  test('criterion 8: each former setting is in the view button: columns in List, options in Roadmap and Board, columns in the Archive', async ({ page, lif, app }) => {
+  test('criterion 8: each former setting is in the view button: columns in List, options in Roadmap and Board, columns in the Archive', async ({ page, lif, app }, testInfo) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await lif.create('Alpha');
     await app.goto('/items');
@@ -59,7 +59,8 @@ test.describe('the toolbar convention', () => {
     await app.goto('/items?view=roadmap');
     await viewButton(page).click();
     await expect(page.getByRole('menuitem', { name: /^Columns/ })).toHaveCount(0);
-    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs', 'Progress']);
+    // A phone's Roadmap has no progress columns, so it is not offered the setting.
+    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Hide done', 'Fold completed runs', ...(testInfo.project.name === 'phone' ? [] : ['Progress'])]);
     await page.keyboard.press('Escape');
 
     await app.goto('/items?view=board');

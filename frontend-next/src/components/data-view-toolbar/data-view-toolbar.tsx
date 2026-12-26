@@ -403,7 +403,7 @@ function CompactSearch({ value, onChange, labels, end }: { value: string; onChan
             if (value !== "") onChange("")
             else close()
           }}
-          className="min-h-(--control-height) w-40 min-w-0 @max-3xl:w-24 bg-transparent pr-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-none @max-md:flex-1"
+          className="min-h-(--control-height) w-40 min-w-0 @max-3xl:w-24 bg-transparent pr-2 text-sm text-ellipsis text-text placeholder:text-text-muted focus-visible:outline-none @max-md:flex-1"
         />
       )}
       {open && end}

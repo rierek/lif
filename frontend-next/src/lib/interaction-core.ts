@@ -85,7 +85,11 @@ export const copyFormats = (count: number, childless = false) =>
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
 
 /** A title inside the words of a menu entry: a long one is cut, so that the entry stays one line. */
-const cutTitle = (title: string) => (title.length > 26 ? `${title.slice(0, 25).trimEnd()}…` : title);
+const cutTitle = (title: string) => {
+  // By code points: a cut between the two halves of an emoji leaves a broken sign.
+  const signs = Array.from(title);
+  return signs.length > 26 ? `${signs.slice(0, 25).join('').trimEnd()}…` : title;
+};
 
 /** The name of the list scope action where the item is known by its title. */
 const showOnly = (title: string) => `Show only items in “${cutTitle(title)}”`;

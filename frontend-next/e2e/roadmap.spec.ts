@@ -128,13 +128,12 @@ test.describe('roadmap', () => {
   });
 
   test('Progress is a View setting, on by default and in the URL when off; no Summary line', async ({ lif, app, page }, testInfo) => {
-    const isPhone = testInfo.project.name === 'phone';
+    test.skip(testInfo.project.name === 'phone', 'a phone has no progress columns and is not offered the setting');
     await seed(lif);
     await app.goto('/items?view=roadmap');
     const grid = app.roadmap.grid();
-    // The bar column gives way on a phone, so the columns are checked on the desk only; the setting and the URL on both.
-    if (!isPhone) await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
-    if (!isPhone) await expect(grid.getByRole('progressbar').first()).toBeVisible();
+    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
+    await expect(grid.getByRole('progressbar').first()).toBeVisible();
     await app.roadmap.settings().click();
     await expect(app.roadmap.setting('Progress')).toHaveAttribute('aria-checked', 'true');
     await app.roadmap.setting('Progress').click();
@@ -152,9 +151,8 @@ test.describe('roadmap', () => {
     await app.roadmap.setting('Progress').click();
     await expect(page).not.toHaveURL(/progress=/);
     await page.keyboard.press('Escape');
-    // The bar column gives way on a phone, so the columns are checked on the desk only; the setting and the URL on both.
-    if (!isPhone) await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
-    if (!isPhone) await expect(grid.getByRole('progressbar').first()).toBeVisible();
+    await expect(grid.getByRole('columnheader', { name: 'Progress' })).toHaveCount(1);
+    await expect(grid.getByRole('progressbar').first()).toBeVisible();
   });
 
   test('hide done is a setting in the URL: it hides the done task and the closed group, and survives a reload', async ({ lif, app, page }) => {

@@ -61,13 +61,21 @@ function Head({ label, hidden, width, menu, glyph, gone }: TreeGridColumn & { go
         )}
         {word}
       </ColumnMenu>
-      {/* A sort key whose column is gone is named here: else the order looks unexplained, "2" without "1". */}
+      {/* A sort key whose column is gone is named here: else the order looks unexplained, "2" without "1". Two of them fit the narrowest
+          tree only with the glyph for Blocked, the one the narrow head of its column shows. */}
       {gone?.map((column) => {
         const by = column.menu!.sorted!;
         return (
           <GridInstead key={column.width} of={column.width as 'id' | 'flag'}>
             <span className="ml-2 inline-flex items-center gap-0.5 max-md:hidden">
-              {column.label}
+              {gone.length > 1 && column.glyph ? (
+                <>
+                  <Icon glyph={column.glyph} size="small" />
+                  <span className="sr-only">{column.label}</span>
+                </>
+              ) : (
+                column.label
+              )}
               <HeadMark glyph={null} filtered={false} sorted={by} />
               <span className="sr-only">
                 , sorted {by.desc ? 'descending' : 'ascending'}

@@ -133,6 +133,8 @@ describe('itemActions', () => {
   it('cuts a long title, so that the entry stays one line', () => {
     const [one] = itemActions('a', { above: [{ id: 'e', title: 'A title that is far too long for one line of a menu' }], showIn: () => {} });
     expect(one!.label).toBe('Show only items in “A title that is far too l…”');
+    const [emoji] = itemActions('a', { above: [{ id: 'e', title: `${'x'.repeat(24)}🎉 and more` }], showIn: () => {} });
+    expect(emoji!.label).toBe(`Show only items in “${'x'.repeat(24)}🎉…”`);
   });
 
 describe('Copy in the item menu', () => {

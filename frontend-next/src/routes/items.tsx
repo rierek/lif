@@ -282,6 +282,9 @@ export function ItemsPage() {
     wasCounting.current = counting;
     if (was && !counting) requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>('[data-view-button]')?.focus());
   }, [counting]);
+  // A phone's Roadmap stands under 28rem (30rem with the padding of the page), where `grid-row.tsx` lets the counts, the last of the
+  // progress columns, go: the switch would do nothing there.
+  const countless = useNarrowArea(area, 30) && !sheet.desk;
   const viewOptions = waves
     ? [
         { label: 'Critical path', checked: page.path, onChange: (on: boolean) => setSettings({ path: on }) },
@@ -294,7 +297,7 @@ export function ItemsPage() {
     ? [
         { label: 'Hide done', checked: page.hideDone, onChange: (on: boolean) => setSettings({ hideDone: on }) },
         { label: 'Fold completed runs', checked: page.fold, onChange: (on: boolean) => setSettings({ fold: on }) },
-        { label: 'Progress', checked: page.progress, onChange: (on: boolean) => setSettings({ progress: on }) }
+        ...(countless ? [] : [{ label: 'Progress', checked: page.progress, onChange: (on: boolean) => setSettings({ progress: on }) }])
       ]
     : board
     ? [{ label: 'Show containers', checked: page.containers, onChange: (on: boolean) => setSettings({ containers: on }) }]

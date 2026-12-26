@@ -576,6 +576,10 @@ test.describe('widths', () => {
     const head = page.getByRole('columnheader').filter({ has: page.locator('[data-column-head="title"]') });
     await expect(head).toContainText('Blocked', { useInnerText: true });
     await expect(head).toHaveAccessibleName(/Blocked ?, sorted ascending, key 1/);
+    // Three keys, two of them gone: every number is read in full.
+    await app.goto(`/items?view=roadmap&sort=id&sort=blocked&sort=title&item=${line}`);
+    await expect(head).toHaveAccessibleName(/Blocked ?, sorted ascending, key 2/);
+    await expect.poll(() => head.evaluate((cell) => cell.scrollWidth - cell.clientWidth)).toBeLessThanOrEqual(0);
     await app.goto('/items?view=roadmap&sort=blocked&sort=title');
     await page.setViewportSize({ width: 1440, height: 800 });
     await expect(page.locator('[data-column-head="blocked"]')).toBeVisible();
@@ -592,42 +596,6 @@ test.describe('widths', () => {
     const list = await look(app.items.table().getByRole('columnheader', { name: /^Title/ }).getByRole('button'));
     expect(tree).toEqual(list);
     expect(tree.fontWeight).toBe('600');
-  });
-
-  test('on a touch screen 820 px wide the heads of the Roadmap are as high as those of the List', async ({ lif, app, page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'the coarse pointer is the touch of the phone project');
-    await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
-    await page.setViewportSize({ width: 820, height: 1100 });
-    const height = async (head: Locator) => (await head.boundingBox())!.height;
-    await app.goto('/items?view=roadmap');
-    await expect.poll(() => height(page.locator('[data-column-head="title"]'))).toBeGreaterThanOrEqual(44);
-    await app.goto('/items');
-    await expect.poll(() => height(app.items.table().getByRole('columnheader', { name: /^Title/ }).getByRole('button'))).toBeGreaterThanOrEqual(44);
-  });
-
-  test('on a phone a deep title keeps its room, the row menus stay in line and a blocked row says so before its title', async ({ lif, app, page }, testInfo) => {
-    test.skip(testInfo.project.name !== 'phone', 'phone only');
-    const { blocked } = await deepTree(lif);
-    await app.goto('/items?view=roadmap');
-    await expandAll(page);
-    await expect(app.roadmap.row('Task open')).toBeVisible();
-    // Four levels: line, epic, feature, task. The leaves and the element whose work is all done.
-    const titles = app.roadmap.grid().locator('[role="row"][aria-level="4"] [role="gridcell"].flex-1, [role="row"][aria-level="3"] [role="gridcell"].flex-1');
-    const narrowest = (level: number) => app.roadmap.grid().locator(`[role="row"][aria-level="${level}"] [role="gridcell"].flex-1`).evaluateAll((cells) => Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)));
-    for (const [width, least] of [
-      [390, 135],
-      [360, 110]
-    ] as const) {
-      await page.setViewportSize({ width, height: 800 });
-      await expect(titles.first()).toBeVisible();
-      await expect.poll(() => narrowest(4), `${width}`).toBeGreaterThanOrEqual(least);
-      expect(await narrowest(3), `${width}`).toBeGreaterThanOrEqual(least);
-      const menus = await app.roadmap.grid().getByRole('button', { name: /^Actions for / }).evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().right)));
-      expect(new Set(menus).size, `${width}`).toBe(1);
-      expect(await app.roadmap.grid().evaluate((grid) => Math.max(grid.scrollWidth - grid.clientWidth, document.documentElement.scrollWidth - innerWidth)), `${width}`).toBeLessThanOrEqual(0);
-      await expect(app.roadmap.grid().getByText('all done').filter({ visible: true }), `${width}`).toHaveCount(0);
-      await expect(app.roadmap.row(blocked).getByRole('img', { name: /^Blocked/ }), `${width}`).toBeVisible();
-    }
   });
 
   test('every entry of an item menu of the List, of checked rows and of the Archive leads with an icon', async ({ lif, app, page }, testInfo) => {
@@ -654,3 +622,50 @@ test.describe('widths', () => {
   });
 });
 
+test('on a touch screen 820 px wide the heads of the Roadmap are as high as those of the List', async ({ lif, app, page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'the coarse pointer is the touch of the phone project');
+  await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+  await page.setViewportSize({ width: 820, height: 1100 });
+  const height = async (head: Locator) => (await head.boundingBox())!.height;
+  await app.goto('/items?view=roadmap');
+  await expect.poll(() => height(page.locator('[data-column-head="title"]'))).toBeGreaterThanOrEqual(44);
+  await app.goto('/items');
+  await expect.poll(() => height(app.items.table().getByRole('columnheader', { name: /^Title/ }).getByRole('button'))).toBeGreaterThanOrEqual(44);
+});
+
+test('on a phone a deep title keeps its room, the row menus stay in line and a blocked row says so before its title', async ({ lif, app, page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  const { blocked } = await deepTree(lif);
+  await app.goto('/items?view=roadmap');
+  await expandAll(page);
+  await expect(app.roadmap.row('Task open')).toBeVisible();
+  // Four levels: line, epic, feature, task. The leaves and the element whose work is all done.
+  const titles = app.roadmap.grid().locator('[role="row"][aria-level="4"] [role="gridcell"].flex-1, [role="row"][aria-level="3"] [role="gridcell"].flex-1');
+  const narrowest = (level: number) => app.roadmap.grid().locator(`[role="row"][aria-level="${level}"] [role="gridcell"].flex-1`).evaluateAll((cells) => Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)));
+  for (const [width, least] of [
+    [390, 135],
+    [360, 110]
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(titles.first()).toBeVisible();
+    await expect.poll(() => narrowest(4), `${width}`).toBeGreaterThanOrEqual(least);
+    expect(await narrowest(3), `${width}`).toBeGreaterThanOrEqual(least);
+    const menus = await app.roadmap.grid().getByRole('button', { name: /^Actions for / }).evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().right)));
+    expect(new Set(menus).size, `${width}`).toBe(1);
+    expect(await app.roadmap.grid().evaluate((grid) => Math.max(grid.scrollWidth - grid.clientWidth, document.documentElement.scrollWidth - innerWidth)), `${width}`).toBeLessThanOrEqual(0);
+    await expect(app.roadmap.grid().getByText('all done').filter({ visible: true }), `${width}`).toHaveCount(0);
+    await expect(app.roadmap.row(blocked).getByRole('img', { name: /^Blocked/ }), `${width}`).toBeVisible();
+  }
+});
+
+test('on a phone the view menu of the Roadmap offers no Progress; a saved off setting stays', async ({ lif, app, page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+  await app.goto('/items?view=roadmap&progress=0');
+  await app.roadmap.settings().click();
+  await expect(app.roadmap.setting('Hide done')).toBeVisible();
+  await expect(app.roadmap.setting('Progress')).toHaveCount(0);
+  await app.roadmap.setting('Hide done').click();
+  await expect(page).toHaveURL(/hidedone=1/);
+  await expect(page).toHaveURL(/progress=0/);
+});

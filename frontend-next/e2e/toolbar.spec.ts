@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 import { closeColumns, openColumns, viewButton } from './pages';
 
@@ -160,5 +161,21 @@ test.describe('the toolbar convention', () => {
     const filter = page.locator('[data-slot="chip"]').first();
     await expect(filter).toBeVisible();
     expect(await style(page.getByTestId('scope'))).toBe(await style(filter));
+  });
+});
+
+test.describe('the filter popover under a finger', () => {
+  test.use({ viewport: SIZES.phone, hasTouch: true });
+
+  test('opens no keyboard: the focus is on the popover, not on its search field, also in the values of a field', async ({ page, lif, app }) => {
+    await lif.create('Some item');
+    await app.goto('/items');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const popup = page.getByRole('dialog', { name: 'Filter' });
+    await expect(popup).toBeFocused();
+    await popup.getByRole('button', { name: 'Status' }).click();
+    const values = page.getByRole('dialog', { name: 'Status' });
+    await expect(values.getByRole('searchbox')).toBeVisible();
+    await expect(values.getByRole('searchbox')).not.toBeFocused();
   });
 });

@@ -19,6 +19,9 @@ import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, s
 const SELECT = cn(MENU_FIELD_INPUT, "min-h-(--control-height) rounded-sm bg-group px-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring")
 const FOOTER_BUTTON = "w-full justify-start px-2"
 
+/** A finger opens no keyboard by opening a popover: the focus goes to the popup, not to its search field. */
+const coarse = () => window.matchMedia("(pointer: coarse)").matches
+
 interface PopupProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -36,6 +39,7 @@ interface PopupProps {
  * it has no Close button. The focus leaves it with Tab, which closes it.
  */
 function Popup({ open, onOpenChange, onClosed, trigger, title, result, children }: PopupProps) {
+  const self = useRef<HTMLDivElement>(null)
   return (
     <Popover.Root
       open={open}
@@ -64,6 +68,8 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, result, children 
           className="z-50 pb-[env(safe-area-inset-bottom)] max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:left-0! max-sm:w-full! max-sm:transform-none! max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px))]"
         >
           <Popover.Popup
+            ref={self}
+            initialFocus={coarse() ? self : undefined}
             finalFocus={trigger}
             aria-label={title}
             className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[80vh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
@@ -84,7 +90,7 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
   return (
     <label className={MENU_FIELD}>
       <Icon glyph={Search} size="small" />
-      <input autoFocus type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className={MENU_FIELD_INPUT} />
+      <input autoFocus={!coarse()} type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className={MENU_FIELD_INPUT} />
     </label>
   )
 }

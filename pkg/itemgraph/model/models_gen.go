@@ -285,6 +285,7 @@ type ItemFilter struct {
 	// - "slug:auth" - search only slug field
 	// - "title:login" - search only title field
 	// - "body:auth" - search only body field
+	// - "meta:gate" - search only tags and extra fields (whole words)
 	Search *string `json:"search,omitempty"`
 	// The places search looks in, joined with "or". Empty or absent means TITLE and
 	// BODY. A part of the search that names its own field (title:login) keeps it.

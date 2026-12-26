@@ -151,6 +151,7 @@ export type ItemFilter = {
    * - "slug:auth" - search only slug field
    * - "title:login" - search only title field
    * - "body:auth" - search only body field
+   * - "meta:gate" - search only tags and extra fields (whole words)
    */
   search?: string | null | undefined;
   /**

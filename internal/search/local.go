@@ -26,7 +26,8 @@ func BodyMatcher(query string) func(*item.Item) bool {
 
 // Matcher is the substring rule of a search in the places in: LocalMatcher for
 // the title, and the same rule over tags and extra fields for Meta. The body
-// has none.
+// has none. A query that starts with an exclusion (-word) gets no rule over
+// Meta, which would bring back what it excludes: tags are often hyphenated.
 func Matcher(query string, in Fields) func(*item.Item) bool {
 	if in == 0 {
 		return LocalMatcher(query)
@@ -35,7 +36,7 @@ func Matcher(query string, in Fields) func(*item.Item) bool {
 	if in&Title != 0 {
 		title = LocalMatcher(query)
 	}
-	if in&Meta == 0 {
+	if in&Meta == 0 || strings.HasPrefix(strings.TrimSpace(query), "-") {
 		return title
 	}
 	match := stringMatcher(query)

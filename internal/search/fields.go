@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/blevesearch/bleve/v2/analysis"
 	"github.com/blevesearch/bleve/v2/search/query"
 	"github.com/rierek/lif/pkg/item"
 )
@@ -48,21 +49,23 @@ func (f Fields) indexed() []string {
 }
 
 // inFields asks every part of q that names no field in each of fields, joined
-// with "or". A part that names its field keeps it. q is changed in place.
-func inFields(q query.Query, fields []string) query.Query {
+// with "or". A part that names its field keeps it, and so does a part without a
+// word for analyzer (a stop word): bleve drops it from a conjunction only as
+// long as it is not wrapped. q is changed in place.
+func inFields(q query.Query, fields []string, analyzer analysis.Analyzer) query.Query {
 	switch t := q.(type) {
 	case *query.BooleanQuery:
-		t.Must, t.Should, t.MustNot = inFields(t.Must, fields), inFields(t.Should, fields), inFields(t.MustNot, fields)
+		t.Must, t.Should, t.MustNot = inFields(t.Must, fields, analyzer), inFields(t.Should, fields, analyzer), inFields(t.MustNot, fields, analyzer)
 	case *query.ConjunctionQuery:
 		for i, part := range t.Conjuncts {
-			t.Conjuncts[i] = inFields(part, fields)
+			t.Conjuncts[i] = inFields(part, fields, analyzer)
 		}
 	case *query.DisjunctionQuery:
 		for i, part := range t.Disjuncts {
-			t.Disjuncts[i] = inFields(part, fields)
+			t.Disjuncts[i] = inFields(part, fields, analyzer)
 		}
 	case query.FieldableQuery:
-		if t.Field() != "" {
+		if t.Field() != "" || noWord(t, analyzer) {
 			break
 		}
 		each := make([]query.Query, len(fields))
@@ -77,6 +80,20 @@ func inFields(q query.Query, fields []string) query.Query {
 		return query.NewDisjunctionQuery(each)
 	}
 	return q
+}
+
+// noWord reports a term or phrase that analyzer leaves nothing of.
+func noWord(q query.Query, analyzer analysis.Analyzer) bool {
+	var text string
+	switch t := q.(type) {
+	case *query.MatchQuery:
+		text = t.Match
+	case *query.MatchPhraseQuery:
+		text = t.MatchPhrase
+	default:
+		return false
+	}
+	return len(analyzer.Analyze([]byte(text))) == 0
 }
 
 // metaTexts yields the tags of b and the names and values of its extra fields,
@@ -119,7 +136,7 @@ func yieldValue(v any, yield func(string) bool) bool {
 			}
 		}
 		return true
-	case float64: // without an exponent, as it is written
+	case float64: // without an exponent; the written form (1.50) is not kept
 		return yield(strconv.FormatFloat(t, 'f', -1, 64))
 	case time.Time: // a day is written without a time
 		if t.Equal(t.Truncate(24 * time.Hour)) {

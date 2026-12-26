@@ -1,7 +1,9 @@
 package itemcore
 
 import (
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,6 +22,8 @@ func placesCore(t *testing.T) *Core {
 			"reviewer": "Phonebook Team",
 			"points":   42,
 			"cost":     1e6,
+			"at":       time.Date(2032, 5, 6, 7, 8, 9, 0, time.UTC),
+			"hosts":    []map[string]any{{"host": "tomlbox"}}, // a TOML array of tables
 			"due":      time.Date(2031, 3, 4, 0, 0, 0, 0, time.UTC),
 			"refs":     []any{"alpha", map[string]any{"deepname": "buried-value"}},
 		}},
@@ -70,6 +74,15 @@ func TestSearchIn(t *testing.T) {
 		{"g*ux", SearchMeta, []string{"tag1"}},
 		{"1000000", SearchMeta, []string{"ext1"}},
 		{"2031-03-04", SearchMeta, []string{"ext1"}},
+		{"06t07", SearchMeta, []string{"ext1"}},
+		{"tomlbox", SearchMeta, []string{"ext1"}},
+		// A required stop word asks for nothing, alone or quoted.
+		{"+the +phonebook", SearchTitle | SearchBody | SearchMeta, []string{"bod1", "ext1", "tit1"}},
+		{`+"the" +phonebook`, SearchTitle | SearchBody | SearchMeta, []string{"bod1", "ext1", "tit1"}},
+		{"+phonebook -the", SearchTitle | SearchMeta, []string{"ext1", "tit1"}},
+		// An excluded word counts in every picked place, tags and extras too.
+		{"phonebook -team", SearchTitle | SearchMeta, []string{"tit1"}},
+		{"-ux", SearchMeta, []string{"bod1", "ext1", "log1", "slg1", "tit1"}},
 		{"quasar", SearchTitle, []string{"slg1"}},
 		// Numbers, lists, nested values and their names.
 		{"42", SearchMeta, []string{"ext1"}},
@@ -103,6 +116,37 @@ func TestSearchIn(t *testing.T) {
 		if got := idsIn(t, core, tc.query, tc.in); !slices.Equal(got, tc.want) {
 			t.Errorf("SearchIn(%q, %b) = %v, want %v", tc.query, tc.in, got, tc.want)
 		}
+	}
+}
+
+// Title and body named are the default: ranked as one text, not field by field.
+func TestSearchIn_TitleAndBodyRankLikeSearch(t *testing.T) {
+	core, _ := setupTestCore(t)
+	add := func(id, title, body string) {
+		t.Helper()
+		if err := core.Create(&item.Item{ID: id, Slug: id, Title: title, Body: body}); err != nil {
+			t.Fatalf("Create(%s) error = %v", id, err)
+		}
+	}
+	add("aaa1", "zebra", strings.Repeat("filler ", 200))
+	add("bbb1", "one two three four five six seven eight nine ten", "zebra "+strings.Repeat("word ", 20))
+	for i := range 20 {
+		add(fmt.Sprintf("fil%d", i), "one two three four five six seven eight nine ten", "short")
+	}
+	order := func(in SearchFields) []string {
+		t.Helper()
+		found, err := core.SearchIn("zebra", in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := make([]string, len(found))
+		for i, b := range found {
+			ids[i] = b.ID
+		}
+		return ids
+	}
+	if got, want := order(SearchTitle|SearchBody), order(0); !slices.Equal(got, want) {
+		t.Errorf("SearchIn(title, body) = %v, want %v", got, want)
 	}
 }
 
@@ -152,7 +196,8 @@ func TestSearchIn_FollowsChangeAndDelete(t *testing.T) {
 	if got := idsIn(t, core, "gate", SearchMeta); len(got) != 0 {
 		t.Errorf("removed tag still found: %v", got)
 	}
-	if got := idsIn(t, core, "nebula", SearchMeta); !slices.Equal(got, []string{"tag1"}) {
+	// Name and value are two texts: only the index, not the substring rule, has both.
+	if got := idsIn(t, core, "+owner +nebula", SearchMeta); !slices.Equal(got, []string{"tag1"}) {
 		t.Errorf("new extra value: %v", got)
 	}
 	if err := core.Delete("tag1", nil); err != nil {

@@ -8,6 +8,7 @@ import (
 	"unicode"
 
 	"github.com/blevesearch/bleve/v2"
+	"github.com/blevesearch/bleve/v2/analysis"
 	"github.com/blevesearch/bleve/v2/mapping"
 	"github.com/blevesearch/bleve/v2/search/query"
 	"github.com/rierek/lif/pkg/item"
@@ -149,7 +150,7 @@ func (idx *Index) Search(queryStr string, limit int, in Fields) (ids []string, p
 	parsed, err := bleve.NewQueryStringQuery(queryStr).Parse()
 	if err == nil {
 		if in != 0 {
-			parsed = inFields(parsed, in.indexed())
+			parsed = inFields(parsed, in.indexed(), idx.analyzer())
 		}
 		if ids, err := idx.run(parsed, limit); err == nil {
 			return ids, "", nil
@@ -164,6 +165,11 @@ func (idx *Index) Search(queryStr string, limit int, in Fields) (ids []string, p
 	return ids, strings.Join(found, " "), err
 }
 
+// analyzer is the one of every text field of the index.
+func (idx *Index) analyzer() analysis.Analyzer {
+	return idx.index.Mapping().AnalyzerNamed("standard")
+}
+
 // allWords requires every word of text, each in any of the places in.
 func (idx *Index) allWords(text string, in Fields) query.Query {
 	if in == 0 {
@@ -172,7 +178,8 @@ func (idx *Index) allWords(text string, in Fields) query.Query {
 		return words
 	}
 	// The words as the index knows them: a stop word is none.
-	tokens := idx.index.Mapping().AnalyzerNamed("standard").Analyze([]byte(text))
+	analyzer := idx.analyzer()
+	tokens := analyzer.Analyze([]byte(text))
 	if len(tokens) == 0 {
 		return bleve.NewMatchNoneQuery()
 	}
@@ -180,7 +187,7 @@ func (idx *Index) allWords(text string, in Fields) query.Query {
 	for i, token := range tokens {
 		words[i] = bleve.NewMatchQuery(string(token.Term))
 	}
-	return inFields(query.NewConjunctionQuery(words), in.indexed())
+	return inFields(query.NewConjunctionQuery(words), in.indexed(), analyzer)
 }
 
 func (idx *Index) run(q query.Query, limit int) ([]string, error) {

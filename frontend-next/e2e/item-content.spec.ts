@@ -411,7 +411,7 @@ test.describe('item content', () => {
     );
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     await app.goto(`/items?item=${subject}`);
     await expect(app.items.details().getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toHaveCount(1);
@@ -429,7 +429,7 @@ test.describe('item content', () => {
     await app.page.waitForTimeout(1_000); // the opening asks have settled
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     lif.update(gate, { status: 'completed' });
     await expect(blockers).toHaveCount(0, { timeout: 5_000 });
@@ -453,7 +453,7 @@ test.describe('item content', () => {
     await expect.poll(async () => (await lif.graphql<{ item: { archived: boolean } | null }>(`{ item(id: "${id}") { archived } }`)).item?.archived).toBe(true);
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();

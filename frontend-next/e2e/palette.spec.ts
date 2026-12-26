@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, test } from './app';
 
 /** The search box in the header and the command palette it opens (beans-tw1i). */
@@ -12,19 +12,25 @@ const open = async (page: Page) => {
   await expect(field(page)).toBeFocused();
 };
 
-/** The variables of an `ItemIds` request of the page (the client sends a short query as GET), else null. */
-function itemIdsSearch(url: URL, body: string | null): string | null {
-  const name = url.searchParams.get('operationName') ?? (body ? (JSON.parse(body) as { operationName?: string }).operationName : undefined);
-  if (name !== 'ItemIds') return null;
-  const variables = url.searchParams.get('variables') ?? JSON.stringify((JSON.parse(body!) as { variables: object }).variables);
-  return (JSON.parse(variables) as { filter?: { search?: string } }).filter?.search ?? null;
+/** The search text of an `ItemIds` request of the page, else null. */
+function itemIdsSearch(body: string | null): string | null {
+  if (body === null) return null;
+  const { operationName, variables } = JSON.parse(body) as { operationName?: string; variables?: { filter?: { search?: string } } };
+  return operationName === 'ItemIds' ? (variables?.filter?.search ?? null) : null;
 }
+
+/** `answer` for the server search of `text`; every other request goes on. */
+const onSearch = (page: Page, text: string, answer: (route: Route) => unknown) =>
+  page.route(
+    (url) => url.pathname.endsWith('/graphql'),
+    async (route) => void (await (itemIdsSearch(route.request().postData()) === text ? answer(route) : route.fallback()))
+  );
 
 /** Every text the page asked the server search for. */
 function searches(page: Page): string[] {
   const asked: string[] = [];
   page.on('request', (request) => {
-    const text = itemIdsSearch(new URL(request.url()), request.postData());
+    const text = itemIdsSearch(request.postData());
     if (text !== null) asked.push(text);
   });
   return asked;
@@ -217,15 +223,10 @@ test.describe('command palette', () => {
   test('a text the server cannot read and no answer are said in the group Items; actions stay usable', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     // No text makes the real server refuse a search, so the refusal is played here; the second route plays no answer.
-    await page.route(
-      (url) => itemIdsSearch(url, null) === 'trash"',
-      (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: null, errors: [{ message: 'unclosed quote' }] }) })
+    await onSearch(page, 'trash"', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: null, errors: [{ message: 'unclosed quote' }] }) })
     );
     let lost = true;
-    await page.route(
-      (url) => itemIdsSearch(url, null) === 'alpha',
-      (route) => (lost ? route.abort() : route.continue())
-    );
+    await onSearch(page, 'alpha', (route) => (lost ? route.abort() : route.continue()));
     await app.goto('/items');
     await open(page);
     await field(page).fill('trash"');
@@ -266,10 +267,7 @@ test.describe('command palette', () => {
     await expect(said('5 results')).toHaveCount(1);
     await field(page).fill('zzzz');
     await expect(said('Nothing matches “zzzz”.')).toHaveCount(1);
-    await page.route(
-      (url) => itemIdsSearch(url, null) === 'slow',
-      () => {}
-    );
+    await onSearch(page, 'slow', () => {});
     await field(page).fill('slow');
     await expect(said('Searching')).toHaveCount(1);
   });

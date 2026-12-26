@@ -9,7 +9,7 @@ function watchInfo(page: Page, held?: Promise<void>) {
   const seen = { count: 0 };
   void page.route(/\/api\/graphql/, async (route) => {
     const request = route.request();
-    if (/operationName=ItemDeleteInfo/.test(request.url()) || /"operationName":"ItemDeleteInfo"/.test(request.postData() ?? '')) {
+    if (/"operationName":"ItemDeleteInfo"/.test(request.postData() ?? '')) {
       seen.count++;
       await held;
     }

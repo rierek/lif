@@ -44,7 +44,7 @@ export function retiredPaths(register, app) {
     if (cells.at(-2) !== 'retired') continue;
     for (const [, path] of line.matchAll(/`([\w./-]+(?:\.(?:tsx?|css|mdx)|\/))`/g)) {
       const full = path.startsWith('src/') ? join(app, path) : join(app, 'src', 'components', path);
-      paths.add(path.endsWith('/') ? `${full}/` : full.replace(EXTENSION, ''));
+      paths.add(path.endsWith('/') ? full : full.replace(EXTENSION, ''));
     }
   }
   return paths;
@@ -240,7 +240,7 @@ export function model(app) {
   // A retired file is gone, so its import resolves to no file: compare the path the specifier names.
   const isRetired = (from, spec) => {
     const base = pathOf(from, spec)?.replace(EXTENSION, '');
-    return base !== undefined && [...retired].some((r) => (r.endsWith('/') ? `${base}/`.startsWith(r) : base === r || join(base, 'index') === r));
+    return base !== undefined && [...retired].some((r) => (r.endsWith(sep) ? `${base}${sep}`.startsWith(r) : base === r || join(base, 'index') === r));
   };
   return { src, files, rel, isFek, levelOf, rankOf, resolveSpec, isRetired };
 }

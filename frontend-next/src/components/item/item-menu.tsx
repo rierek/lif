@@ -39,7 +39,8 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true }: 
               ))}
             </DropdownMenuSub>
           ) : (
-            <DropdownMenuItem key={action.id} glyph={glyph} keys={action.id === 'item.create' ? 'c' : action.id === 'go.waves' ? 'W' : undefined} appearance={action.appearance} disabled={action.disabled} onClick={() => action.run(trigger.current)}>
+            // "New child" names `c` for a screen reader and shows no hint: the key acts on the open item only.
+            <DropdownMenuItem key={action.id} glyph={glyph} keys={action.id === 'item.create' ? 'c' : action.keys} keyHint={action.keys} appearance={action.appearance} disabled={action.disabled} onClick={() => action.run(trigger.current)}>
               {action.label}
             </DropdownMenuItem>
           );

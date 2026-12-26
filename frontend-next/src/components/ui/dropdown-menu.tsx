@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
 import { Icon } from './icon';
 import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE } from './menu-surface';
+import { singleKeysOn } from '@/lib/single-keys';
 import { Text } from './text';
 
 // After the shadcn base-nova dropdown-menu (Base UI Menu), cut to five parts and moved to the lif tokens: the menu surface
@@ -99,7 +100,7 @@ function DropdownMenuItem({
       disabled={disabled !== undefined}
       aria-label={reason === undefined ? undefined : children}
       aria-describedby={reason === undefined ? undefined : id}
-      aria-keyshortcuts={keys}
+      aria-keyshortcuts={singleKeysOn() ? keys : undefined}
       onClick={onClick}
       className={cn(MENU_ROW, appearance === 'danger' && 'text-status-danger', reason !== undefined && 'py-1')}
     >
@@ -113,7 +114,7 @@ function DropdownMenuItem({
         </span>
       )}
       {keyHint !== undefined && (
-        <kbd aria-hidden className={cn(MENU_KEY, 'ml-auto')}>
+        <kbd aria-hidden data-single-key className={cn(MENU_KEY, 'ml-auto')}>
           {keyHint}
         </kbd>
       )}
@@ -162,14 +163,18 @@ function DropdownMenuCheckboxItem({
   children,
   checked,
   onCheckedChange,
-  disabled
+  disabled,
+  description
 }: {
   children: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   /** The setting cannot change now (the last shown column stays); the label recedes by colour. */
   disabled?: boolean;
+  /** What the setting does, a line under its name; it is the description of the item. */
+  description?: string;
 }) {
+  const id = useId();
   return (
     <Menu.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
@@ -177,14 +182,16 @@ function DropdownMenuCheckboxItem({
       onCheckedChange={(next) => onCheckedChange(next)}
       disabled={disabled}
       closeOnClick={false}
-      className={MENU_ROW}
+      aria-label={description === undefined ? undefined : children}
+      aria-describedby={description === undefined ? undefined : id}
+      className={cn(MENU_ROW, description !== undefined && 'py-1')}
     >
       <span aria-hidden className={cn(CHECKBOX_BOX, checked && CHECKBOX_BOX_ON, disabled && 'border-border text-text-faint')}>
         {checked && <Icon glyph={Check} size="small" />}
       </span>
-      <Text variant="body" tone={disabled ? 'dim' : undefined}>
+      <ItemText off={disabled === true} reason={description} reasonId={id}>
         {children}
-      </Text>
+      </ItemText>
     </Menu.CheckboxItem>
   );
 }

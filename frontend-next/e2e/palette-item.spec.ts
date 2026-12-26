@@ -69,7 +69,7 @@ test.describe('command palette: one item', () => {
     const acts = palette(page);
     await expect(acts).toHaveAccessibleDescription(new RegExp(info.project.name === 'phone' ? 'Acts on.*todo.*Alpha' : `Acts on.*todo.*Alpha.*${id}`));
     await expect(group(page).getByRole('option')).toHaveText([
-      /^Show only the items below this one/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edit$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
+      /^Show only the items below this one/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edite$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
     ]);
     await expect(option(page, /^Show only the items below this one/)).toHaveAccessibleDescription('This item has no children.');
     await escape(page);

@@ -18,6 +18,7 @@ import type { WaveCanvasHandle } from '@/components/waves/wave-canvas';
 import { fetchItemIds, type FetchIds } from '@/lib/item-ids';
 import { lazyPart } from '@/lib/lazy-part';
 import { scopableIds } from '@/lib/scope';
+import { useSingleKeys } from '@/lib/single-keys';
 import { useDependencyWrite } from '@/lib/use-dependency-write';
 import { useSnapshot } from '@/lib/use-items';
 import type { WavesData, WavesProblem } from '@/lib/use-waves';
@@ -74,6 +75,7 @@ export interface ItemWavesProps {
 /** The Waves view of one item in every state: the line above the board, then the board (a list on a phone) or what stands in its place. */
 export function ItemWaves({ root, data, problem, onRefresh, phone, matched, nothing, onClear, openId, from, critical, redundant, onTogglePath, onRoot, onOpen, onEscape, onNewChild, newChildOff }: ItemWavesProps) {
   const { rows } = useSnapshot();
+  const singleKeys = useSingleKeys();
   const [area, setArea] = useState<HTMLDivElement | null>(null);
   const room = useRoomBelow(area, LEAST_BOARD);
   const canvas = useRef<WaveCanvasHandle>(null);
@@ -150,7 +152,7 @@ export function ItemWaves({ root, data, problem, onRefresh, phone, matched, noth
             </>
           )
         }
-        fit={drawn && <Button icon={Maximize} label="Fit" aria-keyshortcuts="f" onClick={() => canvas.current?.fit()} />}
+        fit={drawn && <Button icon={Maximize} label="Fit" aria-keyshortcuts={singleKeys ? 'f' : undefined} onClick={() => canvas.current?.fit()} />}
       />
       {loading && <LoadingNote key={root} what="waves" />}
       {problem === 'unreachable' && !board && (

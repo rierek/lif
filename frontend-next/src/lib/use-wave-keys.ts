@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { interaction, type InteractionId } from '@/lib/interactions';
+import { arrowKey, singleKeyOff } from '@/lib/single-keys';
 import { dialogOpen } from '@/lib/use-shortcuts';
 
 export type WaveKey = Extract<InteractionId, `waves.${string}`>;
@@ -47,12 +48,12 @@ export function useWaveKeys(canvas: HTMLElement | null, run: (id: WaveKey, key: 
   useEffect(() => {
     if (!canvas) return;
     const listen = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.metaKey || event.isComposing) return;
+      if (event.defaultPrevented || event.metaKey || event.isComposing || singleKeyOff(event)) return;
       // A German keyboard needs AltGr for the brackets.
       if ((event.ctrlKey || event.altKey) && event.key !== '[' && event.key !== ']') return;
       const arrow = event.key === 'ArrowUp' || event.key === 'ArrowDown';
       if (event.shiftKey && !arrow) return;
-      const key = event.shiftKey ? `Shift+${event.key}` : event.key;
+      const key = event.shiftKey ? `Shift+${event.key}` : arrowKey(event);
       const target = event.target as Element;
       const at = placeOf(target, canvas);
       // Escape in a field of the drawer is the field's step: it closes its list or itself first.

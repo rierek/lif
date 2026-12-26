@@ -7,7 +7,7 @@ import * as Stories from './app-settings-popup.stories';
 
 ## Purpose
 
-The menu of AppSettingsMenu: the settings of the app, the theme (Light, Dark, System) first, then the switch "Coloured type icons".
+The menu of AppSettingsMenu: the settings of the app, the theme (Light, Dark, System) first, then the switches "Coloured type icons" and "Single-key shortcuts", then "Keys and legend", which opens the help dialog.
 
 Do not use it alone: AppSettingsMenu loads it on the first focus, hover or press of its cog and opens it there.
 
@@ -45,7 +45,19 @@ The FEK menu popup on the shared menu surface; the items are the radio and check
 
 ## Variants
 
-None.
+### SingleKeysOff
+
+#### Purpose
+
+"Single-key shortcuts" turned off (WCAG 2.1.4): no letter, digit or sign acts alone and no hint shows one.
+
+#### Preview
+
+<Canvas of={Stories.varSingleKeysOff} />
+
+#### Decisions & Information
+
+- The choice is stored per browser under `lif.single-keys`, read through `src/lib/single-keys.ts`; default on.
 
 ## States
 

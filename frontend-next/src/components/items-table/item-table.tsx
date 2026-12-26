@@ -8,6 +8,7 @@ import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useConnectionState } from '@/lib/use-items';
 import { useNarrowArea } from '@/lib/use-narrow';
+import { arrowKey } from '@/lib/single-keys';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
 import { useWorkflow } from '@/lib/workflow';
@@ -59,7 +60,7 @@ export interface ItemTableProps {
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows. A section heading folds:
- * click or Enter on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
+ * click or Enter on its row, and ArrowLeft folds it, ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
  * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
@@ -146,9 +147,9 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
     onCheckedChange(next);
   };
 
-  // Section keys on the focused row, as in the Roadmap tree: h and ArrowLeft fold, l and ArrowRight unfold.
+  // Section keys on the focused row, as in the Roadmap tree: ArrowLeft folds, ArrowRight unfolds.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const folding = { h: true, ArrowLeft: true, l: false, ArrowRight: false }[event.key];
+    const folding = { ArrowLeft: true, ArrowRight: false }[arrowKey(event)];
     const status = (event.target as HTMLElement).querySelector<HTMLElement>('[data-status]')?.dataset.status;
     if (folding === undefined || !status) return;
     event.preventDefault();

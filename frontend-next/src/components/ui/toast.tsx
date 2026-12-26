@@ -3,7 +3,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
-import { MENU_SURFACE } from './menu-surface';
+import { MENU_KEY, MENU_SURFACE } from './menu-surface';
+import { useSingleKeys } from '@/lib/single-keys';
 import { Text } from './text';
 import { MESSAGES_ID } from './toast-region';
 
@@ -42,6 +43,7 @@ const waiting: (() => void)[] = [];
  * is pressed; the time stands still while the pointer or the focus is on it. It is no modal and takes no focus.
  */
 export function Toast({ message, detail, action, onUndo, undoing = false, waits = false, onDismiss }: ToastProps) {
+  const singleKeys = useSingleKeys();
   // `null`: no region around (a story of the message alone), it shows where it stands.
   const [region, setRegion] = useState<HTMLElement | null>();
   useLayoutEffect(() => setRegion(document.getElementById(MESSAGES_ID)), []);
@@ -132,8 +134,11 @@ export function Toast({ message, detail, action, onUndo, undoing = false, waits 
           </Button>
         )}
         {onUndo && (
-          <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" onClick={onUndo}>
+          <Button appearance="link" size="small" icon={Undo2} disabled={undoing} className="pointer-coarse:min-h-11" data-undo="" aria-keyshortcuts={singleKeys ? 'u' : undefined} onClick={onUndo}>
             Undo
+            <kbd aria-hidden data-single-key className={MENU_KEY}>
+              U
+            </kbd>
           </Button>
         )}
         <Button size="small" icon={X} label="Dismiss" onClick={onDismiss} />

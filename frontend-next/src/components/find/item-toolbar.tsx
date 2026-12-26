@@ -6,6 +6,7 @@ import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@
 import { ReadyToggle } from '@/components/find/ready-toggle';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
+import { enterRows } from '@/lib/focus-search';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
@@ -115,7 +116,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
     ) : null;
 
   return (
-    <Stack gap={1}>
+    <Stack gap={1} onKeyDown={enterRows}>
       <DataViewToolbar
         state={shown}
         onChange={change}

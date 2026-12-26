@@ -35,6 +35,7 @@ import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
 import { useFound } from '@/lib/use-find';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
+import { useSingleKeys } from '@/lib/single-keys';
 import { docksBeside, sheetsFor, stackWidth } from '@/lib/sheet-stack';
 import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
@@ -253,8 +254,9 @@ export function ItemsPage() {
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
   const newItem = (parent?: string) => void startWays().then((m) => m.startNewItem(router, parent));
   const short = useNarrowArea(area, SHORT_TITLE_REM);
+  const singleKeys = useSingleKeys();
   const newButton = (
-    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts="n" disabled={!!writesOff} title={writesOff ?? (short ? 'New item (n)' : undefined)} onClick={() => newItem()}>
+    <Button appearance="primary" icon={Plus} label="New item" aria-keyshortcuts={singleKeys ? 'n' : undefined} disabled={!!writesOff} title={writesOff ?? (short ? (singleKeys ? 'New item (n)' : 'New item') : undefined)} onClick={() => newItem()}>
       {!short && 'New item'}
     </Button>
   );
@@ -427,7 +429,7 @@ export function ItemsPage() {
                   }
                 />
               }
-              help={<Button icon={CircleQuestionMark} label="Help (?)" aria-keyshortcuts="?" onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
+              help={<Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
             />
           )}
           <ConnectionNote sections={start} />

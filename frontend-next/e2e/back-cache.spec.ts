@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startServe } from '../scripts/harness.mjs';
+import { startServe, homeEnv } from '../scripts/harness.mjs';
 import { test as lifTest, expect } from './fixtures';
 import { App } from './pages';
 
@@ -19,7 +19,7 @@ const test = lifTest.extend<{ server: string }>({
     const tokenFile = join(home, 'token');
     writeFileSync(tokenFile, TOKEN, { mode: 0o600 });
     const args = ['--lif-path', lif.lifPath, '--ui-dir', process.env.LIF_UI_DIR!, '--require-token', '--token-file', tokenFile];
-    const { server, port } = await startServe(process.env.LIF_SERVE_BINARY!, args, { cwd: lif.projectDir, env: { HOME: home } });
+    const { server, port } = await startServe(process.env.LIF_SERVE_BINARY!, args, { cwd: lif.projectDir, env: homeEnv(home) });
     await use(`http://127.0.0.1:${port}`);
     await new Promise((exited) => server.once('exit', exited) && server.kill());
     rmSync(home, { recursive: true, force: true });

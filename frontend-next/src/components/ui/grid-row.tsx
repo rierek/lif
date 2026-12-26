@@ -164,13 +164,13 @@ const WIDTH = {
   labels: 'flex shrink-0 items-center gap-1 md:@max-[38rem]:[[role=treegrid]_&]:hidden',
   // In a tree grid the ID gives way below 42rem, where the progress cells need the room; in a flat list it stays down to 24rem.
   // Status and flag shrink to their glyph below 48rem, in a tree grid below 56rem: wider, its title would get under 200 px.
-  // Below that a tree grid lets columns go so that a title two levels deep keeps 160 px (from `md` on: a phone has no drawer beside
+  // Below that a tree grid lets columns go so that a title two levels deep keeps 160 px, 135 px at the narrowest (from `md` on: a phone has no drawer beside
   // its tree): the progress bar below 56rem, the ID below 45rem, the percentage below 38rem, the count below 28rem, Blocked below
-  // 23rem, the status below 18.5rem. The row menu stays: touch has no other way to it.
+  // 23rem. The status glyph stays, it is what people scan a tree for, and so does the row menu: touch has no other way to it.
   // A longer ID loses the end of its prefix (`Text keepEnd`; the full ID is the cell's tooltip) and never reaches the status cell.
   // A head button reaches a little past its cell: the cell of the header row does not cut its ground.
   id: 'block shrink-0 w-24 truncate [&[role=columnheader]]:overflow-visible @max-2xl:[[role=treegrid]_&]:hidden md:@max-[45rem]:[[role=treegrid]_&]:hidden @max-sm:hidden',
-  status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only [[role=treegrid]_&]:@max-4xl:w-4 [[role=treegrid]_&]:@max-4xl:[&_[data-slot=status-name]]:sr-only md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10 md:@max-[18.5rem]:[[role=treegrid]_&]:hidden',
+  status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only [[role=treegrid]_&]:@max-4xl:w-4 [[role=treegrid]_&]:@max-4xl:[&_[data-slot=status-name]]:sr-only md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
   flag: 'flex shrink-0 items-center w-20 text-xs text-text-muted @max-3xl:w-4 [[role=treegrid]_&]:@max-4xl:w-4 md:@min-2xl:@max-4xl:[[role=treegrid]_&]:w-10 md:@max-[23rem]:[[role=treegrid]_&]:hidden',
   meter: 'flex shrink-0 items-center w-16',

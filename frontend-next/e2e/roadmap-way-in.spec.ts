@@ -429,7 +429,7 @@ test.describe('widths', () => {
     }
   });
 
-  test('beside the drawer the title two levels deep keeps 160 px; no sideways scroll and no cut text', async ({ lif, app, page }) => {
+  test('beside the drawer the title two levels deep keeps its room and the status stays; no sideways scroll and no cut text', async ({ lif, app, page }) => {
     const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
     const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
     await lif.create('A task with a title far too long for any narrow column of the tree', { status: 'todo', parent: epic });
@@ -446,8 +446,10 @@ test.describe('widths', () => {
         const deep = [...grid.querySelectorAll<HTMLElement>('[role="row"][aria-level="3"] [role="gridcell"].flex-1')];
         const cut = [...grid.querySelectorAll<HTMLElement>('[data-testid="roadmap-note"] *')].filter((el) => el.childElementCount === 0 && el.textContent !== '');
         const rows = grid.getBoundingClientRect();
+        const status = [...grid.querySelectorAll<HTMLElement>('[role="row"][aria-level="3"] [data-slot="status-name"]')];
         return {
           title: Math.min(...deep.map((cell) => cell.getBoundingClientRect().width)),
+          status: status.length === deep.length ? Math.min(...status.map((name) => name.closest('[role="gridcell"]')!.getBoundingClientRect().width)) : 0,
           sideways: Math.max(grid.scrollWidth - grid.clientWidth, document.documentElement.scrollWidth - innerWidth),
           past: Math.max(...cut.map((el) => el.getBoundingClientRect().right - rows.right))
         };
@@ -459,8 +461,10 @@ test.describe('widths', () => {
     await expect(app.items.drawer()).toBeVisible();
     for (const width of [820, 860, 900, 940, 1000, 1023, 1024, 1060, 1280]) {
       await page.setViewportSize({ width, height: 800 });
-      await expect.poll(async () => (await measure()).title, `${width}`).toBeGreaterThanOrEqual(160);
-      const { sideways, past } = await measure();
+      // The narrowest tree of all keeps a little less: the status glyph stays.
+      await expect.poll(async () => (await measure()).title, `${width}`).toBeGreaterThanOrEqual(width === 820 ? 135 : 160);
+      const { status, sideways, past } = await measure();
+      expect(status, `${width}`).toBeGreaterThanOrEqual(16);
       expect(sideways, `${width}`).toBeLessThanOrEqual(0);
       expect(past, `${width}`).toBeLessThanOrEqual(0);
     }

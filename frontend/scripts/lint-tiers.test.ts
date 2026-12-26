@@ -167,7 +167,7 @@ test('retired-name: an import of the file or folder the register marks retired f
 test('the reference of a baseline is the file at the merge base, else as the first commit that added it wrote it', () => {
   const repo = mkdtempSync(join(tmpdir(), 'lint-tiers-git-'));
   const git = (...args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: repo, stdio: 'ignore' });
-  const path = 'frontend-next/scripts/lint-tiers-baseline.json';
+  const path = 'frontend/scripts/lint-tiers-baseline.json';
   const commit = (file: string, counts: object, message: string) => {
     mkdirSync(dirname(join(repo, file)), { recursive: true });
     writeFileSync(join(repo, file), JSON.stringify(counts));
@@ -182,7 +182,7 @@ test('the reference of a baseline is the file at the merge base, else as the fir
   commit(path, { 'a.tsx': { 'compose-only': 5 } }, 'raise');
   expect(baselineReference(path, repo)).toEqual({ 'a.tsx': { 'compose-only': 2 } });
   // Absent at the merge base: the reference is the file as the first branch commit that added it wrote it.
-  const fresh = 'frontend-next/src/design-baseline.json';
+  const fresh = 'frontend/src/design-baseline.json';
   commit(fresh, { 'b.tsx': { mdx: 1 } }, 'add');
   commit(fresh, { 'b.tsx': { mdx: 1 }, 'c.tsx': { mdx: 1 } }, 'raise by a new key');
   const reference = baselineReference(fresh, repo);
@@ -192,6 +192,6 @@ test('the reference of a baseline is the file at the merge base, else as the fir
   git('commit', '-q', '-m', 'delete');
   commit(fresh, { 'b.tsx': { mdx: 3 } }, 're-add raised');
   expect(baselineReference(fresh, repo)).toEqual({ 'b.tsx': { mdx: 1 } });
-  expect(baselineReference('frontend-next/missing.json', repo)).toBeNull(); // never committed: skipped
+  expect(baselineReference('frontend/missing.json', repo)).toBeNull(); // never committed: skipped
 });
 

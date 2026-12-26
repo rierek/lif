@@ -2,7 +2,7 @@
 # Licences of the Go modules that are built into lif and lif-serve.
 #   go-licences.sh check      fails and names each module with a licence outside the allowed list (needs network once, for go-licenses)
 #   go-licences.sh save DIR   writes their licence and notice files to DIR/<os>_<arch>/ (offline)
-# The allowed list is ALLOWED in frontend-next/scripts/licences.ts: one policy for the web UI packages and the Go modules.
+# The allowed list is ALLOWED in frontend/scripts/licences.ts: one policy for the web UI packages and the Go modules.
 # TARGETS holds "os/arch" pairs; the default is what .goreleaser.yaml builds.
 # GO_LICENCE_DIR holds the LICENSE and PATENTS of Go itself; the default is GOROOT, which lacks them in nixpkgs.
 set -euo pipefail
@@ -46,9 +46,9 @@ packages() {
 
 check() {
     local allowed t
-    allowed=$(sed -n 's/^const ALLOWED = \[\(.*\)\];$/\1/p' frontend-next/scripts/licences.ts | tr -d "' ")
+    allowed=$(sed -n 's/^const ALLOWED = \[\(.*\)\];$/\1/p' frontend/scripts/licences.ts | tr -d "' ")
     if [ -z "$allowed" ]; then
-        echo "go-licences: no ALLOWED list found in frontend-next/scripts/licences.ts" >&2
+        echo "go-licences: no ALLOWED list found in frontend/scripts/licences.ts" >&2
         exit 1
     fi
     GOBIN=$tmp go install "$GO_LICENSES"
@@ -77,7 +77,7 @@ check() {
     done
     if [ -s "$tmp/problems" ]; then
         sort -u "$tmp/problems" | sed 's/^/go-licences: /' >&2
-        echo "go-licences: allowed is ALLOWED in frontend-next/scripts/licences.ts; exceptions are in scripts/go-licences.sh" >&2
+        echo "go-licences: allowed is ALLOWED in frontend/scripts/licences.ts; exceptions are in scripts/go-licences.sh" >&2
         exit 1
     fi
     save "$tmp/texts" # fails on a missing licence text or an unreviewed second licence file

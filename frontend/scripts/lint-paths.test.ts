@@ -72,17 +72,17 @@ test('lets a runtime variable, a use and a Tailwind arbitrary property through',
 
 test('scans the design documents and the Storybook CSS outside src/', () => {
   const root = mkdtempSync(join(tmpdir(), 'lint-paths-'));
-  const app = join(root, 'frontend-next');
+  const app = join(root, 'frontend');
   mkdirSync(join(app, '.storybook'), { recursive: true });
-  for (const file of ['DESIGN.md', 'PRODUCT.md', 'frontend-next/.storybook/docs.css', 'frontend-next/.storybook/main.ts']) writeFileSync(join(root, file), '');
+  for (const file of ['DESIGN.md', 'PRODUCT.md', 'frontend/.storybook/docs.css', 'frontend/.storybook/main.ts']) writeFileSync(join(root, file), '');
   expect(designFiles(app).map((f: string) => basename(f)).sort()).toEqual(['DESIGN.md', 'PRODUCT.md', 'docs.css']);
 });
 
 test('skips a PRODUCT.md that does not exist', () => {
   const root = mkdtempSync(join(tmpdir(), 'lint-paths-'));
-  mkdirSync(join(root, 'frontend-next'));
+  mkdirSync(join(root, 'frontend'));
   writeFileSync(join(root, 'DESIGN.md'), '');
-  expect(designFiles(join(root, 'frontend-next')).map((f: string) => basename(f))).toEqual(['DESIGN.md']);
+  expect(designFiles(join(root, 'frontend')).map((f: string) => basename(f))).toEqual(['DESIGN.md']);
 });
 
 test('reports the 1-based line number', () => {

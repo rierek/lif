@@ -46,12 +46,12 @@ jobs:
         with:
           node-version: "24"
           cache: "pnpm"
-          cache-dependency-path: "frontend-next/pnpm-lock.yaml"
+          cache-dependency-path: "frontend/pnpm-lock.yaml"
       - name: Install web UI dependencies
-        working-directory: frontend-next
+        working-directory: frontend
         run: pnpm install --frozen-lockfile
       - name: Build web UI
-        working-directory: frontend-next
+        working-directory: frontend
         run: pnpm build
       - name: Embed web UI
         run: node scripts/build-embed.mjs

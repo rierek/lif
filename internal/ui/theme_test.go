@@ -108,7 +108,7 @@ func TestThemeLookupIsCaseInsensitive(t *testing.T) {
 // of the CLI: a colour named in .lif.yml looks the same in both. The light
 // theme of the web UI is Latte, its dark one Mocha.
 func TestWebTonesMatchTheThemes(t *testing.T) {
-	const file = "../../frontend-next/src/styles/ctp-tones.css"
+	const file = "../../frontend/src/styles/ctp-tones.css"
 	css, err := os.ReadFile(file)
 	if err != nil {
 		t.Fatal(err)

@@ -58,7 +58,7 @@ func TestReadWithoutFileAnswersStarterViews(t *testing.T) {
 	}
 }
 
-// The web codec test (frontend-next view-url.test.ts) reads the same strings.
+// The web codec test (frontend view-url.test.ts) reads the same strings.
 func TestStarterQueriesUseTheWebCodecShape(t *testing.T) {
 	cfg := config.Default()
 	cfg.Statuses = []config.StatusOverride{{Name: "to-review"}}

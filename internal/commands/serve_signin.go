@@ -496,7 +496,7 @@ type signInPage struct {
 }
 
 // textKeptFlag is the word in the query of the page asked for by which the app
-// says that its tab holds unsaved text (frontend-next, page-notices.tsx). It
+// says that its tab holds unsaved text (frontend, page-notices.tsx). It
 // travels in Next, so it stays over a refused code.
 const textKeptFlag = "text-kept"
 

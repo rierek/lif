@@ -1,9 +1,9 @@
 ---
 name: lif web UI
-description: Design of the lif web UI in frontend-next. It holds the design idea, the guiding rules, the decided palette, type, density and motion, and the way to the tokens, conventions and examples.
+description: Design of the lif web UI in frontend. It holds the design idea, the guiding rules, the decided palette, type, density and motion, and the way to the tokens, conventions and examples.
 ---
 
-<!-- Token values of this repository live only in frontend-next/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend-next/src/design/design.test.ts) guards it. Change the test and this note together. -->
+<!-- Token values of this repository live only in frontend/src/styles/. A later `document` run must not add token keys to this frontmatter while the conformance test (frontend/src/design/design.test.ts) guards it. Change the test and this note together. -->
 
 # Design System: lif web UI
 
@@ -63,7 +63,7 @@ Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagLi
 ### Do:
 
 - **Do** take a shared part from the frontend kit (FEK) before an own build.
-- **Do** keep every colour and every token in `frontend-next/src/styles/`. `pnpm lint` fails on a colour literal, a Tailwind palette class or a custom property declaration in `frontend-next/src/` outside `styles/`, in this file, in a root `PRODUCT.md` and in `frontend-next/.storybook/*.css`.
+- **Do** keep every colour and every token in `frontend/src/styles/`. `pnpm lint` fails on a colour literal, a Tailwind palette class or a custom property declaration in `frontend/src/` outside `styles/`, in this file, in a root `PRODUCT.md` and in `frontend/.storybook/*.css`.
 
 ### Don't:
 
@@ -72,22 +72,22 @@ Exception: the tags of an item are round pills (Badge `appearance="pill"`, TagLi
 ## Where things live
 
 - [`PRODUCT.md`](PRODUCT.md): users, purpose, constraints, brand commitments and tone, confirmed by the owner.
-- Tokens: [`frontend-next/src/styles/`](frontend-next/src/styles/), rendered on the Storybook Foundations pages (`Foundations/Overview`, Colors, Typography, Spacing & Radius, Elevation & Z-Index, Iconography, Motion, Accessibility). `lif-theme.css` holds the lif roles, fonts, sizes and motion.
-- Conventions: [`frontend-next/src/design/conventions/`](frontend-next/src/design/conventions/), Storybook area `Conventions`.
-- Component register: [`frontend-next/src/design/register.mdx`](frontend-next/src/design/register.mdx), Storybook `Register`. It holds the planned names, the levels and their ranks; the agent rules are in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md).
+- Tokens: [`frontend/src/styles/`](frontend/src/styles/), rendered on the Storybook Foundations pages (`Foundations/Overview`, Colors, Typography, Spacing & Radius, Elevation & Z-Index, Iconography, Motion, Accessibility). `lif-theme.css` holds the lif roles, fonts, sizes and motion.
+- Conventions: [`frontend/src/design/conventions/`](frontend/src/design/conventions/), Storybook area `Conventions`.
+- Component register: [`frontend/src/design/register.mdx`](frontend/src/design/register.mdx), Storybook `Register`. It holds the planned names, the levels and their ranks; the agent rules are in [`frontend/AGENTS.md`](frontend/AGENTS.md).
 - Component examples: Storybook areas `Layouts`, `Atoms`, `Molecules` and `Organisms`, one story file per component beside its source. The first part of the story title is the level.
-- Component names: the names of the UI catalogue linked in [`frontend-next/AGENTS.md`](frontend-next/AGENTS.md), as the register lists them. Maintainers find the owner's words as aliases in the project glossary of the workspace `okf/` folder.
+- Component names: the names of the UI catalogue linked in [`frontend/AGENTS.md`](frontend/AGENTS.md), as the register lists them. Maintainers find the owner's words as aliases in the project glossary of the workspace `okf/` folder.
 - Owner choices: Storybook area `Lab`.
 - Page examples: Storybook area `Pages`, on sample data.
-- Component sources: the FEK copies in [`frontend-next/README.md`](frontend-next/README.md), with the drift check.
-- Start Storybook: `cd frontend-next && mise exec -- pnpm storybook`.
+- Component sources: the FEK copies in [`frontend/README.md`](frontend/README.md), with the drift check.
+- Start Storybook: `cd frontend && mise exec -- pnpm storybook`.
 
 ## Conventions
 
-- [Act on an item](frontend-next/src/design/conventions/act-on-an-item.mdx): the one item menu through ⋯, right click and keys, the menu of the checked rows and where the browser's menu stays.
-- [Open an item from a list](frontend-next/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.
-- [Open and save a view](frontend-next/src/design/conventions/open-and-save-view.mdx): saved views as places and titles: opening, saving, managing and what stays when something changes elsewhere.
-- [Toolbar](frontend-next/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.
-- [Copy an item](frontend-next/src/design/conventions/copy-item.mdx): the formats of the TUI yank in the menu, the palette and the `y` chord.
-- [Draw a dependency](frontend-next/src/design/conventions/draw-dependency.mdx): blocker first, waiting item second, by key, click, tap or drag; refusals, Undo and the touch targets.
-- [Move a card](frontend-next/src/design/conventions/move-a-card.mdx): drag, keys and menu on the Board, where a card may go, Undo and archive.
+- [Act on an item](frontend/src/design/conventions/act-on-an-item.mdx): the one item menu through ⋯, right click and keys, the menu of the checked rows and where the browser's menu stays.
+- [Open an item from a list](frontend/src/design/conventions/open-item-from-list.mdx): how the item list opens, switches and closes the preview.
+- [Open and save a view](frontend/src/design/conventions/open-and-save-view.mdx): saved views as places and titles: opening, saving, managing and what stays when something changes elsewhere.
+- [Toolbar](frontend/src/design/conventions/toolbar.mdx): one compact toolbar on every list page, its fixed control order, the view settings cog and the one reset.
+- [Copy an item](frontend/src/design/conventions/copy-item.mdx): the formats of the TUI yank in the menu, the palette and the `y` chord.
+- [Draw a dependency](frontend/src/design/conventions/draw-dependency.mdx): blocker first, waiting item second, by key, click, tap or drag; refusals, Undo and the touch targets.
+- [Move a card](frontend/src/design/conventions/move-a-card.mdx): drag, keys and menu on the Board, where a card may go, Undo and archive.

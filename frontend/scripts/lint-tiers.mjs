@@ -1,4 +1,4 @@
-// `pnpm lint`, the tier rules of the atomic model (frontend-next/AGENTS.md, "Levels and placement"),
+// `pnpm lint`, the tier rules of the atomic model (frontend/AGENTS.md, "Levels and placement"),
 // a port of the tier-path, tier-boundary and no-raw-primitive rules of the atomic model plus lif's stricter ones.
 // The level of a component file is the first part of the title of its colocated story; a route in
 // src/routes/ is a Page by its path. FEK copies (README.md table) take no part.

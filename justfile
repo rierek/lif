@@ -93,22 +93,22 @@ test ARGS='./...':
 
 # Run the web UI unit tests, e.g. `just test-web src/lib/order.test.ts`
 test-web ARGS='':
-    mise exec -- pnpm -C frontend-next test {{ARGS}}
+    mise exec -- pnpm -C frontend test {{ARGS}}
 
 # Typecheck and lint the web UI
 check-web:
-    mise exec -- pnpm -C frontend-next typecheck
-    mise exec -- pnpm -C frontend-next lint
+    mise exec -- pnpm -C frontend typecheck
+    mise exec -- pnpm -C frontend lint
 
 # Run the CI steps of the web UI locally: codegen drift, typecheck, lint, unit and story tests, build, e2e, size, render guard
 verify-web:
-    mise exec -- pnpm -C frontend-next verify
-    mise exec -- pnpm -C frontend-next test:timing
-    mise exec -- pnpm -C frontend-next perf
+    mise exec -- pnpm -C frontend verify
+    mise exec -- pnpm -C frontend test:timing
+    mise exec -- pnpm -C frontend perf
 
 # Run the web UI end-to-end suite (desktop and phone), e.g. `just test-e2e /old-links.spec`
 test-e2e ARGS='':
-    mise exec -- pnpm -C frontend-next test:e2e {{ARGS}}
+    mise exec -- pnpm -C frontend test:e2e {{ARGS}}
 
 # Run the Go test suite under the race detector
 [unix]

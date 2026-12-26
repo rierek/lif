@@ -195,7 +195,7 @@ The UI uses the [Catppuccin](https://catppuccin.com) palette, the same as the CL
 - The choice is stored in `localStorage` under `lif-theme`, and the last dark flavour under `lif-dark-flavour`. A small script in the page applies both before the first paint, so a reload does not flash.
 - The accent is the mauve of the flavour, as in the CLI. Code blocks and the terminal follow the scheme and the flavour.
 
-The web UI keeps its copy of the tones in `frontend-next/src/styles/ctp-tones.css`; a test fails when it differs from the colour table of the CLI in `internal/ui/theme.go`.
+The web UI keeps its copy of the tones in `frontend/src/styles/ctp-tones.css`; a test fails when it differs from the colour table of the CLI in `internal/ui/theme.go`.
 
 ## Live updates
 

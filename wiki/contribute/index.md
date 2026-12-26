@@ -33,7 +33,7 @@ Then use `just`:
 | `just test-race` | Runs the Go tests with the race detector. |
 | `just test-web` | Runs the unit tests of the web UI. |
 | `just check-web` | Runs the type check and the lint of the web UI. |
-| `just test-e2e` | Runs the browser tests of the web UI. Once before: `pnpm exec playwright install chromium` in `frontend-next/`. |
+| `just test-e2e` | Runs the browser tests of the web UI. Once before: `pnpm exec playwright install chromium` in `frontend/`. |
 | `just verify-web` | Runs every check of the web UI, as CI does. |
 | `just docs-gen` | Generates the command reference pages. |
 | `just docs-build` | Generates the command pages and builds the docs site. |
@@ -58,7 +58,7 @@ TUI screenshots and GIFs are generated, not committed: `just doc-media` needs vh
 
 ### Maintain the Nix flake
 
-`flake.nix` pins hashes of the Go module set (`vendorHash`) and the pnpm dependency set (`pnpmDeps`). A change to `go.mod`, `go.sum` or `frontend-next/pnpm-lock.yaml` without a hash update breaks `nix profile install`.
+`flake.nix` pins hashes of the Go module set (`vendorHash`) and the pnpm dependency set (`pnpmDeps`). A change to `go.mod`, `go.sum` or `frontend/pnpm-lock.yaml` without a hash update breaks `nix profile install`.
 
 Run `just nix-hashes` after such a change, or `just nix-hashes 0.16.0` to also set `version` for an upcoming release. It builds the flake, writes each `got:` hash from a mismatch into `flake.nix` and repeats until the build passes. It first replaces both hashes with placeholders, so a cached build cannot hide a stale hash. It uses a local `nix` if present, otherwise a pinned version of the `nixos/nix` Docker image. Commit `flake.nix` with the lockfile change.
 

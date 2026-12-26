@@ -12,7 +12,7 @@
 # Written by scripts/go-licences.sh for the release archives
 /third_party_licences/
 /.docs.local
-# Embedded web UI (scripts/build-embed.mjs copies frontend-next/dist)
+# Embedded web UI (scripts/build-embed.mjs copies frontend/dist)
 /internal/web/dist/*
 !/internal/web/dist/.gitkeep
 /site/node_modules/

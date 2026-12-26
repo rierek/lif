@@ -11,8 +11,8 @@ on:
       - flake.lock
       - go.mod
       - go.sum
-      - frontend-next/package.json
-      - frontend-next/pnpm-lock.yaml
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
       - .github/workflows/nix.yml
       - scripts/go-licences.sh
       - scripts/licence-texts/**

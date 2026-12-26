@@ -1,4 +1,4 @@
-# frontend-next — agent rules
+# frontend — agent rules
 
 Read first: `../DESIGN.md` (design idea and rules), `README.md` (commands, FEK copies), the register `src/design/register.mdx` (Storybook `Register`).
 

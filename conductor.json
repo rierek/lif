@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "setup": "mise trust && mise install && cd frontend-next && pnpm install",
+    "setup": "mise trust && mise install && cd frontend && pnpm install",
     "run": "LIF_PORT=$CONDUCTOR_PORT VITE_PORT=$((CONDUCTOR_PORT + 1)) mise dev"
   }
 }

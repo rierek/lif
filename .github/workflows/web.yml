@@ -1,4 +1,4 @@
-# Quality gates of the web UI (frontend-next/). The release waits for them (release.yml).
+# Quality gates of the web UI (frontend/). The release waits for them (release.yml).
 # Locally: `just verify-web` runs the same steps.
 # The e2e, size and render steps start lif-serve, so a change to the Go code or the schema runs them too.
 
@@ -10,7 +10,7 @@ on:
     # concurrency group with the one release.yml calls, so one of the two would be cancelled.
     branches: ["**"]
     paths: &paths
-      - "frontend-next/**"
+      - "frontend/**"
       - "internal/**"
       - "cmd/**"
       - "pkg/**"
@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 60
     defaults:
       run:
-        working-directory: frontend-next
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v7
       # Go, Node and pnpm come from mise.toml (the pnpm version is pinned there and nowhere else).
@@ -55,7 +55,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ steps.pnpm-store.outputs.path }}
-          key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend-next/pnpm-lock.yaml') }}
+          key: pnpm-store-${{ runner.os }}-${{ hashFiles('frontend/pnpm-lock.yaml') }}
           restore-keys: pnpm-store-${{ runner.os }}-
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -82,5 +82,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: web-test-results
-          path: frontend-next/test-results/
+          path: frontend/test-results/
           if-no-files-found: ignore

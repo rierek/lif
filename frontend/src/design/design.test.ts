@@ -54,7 +54,7 @@ const sortOrder = storySortOrder(read(join(app, '.storybook', 'preview.tsx')));
 const areas = sortOrder.map((o) => o.area);
 
 it('reads the story areas from .storybook/preview.tsx', () => {
-  expect(areas, 'frontend-next/.storybook/preview.tsx: keep `storySort: { order: [...] }` a literal list of quoted areas').not.toEqual([]);
+  expect(areas, 'frontend/.storybook/preview.tsx: keep `storySort: { order: [...] }` a literal list of quoted areas').not.toEqual([]);
 });
 
 it('starts every story title and every MDX title with a story area', () => {
@@ -78,7 +78,7 @@ it('starts every story title and every MDX title with a story area', () => {
 // the merge base with the integration line, else as the first commit that added it wrote it).
 const baselinePath = join(src, 'design', 'design-baseline.json');
 const baseline: string[] = JSON.parse(read(baselinePath));
-const reference: string[] | null = baselineReference('frontend-next/src/design/design-baseline.json', app);
+const reference: string[] | null = baselineReference('frontend/src/design/design-baseline.json', app);
 
 it('keeps the docs baseline within its reference', (context) => {
   if (!reference) {
@@ -349,7 +349,7 @@ it('gives every convention its six sections in order, and a proof', () => {
     const specs = [...new Set(proof.match(/e2e\/[\w-]+\.spec\.ts/g) ?? [])];
     if (specs.length === 0) problems.push(`${name}: the Proof section names no spec. Name the e2e spec as \`e2e/<name>.spec.ts\`.`);
     for (const spec of specs) {
-      if (!existsSync(join(app, spec))) problems.push(`${name}: the Proof section names ${spec}, which does not exist in frontend-next/. Fix the path or write the spec.`);
+      if (!existsSync(join(app, spec))) problems.push(`${name}: the Proof section names ${spec}, which does not exist in frontend/. Fix the path or write the spec.`);
     }
   }
   fail(problems);
@@ -379,11 +379,11 @@ it('keeps only name and description in the DESIGN.md frontmatter', () => {
   const keys = [...front[1].matchAll(/^([\w-]+):/gm)].map((m) => m[1]).sort();
   expect(
     keys,
-    'DESIGN.md: the frontmatter holds only `name` and `description`. Token values live in frontend-next/src/styles/, not in the frontmatter.'
+    'DESIGN.md: the frontmatter holds only `name` and `description`. Token values live in frontend/src/styles/, not in the frontmatter.'
   ).toEqual(['description', 'name']);
 });
 
 it('keeps DESIGN.md and PRODUCT.md in the repository root', () => {
   const stray = ['DESIGN.md', 'PRODUCT.md'].filter((name) => existsSync(join(app, name)));
-  expect(stray, `frontend-next/${stray.join(', frontend-next/')}: move the file to the repository root; the design tools read it there.`).toEqual([]);
+  expect(stray, `frontend/${stray.join(', frontend/')}: move the file to the repository root; the design tools read it there.`).toEqual([]);
 });

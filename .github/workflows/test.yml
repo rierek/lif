@@ -64,7 +64,7 @@ jobs:
       - name: Install dependencies
         run: mise run deps
       - name: Install Playwright browsers
-        working-directory: frontend-next
+        working-directory: frontend
         run: pnpm exec playwright install chromium chromium-headless-shell
       - name: Lint
         run: just lint
@@ -74,7 +74,7 @@ jobs:
         run: just test
       # The web UI; web.yml runs all of its gates on Linux.
       - name: Codegen drift of the web UI
-        working-directory: frontend-next
+        working-directory: frontend
         run: pnpm codegen && git diff --exit-code -- src/graphql
       - name: Check web
         run: just check-web
@@ -83,7 +83,7 @@ jobs:
       # Only the specs that touch the system (processes, files, signals, clipboard, proxy): the whole desk
       # project would triple the time of this job, and Linux runs it.
       - name: Test e2e (system specs, desktop)
-        working-directory: frontend-next
+        working-directory: frontend
         timeout-minutes: 15
         run: >-
           node e2e/run.mjs --project=desk
@@ -94,5 +94,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: web-windows-test-results
-          path: frontend-next/test-results/
+          path: frontend/test-results/
           if-no-files-found: ignore

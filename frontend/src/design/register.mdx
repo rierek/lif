@@ -4,7 +4,7 @@ import { Meta } from '@storybook/addon-docs/blocks';
 
 # Register
 
-The register is the naming plan. The plan is committed before the code. It covers components (Layouts, Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here; the story exports are on the docs page of each component. The rules are in `frontend-next/AGENTS.md`.
+The register is the naming plan. The plan is committed before the code. It covers components (Layouts, Atoms, Molecules, Organisms), Lab pages with their guides, and token files. `pnpm test` fails on a `Layouts/`, `Atoms/`, `Molecules/` or `Organisms/` story whose register row lacks the story title or the planned file. Props live in the JSDoc of the component, not here; the story exports are on the docs page of each component. The rules are in `frontend/AGENTS.md`.
 
 ## Levels
 
@@ -18,11 +18,11 @@ The level of a component is the first part of its story title. A route in `src/r
 | 3    | Organism | a section of a view: molecules, layouts and data        | none: it only composes          |
 | 4    | Page     | a route in `src/routes/`: wiring of state to organisms  | none: it only composes          |
 
-A part imports only parts of its own rank or below. Names follow the UI catalogue named in `frontend-next/AGENTS.md`; a name that binds lif data starts with a domain noun (`ItemTable`). The name of a part is the second part of its story title.
+A part imports only parts of its own rank or below. Names follow the UI catalogue named in `frontend/AGENTS.md`; a name that binds lif data starts with a domain noun (`ItemTable`). The name of a part is the second part of its story title.
 
 ## Identity
 
-The `#` column holds the number of the pattern in the UI catalogue (`61` for Button), or `none` for a part the catalogue lacks. The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part has its own ID. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend-next/AGENTS.md`.
+The `#` column holds the number of the pattern in the UI catalogue (`61` for Button), or `none` for a part the catalogue lacks. The ID follows ADR-0009: `lif.<level>.<kebab-name>`. The ID stays on a rename and on a level change. A part merged into a wider part retires its ID; the wider part has its own ID. Status is draft, active, deprecated or retired; the rules for changing it are in `frontend/AGENTS.md`.
 
 A file is relative to `src/components/` unless it starts with `src/`.
 

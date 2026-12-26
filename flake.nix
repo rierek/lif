@@ -21,7 +21,7 @@
             pname = "lif-frontend";
             inherit version;
 
-            src = ./frontend-next;
+            src = ./frontend;
 
             pnpmDeps = (pkgs.fetchPnpmDeps.override { pnpm = pkgs.pnpm_10; }) {
               inherit (finalAttrs) pname version src;

@@ -22,11 +22,11 @@ run = "go mod download"
 
 [tasks."deps:frontend"]
 description = "Install web UI dependencies"
-dir = "frontend-next"
+dir = "frontend"
 run = "pnpm install"
 
 [tasks.codegen]
-run = ["go generate ./...", "cd frontend-next && pnpm codegen"]
+run = ["go generate ./...", "cd frontend && pnpm codegen"]
 
 [tasks."test:zsh"]
 description = "Assert the zsh pick widget mutates LBUFFER and forwards context"
@@ -39,7 +39,7 @@ run = "go test -count=1 ./..."
 
 [tasks."build:frontend"]
 description = "Build the web UI"
-dir = "frontend-next"
+dir = "frontend"
 depends = "codegen"
 run = "pnpm build"
 
@@ -106,14 +106,14 @@ echo "Push: git push && git push <remote> $NEW_VERSION (oder 'git tag -d $NEW_VE
 
 [tasks."test:e2e"]
 description = "Run the Playwright e2e tests of the web UI"
-dir = "frontend-next"
+dir = "frontend"
 run = "pnpm test:e2e"
 
 [tasks."dev:serve"]
 run = "mise watch lif-serve --restart"
 
 [tasks."dev:frontend"]
-dir = "frontend-next"
+dir = "frontend"
 run = '''
 {%- set vite_port = get_env(name="VITE_PORT", default="") %}{% if not vite_port %}{% set vite_port = "5173" %}{% endif -%}
 pnpm dev --port {{ vite_port }}

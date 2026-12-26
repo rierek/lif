@@ -32,7 +32,7 @@ The bug form asks whether you want to fix it. If you do, I add the label `contri
 ## Before you open a pull request
 
 - One concern per pull request.
-- `just test` passes; `just verify-web` too if you touched the web UI in `frontend-next/`.
+- `just test` passes; `just verify-web` too if you touched the web UI in `frontend/`.
 - Behavior changes come with a test that fails without them.
 - User-visible changes update `README.md` or the matching page under `wiki/`.
 - Commit titles follow Conventional Commits: `<type>(<scope>): <subject>`, for example `fix(cli): reject empty titles`.

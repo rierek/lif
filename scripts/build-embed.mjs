@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const src = join(root, 'frontend-next/dist');
+const src = join(root, 'frontend/dist');
 const dist = join(root, 'internal/web/dist');
 
 const missing = ['index.html', 'licences.txt'].filter((name) => !statSync(join(src, name), { throwIfNoEntry: false })?.size);

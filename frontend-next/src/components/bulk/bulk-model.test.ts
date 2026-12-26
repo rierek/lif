@@ -170,6 +170,14 @@ describe('outcomeOf', () => {
   });
 });
 
+describe('doneSentence of a removed parent', () => {
+  const under = (...parents: string[]) => parents.map((parentId) => ({ parentId }) as Row);
+  const sentence = (was: Row[]) => doneSentence('parent', '', was.length, (id) => (id === 'p' ? 'Plan' : id), was);
+  it('names the parent they all had, and none for several or for one without a title', () => {
+    expect([sentence(under('p', 'p')), sentence(under('p', 'q')), sentence(under('q', 'q'))]).toEqual(['Moved 2 items out of “Plan”.', 'Removed the parent of 2 items.', 'Removed the parent of 2 items.']);
+  });
+});
+
 describe('doneSentence', () => {
   it('names the field and the value; links are only counted', () => {
     const title = () => 'A title that is far too long to stand in one sentence of the bar';

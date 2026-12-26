@@ -71,7 +71,7 @@ export function BulkBar({ checked, onCheckedChange, rows: result, hidden = false
         // Only finished items go into the archive; the other checked rows stay as they are, and checked.
         (current) => bulkChanges(field === 'archived' ? current.filter(finished) : current, field, value, priority),
         undefined,
-        (count) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id)
+        (count, was) => doneSentence(field, value, count, (id) => liveStore.getSnapshot().rows.get(id)?.title ?? id, was)
       ),
     [run, priority, finished]
   );

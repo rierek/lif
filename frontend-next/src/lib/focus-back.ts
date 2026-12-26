@@ -10,6 +10,13 @@ function lost() {
   return !at || at === document.body || at.matches(SHEET) || at.closest('[role="dialog"][data-closed], [role="alertdialog"][data-closed]') !== null;
 }
 
+/** The focus on the page title, for where nothing else is left to take it. */
+export function focusTitle(): void {
+  const heading = document.querySelector<HTMLElement>('main h1');
+  if (heading) heading.tabIndex = -1;
+  heading?.focus();
+}
+
 /**
  * Call before the write, while `opener` is still in its sheet. `back` runs once the screen shows what the write did and moves the focus
  * only when it is lost: with `toButton` to the opener, or to the button of its name that the sheet drew anew for a row that came back;
@@ -28,12 +35,8 @@ export function focusReturn(opener: HTMLElement | null) {
       if (!lost()) return;
       const target = (toButton ? button() : undefined) ?? (drawer ? title() : undefined);
       if (target) target.focus();
-      else if (!focusList(id)) {
-        // A page without a list: its title.
-        const heading = document.querySelector<HTMLElement>('main h1');
-        if (heading) heading.tabIndex = -1;
-        heading?.focus();
-      }
+      // A page without a list: its title.
+      else if (!focusList(id)) focusTitle();
     });
   return { title, back, onBoard };
 }

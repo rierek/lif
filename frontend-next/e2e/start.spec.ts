@@ -353,6 +353,45 @@ test.describe('start: the server comes and goes', () => {
   });
 });
 
+test.describe('start: a list that did not load', () => {
+  test('"Try again" of "Ready to start" gives the focus it held to the first row', async ({ lif, app, page }) => {
+    await lif.create('Ready work', { type: 'task', status: 'todo' });
+    // The first question for the ready items gets an error, as a server that cannot read them would answer.
+    let refused = false;
+    await page.routeWebSocket(
+      () => true,
+      (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((raw) => {
+          const sent = JSON.parse(String(raw)) as { id?: string; type: string; payload?: { variables?: { filter?: { ready?: boolean } } } };
+          if (!refused && sent.type === 'subscribe' && sent.payload?.variables?.filter?.ready) {
+            refused = true;
+            ws.send(JSON.stringify({ id: sent.id, type: 'error', payload: [{ message: 'busy' }] }));
+          } else server.send(raw);
+        });
+        server.onMessage((raw) => ws.send(raw));
+      }
+    );
+    await app.goto('/start');
+    await section(page, 'Ready to start').getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(rowsOf(page, 'Ready to start')).toBeFocused();
+  });
+
+  test('the heading of the changes is "Latest changes" at once on a first visit, "Changed" on a later one', async ({ lif, app, page }) => {
+    await lif.create('Some work', { type: 'task', status: 'todo' });
+    // The name of the project never comes: the heading stands on what the browser holds.
+    await page.route('**/api/graphql', (route) => ((route.request().postData() ?? '').includes('query ProjectName') ? new Promise<void>(() => {}) : route.fallback()));
+    await app.goto('/start');
+    await expect(changed(page).getByRole('heading')).toHaveText('Latest changes');
+    await page.evaluate(() => {
+      const root = new URL(document.baseURI).pathname.replace(/\/$/, '') || '/';
+      localStorage.setItem(`lif.start:${root}:demo`, JSON.stringify({ base: null, last: { at: Date.now() - 3_600_000, rows: {} } }));
+    });
+    await page.reload();
+    await expect(changed(page).getByRole('heading')).toHaveText('Changed');
+  });
+});
+
 test.describe('start: first visit', () => {
   test('rows stay under the focus on the first visit too', async ({ lif, app, page }) => {
     for (let i = 1; i <= 6; i++) await lif.create(`Early ${i}`, { type: 'task', status: 'draft' });

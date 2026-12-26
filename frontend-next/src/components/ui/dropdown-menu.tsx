@@ -33,7 +33,8 @@ function DropdownMenuContent({ children, align = 'end', side }: { children: Reac
       <Menu.Positioner side={side} align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"
-          className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere', MENU_SURFACE)}
+          // Long labels wrap: the room above and below keeps one row's lines apart from the next's.
+          className={cn('max-h-(--available-height) max-w-[min(24rem,var(--available-width))] min-w-40 overflow-y-auto wrap-anywhere [&_[role=menuitem]]:py-1', MENU_SURFACE)}
         >
           {children}
         </Menu.Popup>

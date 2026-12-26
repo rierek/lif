@@ -591,6 +591,17 @@ describe('a write that is done while a later step failed', () => {
     expect(t.writer.view('x-1')).toEqual({ state: 'idle' });
   });
 
+  it('keeps the refusal of a change queued behind it', async () => {
+    const t = setup();
+    const done = t.writer.write('x-1', { title: 'new' });
+    void t.writer.write('x-1', { title: 'newer' });
+    t.answerInPart();
+    await vi.waitFor(() => expect(t.updateItem).toHaveBeenCalledTimes(2));
+    t.refuse();
+    await done;
+    expect(t.writer.view('x-1')).toEqual({ state: 'failed', message: 'refused' });
+  });
+
   it('rejects for a form that keeps its draft, with nothing left unsaved and the next write on the new etag', async () => {
     const t = setup();
     t.writer.edit('x-1', { title: 'new' });

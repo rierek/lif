@@ -27,9 +27,14 @@ test.describe('roadmap', () => {
     await expect(error).toContainText('The archived milestones could not be read.');
     await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
 
+    // The button leaves with its failure; one that comes again takes the focus, an answer gives it to the page title.
+    const again = error.getByRole('button', { name: 'Try again' });
+    await again.press('Enter');
+    await expect(again).toBeFocused();
     await page.unroute('**/api/graphql', refuseIds);
-    await error.getByRole('button', { name: 'Try again' }).click();
+    await again.press('Enter');
     await expect(page.getByTestId('roadmap-archived')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   });
 
   test('says that every milestone is archived, not that there is none', async ({ lif, app, page }) => {

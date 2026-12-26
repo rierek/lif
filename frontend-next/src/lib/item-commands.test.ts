@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Placement } from '@/graphql/writes/generated';
 import { archiveItems, fixItem, moveItem, movedOut, removeLinks, unarchiveItem } from './item-commands';
 import { holdUntilListed } from './held-back';
+import { writeItem } from './palette-write';
+import type * as PaletteWrite from './palette-write';
 import { commandsRunning, itemOffs } from './item-off';
 import type { Row } from './live-store';
 import { BatchError, ConflictError, NoAnswerError, PartialWriteError, type ItemChange } from './mutate';
@@ -12,6 +14,10 @@ vi.mock('./mutator', () => ({ mutator: { updateItems, placeItem } }));
 vi.mock('./client', () => ({ client: { query: () => ({ toPromise: state }) } }));
 vi.mock('./use-item-write', () => ({ itemWriter: { version, view: () => ({ state: 'idle' }), unsaved: () => false } }));
 vi.mock('./arrived', () => ({ arrived: async () => {}, departed: async () => {}, versioned }));
+vi.mock('./palette-write', async (load) => {
+  const real = await load<typeof PaletteWrite>();
+  return { ...real, writeItem: vi.fn(real.writeItem) };
+});
 
 const row = (id: string, title: string) => ({ id, title, etag: `${id}-v1` }) as Row;
 const alpha = row('a', 'Alpha');
@@ -283,6 +289,15 @@ it('holds an item until the list has the version its write left', async () => {
 it('quotes no ID as the title of a parent that does not exist', () => {
   expect(movedOut('Login', 'Auth', 'demo-a')).toBe('Moved “Login” out of “Auth”.');
   expect(movedOut('Login', 'demo-x8', 'demo-x8')).toBe('Removed the parent of “Login”.');
+});
+
+it('asks before the Undo of a parent change whether the item takes a write now', async () => {
+  store.clear();
+  store.set('p', row('p', 'Plan')).set('b', { ...beta, parentId: 'p' });
+  vi.mocked(writeItem).mockResolvedValueOnce({ before: beta, patch: { parent: '' }, version: 'b-v2' });
+  const said = await moveItem('b', { parent: null }, { statuses: [], priorities: [], types: [], defaultPriority: '' }, () => true);
+  itemOffs.set('b', 'Save or cancel the changes of the form first.');
+  expect((await said.undo!()).message).toBe('Nothing was undone. Save or cancel the changes of the form first.');
 });
 
 describe('a write that landed in part', () => {

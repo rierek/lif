@@ -10,6 +10,8 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
+import { focusTitle } from '@/lib/focus-back';
+import { useRetryFocus } from '@/lib/use-retry-focus';
 import { dialogOpen } from '@/lib/use-shortcuts';
 import { grouped, nextKey, type Link, type Problem } from '@/lib/problems';
 
@@ -69,12 +71,6 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     focusTitle();
   };
 
-  const focusTitle = () => {
-    const title = document.querySelector<HTMLElement>('main h1');
-    if (title) title.tabIndex = -1;
-    title?.focus();
-  };
-
   // The restored row comes with the next report, its button a moment later: looked for after every render until then.
   const wanted = useRef<{ key: string }>(undefined);
   useEffect(() => {
@@ -94,21 +90,8 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
     button.focus();
   });
 
-  // "Try again" goes with the failure it was for: after a press on it the focus goes to the first row, else to the page title. A
-  // report that clears the failure by itself moves nothing.
-  const retried = useRef(false);
-  const retry = () => {
-    retried.current = true;
-    onRetry();
-  };
-  useEffect(() => {
-    if (error !== undefined || !retried.current) return;
-    retried.current = false;
-    if (document.activeElement !== document.body) return;
-    const first = root.current?.querySelector<HTMLElement>('[data-problem] button:not(:disabled), [data-problem] a');
-    if (first) first.focus();
-    else focusTitle();
-  }, [error]);
+  // "Try again" asks for the report; its answer takes the failure away, so there is nothing else to wait for.
+  const again = useRetryFocus(onRetry, error !== undefined, false, () => root.current?.querySelector<HTMLElement>('[data-problem] button:not(:disabled), [data-problem] a'));
 
   const open = useRef(drawerOpen);
   useEffect(() => {
@@ -141,7 +124,7 @@ export function ProblemList({ problems, error, onRetry, nav, writesOff, offOf, s
   return (
     <Stack gap={4} ref={root} onClickCapture={remember}>
       {error !== undefined && (
-        <Alert appearance="banner" actions={<Button appearance="outline" onClick={retry}>Try again</Button>}>The check did not run.</Alert>
+        <Alert appearance="banner" actions={<Button ref={again.button} appearance="outline" onClick={again.press}>Try again</Button>}>The check did not run.</Alert>
       )}
       {/* A lost connection is said by the page (ConnectionNote); this line is for a server that refuses writes. */}
       {writesOff && writesOff !== WRITES_OFF.stale && <Text variant="description">{writesOff}</Text>}

@@ -15,6 +15,7 @@ import { buildModel, flatten, roadmapNames, type RoadmapRow } from '@/lib/roadma
 import { useFold } from '@/lib/use-fold';
 import { fetchEveryItemId } from '@/lib/item-ids';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
+import { useRetryFocus } from '@/lib/use-retry-focus';
 import type { Found } from '@/lib/use-find';
 import { useSnapshot } from '@/lib/use-items';
 import type { PageSettings } from '@/lib/view-url';
@@ -87,6 +88,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const archivedFilter = useMemo(() => (noLines ? { type: [names.line] } : undefined), [noLines, names.line]);
   const archived = useItemSearch(archivedFilter, fetchEveryItemId);
   const asked = archived.key === searchKey(archivedFilter);
+  const again = useRetryFocus(archived.retry, archived.error !== undefined, !asked);
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
@@ -102,7 +104,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
           <Stack gap={2} align="start" data-testid="roadmap-error">
             <Alert>The archived {names.line}s could not be read.</Alert>
             {archived.retry && (
-              <Button appearance="outline" onClick={archived.retry}>
+              <Button ref={again.button} appearance="outline" onClick={again.press}>
                 Try again
               </Button>
             )}

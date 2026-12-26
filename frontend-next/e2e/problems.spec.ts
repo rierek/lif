@@ -167,6 +167,20 @@ test.describe('problems page', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Problems' })).toBeFocused();
   });
 
+  test('long entries of a loop menu that wrap stand apart', async ({ lif, app, page }) => {
+    const long = (word: string) => `${word} of the export that carries every field and every attachment of every item along`;
+    put(lif, 'demo-a', { title: long('Writing'), blocked_by: '[demo-b]' });
+    put(lif, 'demo-b', { title: long('Testing'), blocked_by: '[demo-a]' });
+    await lif.waitCount(2);
+    await open(app);
+    await row(page, 'wait for each other').getByRole('button', { name: /^Remove a link/ }).click();
+    const entries = page.getByRole('menuitem');
+    await expect(entries).toHaveCount(2);
+    // Between the last line of one entry and the first of the next there is more room than between two lines of one.
+    const [first, second] = await entries.locator('span.grid').evaluateAll((texts) => texts.map((text) => text.getBoundingClientRect().toJSON() as DOMRect));
+    expect(second!.top - first!.bottom).toBeGreaterThanOrEqual(8);
+  });
+
   test('the next row takes the focus when the fixed one leaves', async ({ lif, app, page }) => {
     put(lif, 'demo-a', { title: 'Build', blocked_by: '[demo-x8]' });
     put(lif, 'demo-b', { title: 'Test', blocked_by: '[demo-x9]' });

@@ -210,6 +210,16 @@ test('a filter is pending from the call on, also while it waits for the debounce
   expect(store.getState().pending).toBe(false);
 });
 
+test('a text typed back leaves no debounce behind: a live update afterwards pends nothing', () => {
+  const { store } = makeStore();
+  store.setFilter({ search: 'a' });
+  last().sink.next(ids('x'));
+  store.setFilter({ search: 'ab' }, 200);
+  store.setFilter({ search: 'a' }, 200);
+  last().sink.next(ids('x', 'y'));
+  expect(store.getState()).toEqual({ ids: ['x', 'y'], error: undefined, pending: false });
+});
+
 test('an answer or a refusal of the text before leaves the one that waits for the debounce pending', () => {
   const { store } = makeStore();
   store.setFilter({ search: 'peir' });

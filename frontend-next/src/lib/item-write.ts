@@ -318,7 +318,8 @@ export function createItemWriter({ store, mutator, drafts = createDrafts(store) 
     }
     if (partial) {
       if (keepOnRefusal || dropOnFailure) refused = { error: partial };
-      else s.failure = partial;
+      // What a write queued behind it was refused with, or its conflict, is the newer news: the person's change is not saved.
+      else if (!s.conflicted) s.failure ??= partial;
     }
     s.again = false;
     s.idle?.splice(0).forEach((resume) => resume());

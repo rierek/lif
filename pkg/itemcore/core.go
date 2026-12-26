@@ -652,7 +652,7 @@ func (c *Core) walkStoreLocked() error {
 		id, _ := item.ParseFilename(filepath.Base(path))
 		if known := c.items[id]; known != nil && items[id] == nil {
 			items[id] = known
-			mainPaths[id], _ = filepath.Rel(c.root, path)
+			mainPaths[id], _ = itemPath(c.root, path)
 		}
 	}
 	c.forgetUnreadableLocked("", skipped...) // every other main file was read
@@ -687,6 +687,13 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 	c.setItemLocked(b.ID, b)
 	c.mainPaths[b.ID] = b.Path
 	return b.Clone(), nil
+}
+
+// itemPath is path below root in the form of Item.Path: with slashes on every
+// OS, like the paths git prints.
+func itemPath(root, path string) (string, error) {
+	rel, err := filepath.Rel(root, path)
+	return filepath.ToSlash(rel), err
 }
 
 // loadItem reads and parses a single item file of the main store.
@@ -1423,7 +1430,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	b.Path, b.Slug = storedItem.Path, storedItem.Slug
 	if linked {
 		// The worktree may have renamed its file or moved it into a folder.
-		b.Path, _ = filepath.Rel(c.worktreeItemsDir(wtPath), file)
+		b.Path, _ = itemPath(c.worktreeItemsDir(wtPath), file)
 		_, b.Slug = item.ParseFilename(filepath.Base(file))
 	}
 
@@ -1536,7 +1543,7 @@ func (c *Core) unreadable(path, worktree string, err error) error {
 	if worktree != "" {
 		root = c.worktreeItemsDir(worktree)
 	}
-	name, relErr := filepath.Rel(root, path)
+	name, relErr := itemPath(root, path)
 	if relErr != nil {
 		name = filepath.Base(path)
 	}
@@ -1714,10 +1721,10 @@ func conflict(ifMatch, read, current string) *ETagMismatchError {
 // ifMatch and prev, the item as the caller read it, must both name what backs
 // the item. A refusal refreshes and publishes as that of Update does.
 func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
+	// Deferred first, so it runs after the unlock.
 	var events []ItemEvent
 	defer func() { c.fanOut(events) }()
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	stored, ok := c.items[prev.ID]
 	if !ok {
@@ -1759,7 +1766,7 @@ func (c *Core) checkSave(b *item.Item) error {
 func (c *Core) saveToDisk(b *item.Item) error {
 	if b.Path != "" {
 		if file := c.findMainItemFile(b.ID); file != "" {
-			rel, err := filepath.Rel(c.root, file)
+			rel, err := itemPath(c.root, file)
 			if err != nil {
 				return err
 			}

@@ -131,8 +131,11 @@ func (c *Core) editLinksLocked(id string, inMain, inWorktree func(*item.Item) bo
 	var current *item.Item // the file the store shows, as written
 	var mainErr, worktreeErr error
 	if inMain != nil {
+		rel, known := c.mainPaths[id]
 		if path := c.findMainItemFile(id); path != "" {
 			current, mainErr = c.editFileLocked(path, c.root, inMain, c.saveToDisk)
+		} else if known {
+			c.mainPaths[id] = rel // the watcher needs it to drop the item
 		}
 	}
 	if wt != "" {

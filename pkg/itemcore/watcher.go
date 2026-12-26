@@ -436,7 +436,7 @@ func (c *Core) takeOverLocked(id string, files []string) ([]ItemEvent, bool) {
 		}
 	}
 	for _, path := range slices.Backward(files) {
-		if rel, err := filepath.Rel(c.root, path); err == nil && exists(path) {
+		if rel, err := itemPath(c.root, path); err == nil && exists(path) {
 			c.mainPaths[id] = rel // so that removing that file removes the item
 			return nil, true
 		}

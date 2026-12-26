@@ -315,3 +315,29 @@ func TestDeleteOfItemRenamedInWorktree(t *testing.T) {
 		t.Errorf("file in the trash:\n%s", got)
 	}
 }
+
+// The check before a write notices a removed worktree as the write does: the
+// refusal leaves main's state in memory, so the next try goes through.
+func TestCheckIfMatchDropsARemovedWorktree(t *testing.T) {
+	core, _, wt, _ := removalStore(t)
+	held, err := core.Get("aa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(wt); err != nil {
+		t.Fatal(err)
+	}
+
+	var mismatch *ETagMismatchError
+	if err := core.CheckIfMatch(held, held.ETag()); !errors.As(err, &mismatch) {
+		t.Errorf("CheckIfMatch() with the worktree's etag = %v, want a conflict", err)
+	}
+	assertMainState(t, core, "aa")
+	now, err := core.Get("aa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := core.CheckIfMatch(now, now.ETag()); err != nil {
+		t.Errorf("CheckIfMatch() of main's state = %v", err)
+	}
+}

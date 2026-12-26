@@ -646,11 +646,10 @@ func (c *Core) parseItemFile(r io.Reader, path, root string) (*item.Item, error)
 	}
 
 	// Set metadata from path (relative to the root, not the worktree)
-	relPath, err := filepath.Rel(root, path)
+	b.Path, err = itemPath(root, path)
 	if err != nil {
 		return nil, err
 	}
-	b.Path = filepath.ToSlash(relPath)
 
 	// Extract ID and slug from filename
 	filename := filepath.Base(path)

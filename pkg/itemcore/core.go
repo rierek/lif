@@ -4,6 +4,7 @@ package itemcore
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -375,13 +376,7 @@ func (c *Core) ReloadItem(id string) error {
 	defer c.mu.Unlock()
 
 	if stored, ok := c.items[id]; ok && c.worktreeLinks[id] != "" {
-		// A linked item lives in the worktree; without a file there, what
-		// memory holds stays.
-		path := c.backingFileLocked(stored)
-		if b, err := c.loadItemFrom(path, filepath.Dir(path)); err == nil && b.ID == id {
-			c.setItemLocked(id, b)
-			c.dirty[id] = true
-		}
+		c.refreshLocked(stored)
 		return nil
 	}
 	if c.dirty[id] {
@@ -867,8 +862,7 @@ func (c *Core) ItemsForWorktree(worktreePath string) []string {
 // SaveDirty persists all dirty items to disk and clears their dirty flags.
 // Returns the number of items saved.
 func (c *Core) SaveDirty() (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	saved := 0
 	for id := range c.dirty {
@@ -892,8 +886,7 @@ func (c *Core) SaveDirty() (int, error) {
 
 // SaveItem persists a specific dirty item to disk and clears its dirty flag.
 func (c *Core) SaveItem(id string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	if !c.dirty[id] {
 		return nil // Not dirty, nothing to do
@@ -1147,7 +1140,10 @@ var itemLockTimeout = 10 * time.Second
 // process respects, so of two simultaneous updates with the same etag only
 // one succeeds. An update without ifMatch checks and locks against the etag b
 // was read with, so a copy that another write has since replaced fails with an
-// ETagMismatchError with Implicit set instead of undoing that write.
+// ETagMismatchError with Implicit set instead of undoing that write. With an
+// ifMatch the copy must be of that state too. For an item linked to a worktree
+// all of this is measured against the file in the worktree. A refused write
+// reads the backing file again, so that the next Get gives its state.
 // By default, persists to disk. Use WithPersist(false) to only update runtime state.
 func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error {
 	o := defaultUpdateOptions()
@@ -1155,13 +1151,16 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		opt(&o)
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	// Verify item exists in memory
 	storedItem, ok := c.items[b.ID]
 	if !ok {
 		return ErrNotFound
+	}
+	refuse := func(mismatch *ETagMismatchError) error {
+		c.refreshLocked(storedItem)
+		return mismatch
 	}
 
 	// Validate etag if provided or required
@@ -1177,44 +1176,51 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		wtPath = c.worktreeLinks[b.ID]
 	}
 
-	// The in-process lock does not stop another lif process from writing
-	// between the etag check and the write below, so an --if-match write to the
-	// main store also holds an exclusive lock on the item file from before the
-	// etag is read until Update returns.
-	//
-	// A write without any etag takes the one b was read with and checks it the
-	// same way, so a write based on a copy that another write, of this or
-	// another process, has since replaced fails instead of silently undoing it
-	// (see ETagMismatchError.Implicit). An item that was never read from the
-	// store has no etag of its own and takes the stored one. A linked item is
-	// compared with the file in its worktree, a runtime-only one with the
-	// stored item, the only state it has.
-	implicit := false
-	if ifMatch == nil || *ifMatch == "" {
-		etag := b.ReadETag()
-		if etag == "" {
-			etag = storedItem.ETag()
-		}
-		if o.persist && wtPath == "" && storedItem.Path != "" && !c.dirty[b.ID] {
-			ifMatch, implicit = &etag, true
-		} else {
-			current := storedItem.ETag()
-			// A path given by the caller is a target, not the state b was read from.
-			if o.worktreePath == "" && wtPath != "" {
-				if onDisk, err := etagOfFile(c.backingFileLocked(storedItem)); err == nil {
-					current = onDisk
-				}
-			}
-			if etag != current {
-				return &ETagMismatchError{Provided: etag, Current: current, Implicit: true}
-			}
-		}
+	// A linked item lives in its worktree: that file is what an etag is compared
+	// with and what the lock guards, not the main store's and not what memory
+	// holds, which can be behind it.
+	linked := o.worktreePath == "" && wtPath != ""
+
+	// ifMatch names the state the caller means, read the state b was built on.
+	// Both must be what backs the item, so that neither a write of another
+	// process nor a change built on an outdated copy is lost without an error.
+	// An item that was never read from the store has no etag of its own: without
+	// an If-Match it takes the stored one. Under a worktree path given by the
+	// caller b is no copy of the file it goes to.
+	expected := ""
+	if ifMatch != nil {
+		expected = *ifMatch
 	}
-	wantsETagFromDisk := ifMatch != nil && *ifMatch != ""
+	implicit := expected == ""
+	read := b.ReadETag()
+	switch {
+	case implicit && read == "":
+		read = storedItem.ETag()
+	case !implicit && o.worktreePath != "":
+		read = ""
+	}
+
+	// The file that backs the item, "" for a runtime-only one.
+	file := ""
+	switch {
+	case linked:
+		file = c.backingFileLocked(storedItem)
+	case storedItem.Path != "" && !c.dirty[b.ID]:
+		file = filepath.Join(c.root, storedItem.Path)
+	}
+
+	// The in-process lock does not stop another lif process from writing
+	// between the etag check and the write below, so a write to the main store
+	// or a linked worktree also holds an exclusive lock on the item file from
+	// before the etag is read until Update returns.
 	var lock *filelock.Lock
-	if wantsETagFromDisk && o.persist && wtPath == "" && storedItem.Path != "" {
+	if linked || o.persist && wtPath == "" && storedItem.Path != "" && (!implicit || !c.dirty[b.ID]) {
+		path := file
+		if path == "" {
+			path = filepath.Join(c.root, storedItem.Path)
+		}
 		err := fsretry.Do(func() (err error) {
-			lock, err = filelock.Acquire(filepath.Join(c.root, storedItem.Path), itemLockTimeout)
+			lock, err = filelock.Acquire(path, itemLockTimeout)
 			return err
 		})
 		switch {
@@ -1224,8 +1230,13 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 			// The file the etag names is gone: another process renamed it (a
 			// title change does, once the file is written), moved or deleted it
 			// since this one read the store. The etag cannot match, and a write
-			// would put the old file name back next to the new one.
-			return &ETagMismatchError{Provided: *ifMatch, Implicit: implicit}
+			// would put the old file name back next to the new one. A linked
+			// item without any file left has nothing to retry on.
+			if linked {
+				_, statErr := os.Stat(c.backingFileLocked(storedItem))
+				implicit = implicit && statErr == nil
+			}
+			return refuse(&ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit})
 		case errors.Is(err, filelock.ErrTimeout):
 			return fmt.Errorf("item %s is locked by another process (waited %s): %w", b.ID, itemLockTimeout, err)
 		default:
@@ -1233,60 +1244,44 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		}
 	}
 
-	// The main-store file backs both checks below: the etag If-Match is
-	// validated against, and the previous status the field policy is measured
-	// from. On the common path — a write to main — both want the same bytes, so
+	// The backing file serves both checks below: the etag, and the previous
+	// status the field policy is measured from. Both want the same bytes, so
 	// read them once. Read them here rather than before taking the lock: a read
 	// outside the lock leaves a window in which another writer replaces the
 	// file, which would turn a stale If-Match into a silent accept — the exact
 	// lost update the etag exists to prevent.
 	//
-	// The If-Match etag always comes from the main store, worktree write or
-	// not; the status policy measures against whichever file is being written,
-	// so under a worktree path it keeps reading the worktree copy below.
-	var mainContent []byte
-	var haveMainContent bool
-	readsMainFile := storedItem.Path != "" && !c.dirty[b.ID]
-	wantsStatusFromDisk := wtPath == "" && len(c.requiredFieldsFor(b.Status)) > 0
-	if readsMainFile && (wantsETagFromDisk || wantsStatusFromDisk) {
-		mainPath := filepath.Join(c.root, storedItem.Path)
+	// Under a worktree path given by the caller, the etag comes from the main
+	// store and the status policy measures against the worktree copy below.
+	var content []byte
+	var haveContent bool
+	if file != "" {
 		if lock != nil {
 			// Read through the lock: it also says whether the name still
 			// leads to the file it guards. A writer that waited may find that
 			// the one that went first renamed or replaced the file.
-			content, err := lock.ReadFile(mainPath)
+			data, err := lock.ReadFile(file)
 			if os.IsNotExist(err) || errors.Is(err, filelock.ErrReplaced) {
-				return &ETagMismatchError{Provided: *ifMatch, Implicit: implicit}
+				return refuse(&ETagMismatchError{Provided: cmp.Or(expected, read), Implicit: implicit})
 			}
 			if err != nil {
 				return fmt.Errorf("reading item %s: %w", b.ID, err)
 			}
-			mainContent, haveMainContent = content, true
-		} else if content, err := os.ReadFile(mainPath); err == nil {
-			mainContent, haveMainContent = content, true
+			content, haveContent = data, true
+		} else if data, err := os.ReadFile(file); err == nil {
+			content, haveContent = data, true
 		}
 	}
 
-	if wantsETagFromDisk {
-		// storedItem is the pre-update stored copy: Get()/Create()/Update() now
-		// clone on both ingress and egress, so the caller's mutations on b never
-		// land in c.items[id] until the setItemLocked call below. storedItem.ETag()
-		// therefore already describes the state being replaced — the definition
-		// If-Match is checked against — without needing to re-read the file,
-		// except where mainContent was read above for a different reason.
-		currentETag := storedItem.ETag()
-		if haveMainContent {
-			// Same definition item.ETag uses.
-			currentETag = item.ETagOf(mainContent)
-		}
-
-		if currentETag != *ifMatch {
-			return &ETagMismatchError{
-				Provided: *ifMatch,
-				Current:  currentETag,
-				Implicit: implicit,
-			}
-		}
+	// Without the file, the stored copy describes the state being replaced:
+	// Get, Create and Update clone on both ingress and egress, so the caller's
+	// changes to b never reach it before setItemLocked below.
+	current := storedItem.ETag()
+	if haveContent {
+		current = item.ETagOf(content) // the same definition item.ETag uses
+	}
+	if err := conflict(expected, read, current); err != nil {
+		return refuse(err)
 	}
 
 	applyExtraOptions(b, o.extraSet, o.extraUnset)
@@ -1294,8 +1289,8 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	if fields := c.requiredFieldsFor(b.Status); len(fields) > 0 {
 		var prev string
 		var ok bool
-		if haveMainContent && wtPath == "" {
-			prev, ok = statusOfContent(mainContent)
+		if haveContent && (linked || wtPath == "") {
+			prev, ok = statusOfContent(content)
 		} else {
 			prev, ok = c.statusOnDisk(storedItem.Path, wtPath)
 		}
@@ -1309,6 +1304,13 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	// Where the item lives is the store's to say: a rename or an archive since b
 	// was read moved the file and kept its bytes, so the etag still matches.
 	b.Path, b.Slug = storedItem.Path, storedItem.Slug
+	if linked {
+		// The worktree may have renamed its file or moved it into a folder.
+		if rel, err := filepath.Rel(c.worktreeItemsDir(wtPath), file); err == nil {
+			b.Path = filepath.ToSlash(rel)
+		}
+		_, b.Slug = item.ParseFilename(filepath.Base(file))
+	}
 
 	// Update timestamp
 	now := time.Now().UTC().Truncate(time.Second)
@@ -1351,12 +1353,43 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	return nil
 }
 
+// refreshLocked brings memory up to the file that backs stored, which a refused
+// write found it to differ from. Without a readable file memory stays. It sends
+// no event: that comes from the file watcher, with the write that put the two
+// apart. A whole reload of the store can put them apart without one; then
+// subscribers learn the state with the next change.
+func (c *Core) refreshLocked(stored *item.Item) {
+	path := c.backingFileLocked(stored)
+	if path == "" {
+		return
+	}
+	wt, root := c.worktreeLinks[stored.ID], c.root
+	if wt != "" {
+		root = c.worktreeItemsDir(wt)
+	}
+	b, err := c.loadItemFrom(path, root)
+	if err != nil || b.ID != stored.ID || b.ETag() == stored.ETag() && b.Path == stored.Path {
+		return
+	}
+	c.setItemLocked(b.ID, b)
+	if wt != "" {
+		c.dirty[b.ID] = true
+	} else {
+		c.mainPaths[b.ID] = b.Path
+	}
+	if c.searchIndex != nil {
+		if err := c.searchIndex.IndexItem(b); err != nil {
+			c.logWarn("failed to update item %s in search index: %v", b.ID, err)
+		}
+	}
+}
+
 // backingFileLocked is the file that holds the state of stored: the copy in its
 // worktree for a linked item, the main-store file otherwise, "" for a
 // runtime-only item.
 func (c *Core) backingFileLocked(stored *item.Item) string {
 	if wt := c.worktreeLinks[stored.ID]; wt != "" {
-		return filepath.Join(c.worktreeItemsDir(wt), item.BuildFilename(stored.ID, stored.Slug))
+		return worktreeFile(c.worktreeItemsDir(wt), stored.ID, stored.Slug)
 	}
 	if c.dirty[stored.ID] || stored.Path == "" {
 		return ""
@@ -1364,8 +1397,31 @@ func (c *Core) backingFileLocked(stored *item.Item) string {
 	return filepath.Join(c.root, stored.Path)
 }
 
+// mainPathLocked is the path of the item's file in the main store. The Path of a
+// linked item is that of its worktree file, which can have another name.
+func (c *Core) mainPathLocked(stored *item.Item) string {
+	return cmp.Or(c.mainPaths[stored.ID], stored.Path)
+}
+
+// worktreeFile is the file of an item in the worktree store dir: the one of its
+// name, else the one the worktree renamed or moved into a folder, found by ID,
+// else the name a new file gets.
+func worktreeFile(dir, id, slug string) string {
+	path := filepath.Join(dir, item.BuildFilename(id, slug))
+	if _, err := os.Stat(path); err != nil {
+		if other := worktreeItemFile(dir, id); other != "" {
+			return other
+		}
+	}
+	return path
+}
+
 func etagOfFile(path string) (string, error) {
-	content, err := os.ReadFile(path)
+	var content []byte
+	err := fsretry.Do(func() (err error) {
+		content, err = os.ReadFile(path)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
@@ -1390,6 +1446,45 @@ func (c *Core) WrittenElsewhere(b *item.Item) bool {
 	}
 	current, err := etagOfFile(path)
 	return err != nil || current != b.ETag() && current != c.written[b.ID]
+}
+
+// conflict is the refusal of a write against current, the etag of what backs
+// the item: nil when the If-Match of the caller, if any, and the copy the
+// change was built on, if it has an etag, both name that state.
+func conflict(ifMatch, read, current string) *ETagMismatchError {
+	switch {
+	case ifMatch != "" && ifMatch != current:
+		return &ETagMismatchError{Provided: ifMatch, Current: current}
+	case read != "" && read != current:
+		// The copy is behind the file; only a write without If-Match is retried.
+		return &ETagMismatchError{Provided: read, Current: current, Implicit: ifMatch == ""}
+	}
+	return nil
+}
+
+// CheckIfMatch is the comparison Update makes, for a check before a write:
+// ifMatch and prev, the item as the caller read it, must both name what backs
+// the item. A refusal reads the backing file again, as that of Update does.
+func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
+	defer c.lockForWrite()()
+
+	stored, ok := c.items[prev.ID]
+	if !ok {
+		return ErrNotFound
+	}
+	current := stored.ETag()
+	if path := c.backingFileLocked(stored); path != "" {
+		var err error
+		// "" for a file that is gone
+		if current, err = etagOfFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("reading item %s: %w", prev.ID, err)
+		}
+	}
+	if err := conflict(ifMatch, prev.ReadETag(), current); err != nil {
+		c.refreshLocked(stored)
+		return err
+	}
+	return nil
 }
 
 // saveToDisk writes an item to the filesystem.
@@ -1435,8 +1530,7 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 		return fmt.Errorf("creating worktree items dir: %w", err)
 	}
 
-	filename := item.BuildFilename(b.ID, b.Slug)
-	path := filepath.Join(itemsDir, filename)
+	path := worktreeFile(itemsDir, b.ID, b.Slug)
 
 	content, err := b.Render()
 	if err != nil {
@@ -1455,17 +1549,15 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 // Delete removes an item by ID. A short ID resolves under any allowed prefix
 // (lif.prefix or lif.extra_prefixes).
 func (c *Core) Delete(id string) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	targetID, err := c.resolveIDLocked(id)
 	if err != nil {
 		return err
 	}
-	targetItem := c.items[targetID]
 
 	// Remove from disk
-	path := filepath.Join(c.root, targetItem.Path)
+	path := filepath.Join(c.root, c.mainPathLocked(c.items[targetID]))
 	if err := os.Remove(path); err != nil {
 		return err
 	}
@@ -1481,6 +1573,8 @@ func (c *Core) Delete(id string) error {
 	// Remove from in-memory map
 	c.removeItemLocked(targetID)
 	delete(c.mainPaths, targetID)
+	delete(c.worktreeLinks, targetID)
+	delete(c.dirty, targetID)
 
 	// Update search index if active (best-effort, don't fail delete).
 	if c.searchIndex != nil {
@@ -1505,7 +1599,8 @@ func (c *Core) Archive(id string) error {
 	}
 
 	// Check if already archived
-	if c.isArchivedPath(targetItem.Path) {
+	mainPath := c.mainPathLocked(targetItem)
+	if c.isArchivedPath(mainPath) {
 		c.mu.Unlock()
 		return nil // Already archived, nothing to do
 	}
@@ -1518,8 +1613,8 @@ func (c *Core) Archive(id string) error {
 	}
 
 	// Move the file
-	oldPath := filepath.Join(c.root, targetItem.Path)
-	newRelPath := ArchiveDir + "/" + filepath.Base(targetItem.Path)
+	oldPath := filepath.Join(c.root, mainPath)
+	newRelPath := ArchiveDir + "/" + filepath.Base(mainPath)
 	newPath := filepath.Join(c.root, newRelPath)
 
 	if err := os.Rename(oldPath, newPath); err != nil {

@@ -236,9 +236,11 @@ func (r *mutationResolver) RemoveWorktree(ctx context.Context, id string) (bool,
 
 	// Stop using the worktree before removing it
 	worktrees, _ := r.WorktreeMgr.List()
+	var path string
 	for _, wt := range worktrees {
 		if wt.ID == id {
-			r.Core.UnwatchWorktreeItems(wt.Path)
+			path = wt.Path
+			r.Core.UnwatchWorktreeItems(path)
 			// Close the worktree's shell and run command before removing it:
 			// Windows cannot delete a directory that a process is using.
 			if r.TerminalMgr != nil {
@@ -250,6 +252,12 @@ func (r *mutationResolver) RemoveWorktree(ctx context.Context, id string) (bool,
 	}
 
 	if err := r.WorktreeMgr.Remove(id); err != nil {
+		// The worktree stays (locked, for one): watch it again.
+		if path != "" {
+			if watchErr := r.Core.WatchWorktreeItems(path); watchErr != nil {
+				log.Printf("[worktree] warning: failed to watch worktree items: %v", watchErr)
+			}
+		}
 		return false, err
 	}
 

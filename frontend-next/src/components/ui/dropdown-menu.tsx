@@ -1,5 +1,5 @@
 import { Menu } from '@base-ui/react/menu';
-import { Check, ChevronRight } from 'lucide-react';
+import { Check, ChevronRight, Minus } from 'lucide-react';
 import { useId, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
@@ -167,6 +167,7 @@ function DropdownMenuSub({ glyph, label, detail, disabled, children }: { glyph?:
 function DropdownMenuCheckboxItem({
   children,
   checked,
+  mixed = false,
   onCheckedChange,
   disabled,
   description,
@@ -175,6 +176,8 @@ function DropdownMenuCheckboxItem({
   children: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
+  /** Part of what the item covers is checked, as on an "All" item: a dash, read as mixed; a press checks all. */
+  mixed?: boolean;
   /** The setting cannot change now (the last shown column stays); the label recedes by colour. */
   disabled?: boolean;
   /** What the setting does, a line under its name; it is the description of the item. */
@@ -187,6 +190,7 @@ function DropdownMenuCheckboxItem({
     <Menu.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
       checked={checked}
+      aria-checked={mixed ? 'mixed' : checked}
       onCheckedChange={(next) => onCheckedChange(next)}
       disabled={disabled}
       closeOnClick={false}
@@ -194,8 +198,8 @@ function DropdownMenuCheckboxItem({
       aria-describedby={(description ?? detail) === undefined ? undefined : id}
       className={cn(MENU_ROW, description !== undefined && 'py-1')}
     >
-      <span aria-hidden className={cn(CHECKBOX_BOX, checked && CHECKBOX_BOX_ON, disabled && 'border-border text-text-faint')}>
-        {checked && <Icon glyph={Check} size="small" />}
+      <span aria-hidden className={cn(CHECKBOX_BOX, (checked || mixed) && CHECKBOX_BOX_ON, disabled && 'border-border text-text-faint')}>
+        {(checked || mixed) && <Icon glyph={mixed ? Minus : Check} size="small" />}
       </span>
       <ItemText off={disabled === true} reason={description} reasonId={id}>
         {children}

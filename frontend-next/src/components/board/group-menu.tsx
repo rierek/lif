@@ -1,17 +1,11 @@
 import { ChevronDown, Rows3 } from 'lucide-react';
+import { useMenuTrigger } from '@/components/data-table/menu-trigger';
 import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu';
 import { Icon } from '@/components/ui/icon';
 import type { LaneOption } from '@/lib/board';
+
+// The menu loads on the first focus, hover or press of the button, as the view menu beside it: the button shows at once.
+const loadPopup = () => import('./group-menu-popup');
 
 /** The longest name of a group the button shows whole. */
 const LONGEST = 12;
@@ -27,7 +21,7 @@ export interface GroupMenuProps {
   lanes?: { options: readonly LaneOption[]; picked: readonly string[] };
   /** Called with the picked lanes; empty: all lanes. */
   onPick: (picked: string[]) => void;
-  /** A phone: the icon alone, named by the text. */
+  /** A phone: the icon and a chevron, named by the text. */
   phone?: boolean;
 }
 
@@ -36,49 +30,25 @@ export interface GroupMenuProps {
  * one; taking the last pick away shows all again.
  */
 export function GroupMenu({ group, options, onGroup, lanes, onPick, phone = false }: GroupMenuProps) {
-  const label = options.find((option) => option.value === group)?.label ?? 'None';
-  const picked = lanes?.picked ?? [];
-  const count = lanes && picked.length > 0 ? `, ${picked.length} of ${lanes.options.length}` : '';
+  const { mod, props, popup } = useMenuTrigger(loadPopup);
+  // Before the board has said what it can be grouped by, the value itself names the group.
+  const label = options.length ? (options.find((option) => option.value === group)?.label ?? 'None') : group.charAt(0).toUpperCase() + group.slice(1) || 'None';
+  const count = lanes && lanes.picked.length > 0 ? `, ${lanes.picked.length} of ${lanes.options.length}` : '';
   const name = `Group: ${label}${count}`;
   const cut = label.length > LONGEST;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          phone ? (
-            <Button icon={Rows3} label={name} className="data-popup-open:bg-inset" />
-          ) : (
-            <Button label={cut ? name : undefined} className="data-popup-open:bg-inset">
-              {cut ? `Group: ${label.slice(0, LONGEST)}…${count}` : name}
-              <Icon glyph={ChevronDown} size="small" />
-            </Button>
-          )
-        }
-      />
-      <DropdownMenuContent>
-        <DropdownMenuRadioGroup label="Group by" value={group} onValueChange={onGroup}>
-          {options.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              {option.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-        {lanes && (
-          <>
-            <DropdownMenuSeparator />
-            <DropdownMenuGroup label="Lanes">
-              <DropdownMenuCheckboxItem checked={picked.length === 0} onCheckedChange={() => onPick([])}>
-                All lanes
-              </DropdownMenuCheckboxItem>
-              {lanes.options.map((lane) => (
-                <DropdownMenuCheckboxItem key={lane.key} checked={picked.includes(lane.key)} onCheckedChange={(on) => onPick(on ? [...picked, lane.key] : picked.filter((each) => each !== lane.key))}>
-                  {`${lane.label} (${lane.count})`}
-                </DropdownMenuCheckboxItem>
-              ))}
-            </DropdownMenuGroup>
-          </>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      {phone ? (
+        <Button icon={Rows3} label={name} className="min-w-(--control-height) gap-0.5 px-1 data-popup-open:bg-inset" {...props}>
+          <Icon glyph={ChevronDown} size="small" />
+        </Button>
+      ) : (
+        <Button label={cut ? name : undefined} className="data-popup-open:bg-inset" {...props}>
+          {cut ? `Group: ${label.slice(0, LONGEST)}…${count}` : name}
+          <Icon glyph={ChevronDown} size="small" />
+        </Button>
+      )}
+      {mod && <mod.GroupMenuPopup popup={popup} group={group} options={options} onGroup={onGroup} lanes={lanes} onPick={onPick} />}
+    </>
   );
 }

@@ -65,7 +65,7 @@ export const varLongName: Story = {
   }
 };
 
-/** On a phone the icon carries the name. */
+/** On a phone the icon carries the name; the chevron says it opens a menu. */
 export const varPhone: Story = {
   args: { phone: true },
   globals: { viewport: { value: 'phone' } },

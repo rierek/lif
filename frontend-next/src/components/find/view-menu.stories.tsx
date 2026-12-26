@@ -73,7 +73,7 @@ export const varArchive: Story = {
 
 /** "2 of 3 columns" beside the view button opens the checks directly. */
 export const varHidden: Story = {
-  args: { text: '2 of 3 columns' },
+  args: { count: true },
   play: async ({ canvasElement }) => {
     await open(canvasElement, '2 of 3 columns');
     await expect(screen.getByRole('menuitemcheckbox', { name: boardStatus.todo })).not.toBeChecked();

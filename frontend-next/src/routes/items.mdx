@@ -67,7 +67,7 @@ flowchart LR
   StartView["StartView (Page)"]
   StartView --> Items
   ViewMenu["ViewMenu (Molecule)"]
-  ViewMenu --> Items
+  ViewMenu -->|"count=true"| Items
   WavesView["WavesView (Page)"]
   WavesView --> Items
   classDef self stroke-width:3px

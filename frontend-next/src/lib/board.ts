@@ -1,8 +1,7 @@
 // The pure part of the Board view: which cards stand in which column and lane, in what order, which of them are drawn, where the
 // keys go, where a card may move and how it is named. It loads with the board (`routes/board-view.tsx`), never with the first page.
-import { checkedOf } from '@/components/data-view-toolbar/data-view-toolbar-model';
 import type { FacetChoice } from '@/components/data-view/data-view';
-import { statusColumnsOf } from '@/lib/column-order';
+import { statusColumnsOf, statusShown } from '@/lib/column-order';
 import { CloseVerb } from '@/graphql/generated';
 import { allowed } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
@@ -206,8 +205,8 @@ export function buildBoard(all: ReadonlyMap<string, Row>, found: readonly Row[],
   const group = groupingOf(settings.group, workflow);
   const hiddenColumns = new Set(settings.hiddenColumns);
   const ordered = statusColumnsOf(workflow, all.values(), settings.statusOrder ?? []).statuses;
-  const passes = new Set(checkedOf(settings.statusFilter, ordered.map((status) => status.name)));
-  const statuses = ordered.filter((status) => !hiddenColumns.has(status.name) && passes.has(status.name));
+  const { shows } = statusShown(ordered.map((status) => status.name), settings.statusFilter, settings.hiddenColumns);
+  const statuses = ordered.filter((status) => shows(status.name));
   const column = new Map(statuses.map((status, at) => [status.name, at]));
   const card = (row: Row) => isCard(row, workflow, { containers: settings.containers, group });
   const laneOf = (row: Row) => laneKeyOf(row, all, group, workflow);

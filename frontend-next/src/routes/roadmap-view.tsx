@@ -135,23 +135,27 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             </Button>
           }
         />
-      ) : notice === 'matches' ? (
-        <FoundNothing state={state} total={count.total} onChange={change} />
       ) : (
-        <ItemRoadmap
-          state={state}
-          onChange={change}
-          filter={filter}
-          onHideProgress={() => setSettings({ progress: false })}
-          rows={rows}
-          progress={progress}
-          figures={figures}
-          selected={itemId}
-          locked={filtering}
-          onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
-          onOpenItem={onOpen}
-          onEscape={escape}
-        />
+        <>
+          {/* With a filter the head row stays when nothing matches: a filter set in a column head can be undone there. */}
+          {(notice === null || Object.keys(state.facets).length > 0) && (
+            <ItemRoadmap
+              state={state}
+              onChange={change}
+              filter={filter}
+              onHideProgress={() => setSettings({ progress: false })}
+              rows={rows}
+              progress={progress}
+              figures={figures}
+              selected={itemId}
+              locked={filtering}
+              onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
+              onOpenItem={onOpen}
+              onEscape={escape}
+            />
+          )}
+          {notice === 'matches' && <FoundNothing state={state} total={count.total} onChange={change} />}
+        </>
       )}
     </>
   );

@@ -53,7 +53,7 @@ test.describe('the toolbar convention', () => {
     await expect(app.items.table()).toBeVisible();
     await expect(page.getByRole('button', { name: /View settings|^Columns$/ })).toHaveCount(0);
     await openColumns(page);
-    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Type', 'Title', 'ID', 'Status', 'Blocked', 'Priority', 'Tags']);
+    await expect(page.getByRole('menuitemcheckbox')).toHaveText(['Type', /^Title/, 'ID', 'Status', 'Blocked', 'Priority', 'Tags']);
     await closeColumns(page);
 
     await app.goto('/items?view=roadmap');
@@ -98,9 +98,28 @@ test.describe('the toolbar convention', () => {
     await openColumns(page);
     await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
     await closeColumns(page);
+    // By mouse, keys and "Reset columns": with every column back the button stays while its menu is open, then the view button has the focus.
+    const count = page.locator('button', { hasText: / columns$/ });
     await page.getByRole('button', { name: '5 of 7 columns' }).click();
     await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
-    await expect(page.getByRole('button', { name: '5 of 7 columns' })).toHaveCount(0);
+    await expect(count).toHaveText('6 of 7 columns');
+    await page.keyboard.press('Escape');
+    await expect(count).toHaveCount(0);
+    await expect(viewButton(page)).toBeFocused();
+    for (const back of [page.getByRole('menuitemcheckbox', { name: 'Priority' }), page.getByRole('menuitem', { name: 'Reset columns' })]) {
+      await openColumns(page);
+      await page.getByRole('menuitemcheckbox', { name: 'Priority' }).click();
+      await closeColumns(page);
+      await count.focus();
+      await page.keyboard.press('Enter');
+      await back.focus();
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('menu')).toHaveCount(1);
+      await expect(count).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await expect(count).toHaveCount(0);
+      await expect(viewButton(page)).toBeFocused();
+    }
   });
 
   test('one reset clears the search, the filters and the scope, on the toolbar and in FoundNothing', async ({ page, lif, app }) => {

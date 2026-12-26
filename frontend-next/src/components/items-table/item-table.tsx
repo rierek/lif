@@ -233,6 +233,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
         checkVisibility="when-needed"
         empty={empty}
+        keepHead={Object.keys(state.facets).length > 0}
       />
     </Stack>
   );

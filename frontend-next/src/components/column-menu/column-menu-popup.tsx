@@ -72,7 +72,7 @@ function Filter({ rows, columns, state, id, onChange }: ColumnFilter) {
   const set = (next: string[]) => onChange(withChecked(state, id, domain, next));
   return (
     <DropdownMenuSub label="Filter" detail={`${checked.length} of ${domain.length}`}>
-      <DropdownMenuCheckboxItem checked={all} onCheckedChange={() => set(all ? [] : domain)}>
+      <DropdownMenuCheckboxItem checked={all} mixed={!all && checked.length > 0} onCheckedChange={() => set(all ? [] : domain)}>
         All
       </DropdownMenuCheckboxItem>
       {values.map(({ value, count }) => (

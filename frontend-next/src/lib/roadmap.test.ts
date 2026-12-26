@@ -109,6 +109,12 @@ describe('a parent loop in the files', () => {
 });
 
 describe('flatten', () => {
+  test('the sort key `blocked` puts the blocked siblings first', () => {
+    const rows = flatten(model, workflow, view({ fold: false, sort: [{ id: 'blocked', desc: false }], blocked: new Set(['t4']) }), model.expanded);
+    const siblings = keys(rows).filter((key) => ['f1', 't1', 't2', 't3', 't4'].includes(key));
+    expect(siblings[0]).toBe('t4');
+  });
+
   const model = buildModel(sample, workflow);
 
   test('a run of done siblings folds into one row; the order puts containers before work', () => {

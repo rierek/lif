@@ -8,7 +8,7 @@ import { columnEntry, columnHead } from './pages';
 // criterion of the build contract it shows.
 
 const heads = (page: Page) => page.getByTestId('board-head');
-const strip = (page: Page) => page.getByRole('group', { name: 'Status' }).getByRole('button');
+const strip = (page: Page) => page.getByRole('group', { name: 'Status' }).locator('button[aria-pressed]');
 const view = (page: Page) => new URL(page.url()).searchParams;
 const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 const names = async (page: Page) => (await heads(page).getByRole('button').evaluateAll((all) => all.map((head) => head.getAttribute('data-column-head'))));
@@ -38,16 +38,14 @@ test.describe('desk', () => {
     await expect.poll(() => names(page)).toEqual(['in-progress', 'draft', ...FLOW.slice(3)]);
     await expect(columnHead(page, 'draft')).toBeFocused();
     await expect(said(page, 'draft is now column 2 of 6.')).toHaveCount(1);
-    expect(view(page).getAll('statusorder')).toEqual(['todo', 'in-progress', 'draft', 'to-review', 'accepted', 'completed', 'scrapped']);
+    expect(view(page).getAll('statusorder')).toEqual(['in-progress', 'todo', 'draft', 'to-review', 'accepted', 'completed', 'scrapped']);
     await page.reload();
     await expect.poll(() => names(page)).toEqual(['in-progress', 'draft', ...FLOW.slice(3)]);
-    // Back again: "todo" is hidden, so it stays before both and the whole order is still not the default one.
+    // Back again: the hidden "todo" kept its place, so the address is clean.
     await (await columnEntry(page, 'draft', 'Move left')).click();
     await expect.poll(() => names(page)).toEqual(['draft', 'in-progress', ...FLOW.slice(3)]);
-    await app.goto('/items?view=board');
-    await (await columnEntry(page, 'draft', 'Move right')).click();
-    await (await columnEntry(page, 'draft', 'Move left')).click();
     await expect.poll(() => view(page).getAll('statusorder')).toEqual([]);
+    await app.goto('/items?view=board');
     await expect(await columnEntry(page, 'draft', 'Move left')).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(await columnEntry(page, 'scrapped', 'Move right')).toBeDisabled();
@@ -152,6 +150,15 @@ test.describe('phone', () => {
     await expect(strip(page)).toHaveCount(6);
     await expect(strip(page).filter({ hasText: /^todo/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(columnHead(page, 'todo')).toBeFocused();
+    // The button that says how many columns show brings one back, and leaves only with its menu.
+    const count = page.locator('button', { hasText: '6 of 7' });
+    await expect(count).toHaveAccessibleName('6 of 7 columns');
+    await count.tap();
+    await page.getByRole('menuitemcheckbox', { name: 'in-progress' }).tap();
+    await expect(page.locator('button', { hasText: '7 of 7' })).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('button', { hasText: 'of 7' })).toHaveCount(0);
+    await expect(strip(page)).toHaveCount(7);
     await app.goto('/items?view=board&f.status=todo&f.status=draft');
     await expect(strip(page)).toHaveText([/^draft/, /^todo/]);
   });

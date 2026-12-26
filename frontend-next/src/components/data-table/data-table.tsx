@@ -126,6 +126,8 @@ export interface DataTableProps<T> {
   state?: "loading" | "error" | "ready"
   /** The content when `rows` is empty, with the first step. It replaces the toolbar and the table. */
   empty: ReactNode
+  /** While `rows` is empty the head row stays and `empty` follows the table: a filter set in a column head can be undone there. */
+  keepHead?: boolean
   labels?: Partial<DataTableLabels>
   className?: string
   /**
@@ -219,7 +221,7 @@ function HeaderMenu<T>({
   sort: { rank: number | null; desc: boolean | null }
   filter: ColumnFilter | undefined
   move: ColumnEntries["move"]
-  hide: NonNullable<ColumnEntries["hide"]>
+  hide: ColumnEntries["hide"]
   labels: DataTableLabels
   view: TableView
   onView: (view: TableView) => void
@@ -495,6 +497,7 @@ export function DataTable<T>({
   toolbarRow = true,
   state = "ready",
   empty,
+  keepHead = false,
   labels: custom,
   className,
   virtual,
@@ -549,8 +552,9 @@ export function DataTable<T>({
     headRef,
     columnIds,
     (id) => columns.find((column) => column.id === id)!.title,
-    (id, step) => onMoveColumn?.(id, step),
-    (id) => onViewChange(withHidden(view, id, true)),
+    onMoveColumn,
+    // A host with a filter of its own (`columnFilter`) shows it outside the column, so hiding the column keeps it.
+    (id) => onViewChange(columnFilter ? { ...view, hidden: [...view.hidden, id] } : withHidden(view, id, true)),
   )
   // The sticky header sits above the first row inside the scroll area: the virtual list starts below it. Only a virtual table measures it.
   const [headHeight, setHeadHeight] = useState(0)
@@ -706,7 +710,7 @@ export function DataTable<T>({
       </div>
     )
   }
-  if (rows.length === 0) return <div className={className}>{empty}</div>
+  if (rows.length === 0 && !keepHead) return <div className={className}>{empty}</div>
 
   const stopKey = [focusKey, selected].find((k) => k != null && sorted.some((r) => r.id === k)) ?? sorted[0]?.id
   // A virtual table may hold its tab stop outside the window: the first row in view then takes it, so Tab still reaches the rows
@@ -745,7 +749,7 @@ export function DataTable<T>({
         </div>
       </div>
       )}
-      {matched.length === 0 ? (
+      {matched.length === 0 && rows.length > 0 ? (
         <div className="grid justify-items-start gap-2 rounded-md border border-border px-4 py-6 text-sm text-text">
           {labels.noResults}
           <button type="button" onClick={reset} className={BUTTON}>
@@ -800,7 +804,7 @@ export function DataTable<T>({
                         sort={{ desc, rank: at >= 0 && view.sort.length > 1 ? at + 1 : null }}
                         filter={columnFilter?.(column.id)}
                         move={onMoveColumn && { left: shownAt > 0 ? () => heads.move(column.id, -1) : undefined, right: shownAt < columnIds.length - 1 ? () => heads.move(column.id, 1) : undefined }}
-                        hide={{ run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
+                        hide={column.keep ? undefined : { run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
                         labels={labels}
                         view={view}
                         onView={onViewChange}
@@ -857,6 +861,7 @@ export function DataTable<T>({
           </table>
         </div>
       )}
+      {rows.length === 0 && empty}
     </div>
   )
 }

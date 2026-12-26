@@ -31,7 +31,7 @@ flowchart LR
   ViewMenuPopup["ViewMenuPopup (Molecule)"]
   ViewMenuPopup --> ViewMenu
   Items["Items (Page)"]
-  ViewMenu --> Items
+  ViewMenu -->|"count=true"| Items
   ViewMenuPopup["ViewMenuPopup (Molecule)"]
   ViewMenu --> ViewMenuPopup
   classDef self stroke-width:3px

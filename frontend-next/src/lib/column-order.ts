@@ -1,4 +1,6 @@
 // The order of the columns of a view: the default one, the order a person saved in the address, and the move of one column.
+import { checkedOf } from '@/components/data-view-toolbar/data-view-toolbar-model';
+import type { FacetChoice } from '@/components/data-view/data-view';
 import { groupByStatus, type GlyphEntry, type Workflow } from './workflow';
 
 /**
@@ -30,13 +32,16 @@ export function mergeOrder(defaults: readonly string[], saved: readonly string[]
   return order;
 }
 
-/** `order` with `id` moved past the next `shown` column in the direction of `step`; the others keep their places. */
+/** `order` with `id` and the next `shown` column in the direction of `step` swapped; the hidden ones keep their places. */
 export function moveColumn(order: readonly string[], id: string, step: 1 | -1, shown: readonly string[]): readonly string[] {
   const other = shown[shown.indexOf(id) + step];
-  if (other === undefined) return order;
-  const next = order.filter((name) => name !== id);
-  next.splice(next.indexOf(other) + (step > 0 ? 1 : 0), 0, id);
-  return next;
+  return other === undefined ? order : order.map((name) => (name === id ? other : name === other ? id : name));
+}
+
+/** Which statuses have a column on the Board: those the Status filter takes (`passes`) and no person has hidden (`shows`). */
+export function statusShown(names: readonly string[], filter: FacetChoice | undefined, hidden: readonly string[]) {
+  const passes = new Set(checkedOf(filter, names));
+  return { passes, shows: (name: string) => passes.has(name) && !hidden.includes(name) };
 }
 
 /** What the address holds of `order`: nothing while it is the default. */

@@ -1,12 +1,12 @@
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuItem, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuSub } from '@/components/ui/dropdown-menu';
 import { ITEMS_VIEWS, type ItemsView } from '@/lib/view-url';
-import { VIEWS, type ViewMenuProps } from './view-menu';
+import { shownOf, VIEWS, type ViewMenuProps } from './view-menu';
 
 /** The columns of a view as checks. */
 export interface ViewColumns {
-  /** In the shown order. `off` says why a check cannot change (the last shown column, a filter). */
-  columns: readonly { id: string; title: string; shown: boolean; off?: string }[];
+  /** In the shown order. `off` says why a check cannot change (the last shown column, a filter); a `dropped` column (the window left no room) does not count while hidden. */
+  columns: readonly { id: string; title: string; shown: boolean; off?: string; dropped?: boolean }[];
   onShow: (id: string, shown: boolean) => void;
   /** "Reset columns": there while the order or the choice differs from the default. */
   onReset?: () => void;
@@ -71,7 +71,7 @@ export function ViewMenuPopup({ popup, view, columns, options = [] }: ViewMenuPo
       {view && rest && <DropdownMenuSeparator />}
       {columns &&
         (view ? (
-          <DropdownMenuSub label="Columns" detail={`${columns.columns.filter((column) => column.shown).length} of ${columns.columns.length}`}>
+          <DropdownMenuSub label="Columns" detail={shownOf(columns)}>
             <Checks {...columns} />
           </DropdownMenuSub>
         ) : (

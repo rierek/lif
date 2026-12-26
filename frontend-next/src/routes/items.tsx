@@ -11,11 +11,11 @@ import type { BoardCount } from '@/routes/board-view';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
-import { mergeOrder, statusColumnsOf } from '@/lib/column-order';
+import { mergeOrder, statusColumnsOf, statusShown } from '@/lib/column-order';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
 import { columnsOf, ViewMenu } from '@/components/find/view-menu';
-import { checkedOf } from '@/components/data-view-toolbar/data-view-toolbar-model';
+import { GroupMenu } from '@/components/board/group-menu';
 import { toTableView } from '@/components/data-view/data-view';
 import { itemTableColumns, NO_BLOCKED } from '@/components/items-table/columns';
 import type { DataViewState } from '@/components/data-view/data-view';
@@ -66,7 +66,6 @@ const ItemCreate = lazyPart(() => import('@/routes/item-create').then((m) => m.d
 const RoadmapView = lazyPart(() => import('@/routes/roadmap-view').then((m) => m.default));
 const WavesView = lazyPart(() => import('@/routes/waves-view').then((m) => m.default));
 const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.default));
-const GroupMenu = lazyPart(() => import('@/components/board/group-menu').then((m) => m.GroupMenu));
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
@@ -74,6 +73,7 @@ const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.def
 const READY: ItemFilter = { ready: true };
 
 const NONE: ReadonlySet<string> = new Set();
+const NO_GROUPS: readonly { value: string; label: string }[] = [];
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
 const SHORT_TITLE_REM = 40;
 
@@ -205,16 +205,18 @@ export function ItemsPage() {
   const statusColumns = useMemo(() => statusColumnsOf(workflow, all.values(), page.statusOrder).statuses.map(({ name }) => ({ id: name, title: name })), [all, workflow, page.statusOrder.join('\n')]);
 
   // What "Columns" checks. Board: one column per status; a status the filter takes out cannot be checked.
-  const passes = new Set(checkedOf(state.facets.status, statusColumns.map((column) => column.id)));
+  const { passes, shows } = statusShown(statusColumns.map((column) => column.id), state.facets.status, page.hiddenColumns);
   const boardColumns = columnsOf(
     statusColumns,
-    (id) => passes.has(id) && !page.hiddenColumns.includes(id),
+    shows,
     (id) => (passes.has(id) ? undefined : 'Hidden by the Status filter'),
     (id, on) => setSettings({ hiddenColumns: on ? page.hiddenColumns.filter((each) => each !== id) : [...page.hiddenColumns, id] }),
     page.hiddenColumns.length > 0 || page.statusOrder.length > 0 ? () => setSettings({ hiddenColumns: [], statusOrder: [] }) : undefined
   );
   // List and Archive: the columns of the table in the order of the view, some hidden by the width of the window until a person shows them.
   const base = viewBase(narrow).hidden;
+  // Those the width of the window leaves out: while hidden they do not count in "5 of 7".
+  const dropped = base.filter((id) => !viewBase(false).hidden.includes(id));
   const changed = page.columnOrder.length > 0 || state.hidden.length !== base.length || state.hidden.some((id) => !base.includes(id));
   // Order and choice in one step of the history.
   const resetColumns = () =>
@@ -229,14 +231,25 @@ export function ItemsPage() {
       page.columnOrder
     ).flatMap((id) => tableColumns.find((column) => column.id === id) ?? []),
     (id) => !state.hidden.includes(id),
-    () => undefined,
+    (id) => (!state.hidden.includes(id) && tableColumns.some((column) => column.id === id && column.keep) ? 'Title always shows.' : undefined),
     (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
-    changed ? () => void resetColumns() : undefined
+    changed ? () => void resetColumns() : undefined,
+    (id) => dropped.includes(id)
   );
   const tableHeads = { filter: { rows: count.rows, columns }, order: page.columnOrder, onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }) };
   const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
-  // "5 of 7 columns" stays while a person has hidden a column; on a phone the view button says it.
-  const hid = list ? state.hidden.some((id) => !base.includes(id)) : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
+  // "5 of 7 columns" stands while a person has hidden a column.
+  const tableHid = state.hidden.some((id) => !base.includes(id));
+  const hid = list ? tableHid : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
+  // The button of that name stays until its menu closes, even with every column back; the view button then takes its focus.
+  const [countingOpen, setCountingOpen] = useState(false);
+  const counting = !!hid || countingOpen;
+  const wasCounting = useRef(counting);
+  useEffect(() => {
+    const was = wasCounting.current;
+    wasCounting.current = counting;
+    if (was && !counting) requestAnimationFrame(() => document.activeElement === document.body && document.querySelector<HTMLElement>('[data-view-button]')?.focus());
+  }, [counting]);
   const viewOptions = waves
     ? [
         { label: 'Critical path', checked: page.path, onChange: (on: boolean) => setSettings({ path: on }) },
@@ -441,25 +454,22 @@ export function ItemsPage() {
               kept={found.ids !== undefined}
               views={
                 archive ? (
-                  <ViewMenu columns={tableChecks} />
+                  <ViewMenu columns={tableChecks} count={tableHid} />
                 ) : (
                   <>
                     <ViewMenu view={{ value: page.view, onChange: switchView, offerWaves: state.scope !== null }} columns={viewColumns} options={viewOptions} />
-                    {sheet.desk && hid && viewColumns && (
-                      <ViewMenu text={`${viewColumns.columns.filter((column) => column.shown).length} of ${viewColumns.columns.length} columns`} columns={viewColumns} />
-                    )}
-                    {board && counted?.group && (
-                      <Suspense fallback={null}>
-                        <GroupMenu
-                          group={counted.group.value}
-                          options={counted.group.options}
-                          // Another group has other lanes: the picked ones go.
-                          onGroup={(value) => setSettings({ group: value || null, lanes: [] })}
-                          lanes={counted.lanes}
-                          onPick={(lanes) => setSettings({ lanes })}
-                          phone={!sheet.desk}
-                        />
-                      </Suspense>
+                    {counting && viewColumns && <ViewMenu count columns={viewColumns} onOpenChange={setCountingOpen} />}
+                    {board && (
+                      // It stands at once, so the buttons before it do not move when the board has loaded.
+                      <GroupMenu
+                        group={counted?.group?.value ?? page.group ?? ''}
+                        options={counted?.group?.options ?? NO_GROUPS}
+                        // Another group has other lanes: the picked ones go.
+                        onGroup={(value) => setSettings({ group: value || null, lanes: [] })}
+                        lanes={counted?.lanes}
+                        onPick={(lanes) => setSettings({ lanes })}
+                        phone={!sheet.desk}
+                      />
                     )}
                   </>
                 )

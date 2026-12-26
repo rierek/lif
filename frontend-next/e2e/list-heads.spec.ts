@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './app';
+import { openColumns } from './pages';
 
 // The column heads of List and Roadmap against the real server. A test names the criterion of the build contract it shows.
 
@@ -41,7 +42,7 @@ test('criterion 10: the heads of List and Roadmap show ⌄ without hover', async
   await app.goto('/items');
   for (const title of ['Type', 'Title', 'ID', 'Status', 'Priority']) await expect(head(page, title).locator('svg.lucide-chevron-down')).toBeVisible();
   await app.goto('/items?view=roadmap');
-  for (const title of ['Title', 'Id', 'Status', 'Blocked', 'Progress']) await expect(head(page, title).locator('svg.lucide-chevron-down')).toBeVisible();
+  for (const title of ['Title', 'ID', 'Status', 'Blocked', 'Progress']) await expect(head(page, title).locator('svg.lucide-chevron-down')).toBeVisible();
 });
 
 test('criterion 18: the group head starts behind the box column whatever columns are moved or hidden', async ({ page, app }) => {
@@ -54,4 +55,48 @@ test('criterion 18: the group head starts behind the box column whatever columns
     const [box, label] = [(await cells.nth(0).boundingBox())!, (await cells.nth(1).boundingBox())!];
     expect(Math.abs(label.x - (box.x + box.width))).toBeLessThan(1);
   }
+});
+
+test('the heads stay while a filter leaves no rows, in List and Roadmap', async ({ page, app }) => {
+  const value = (name: string) => page.getByRole('menuitemcheckbox', { name, exact: true });
+  const none = page.getByTestId('found-nothing');
+  for (const url of ['/items', '/items?view=roadmap']) {
+    await app.goto(url);
+    await head(page, 'Status').click();
+    await page.getByRole('menuitem', { name: /^Filter/ }).click();
+    // All off, then one value on: the menu stays open.
+    await value('All').click();
+    await expect(none).toBeAttached();
+    await value('todo').click();
+    await expect(page.getByText('demo-alpha').first()).toBeAttached();
+    await expect(value('All')).toHaveAttribute('aria-checked', 'mixed');
+    // And off one by one until no row is left.
+    await value('All').click();
+    await value('todo').click();
+    await value('in-progress').click();
+    await expect(none).toBeAttached();
+    await expect(value('All')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(head(page, 'Status')).toBeVisible();
+  }
+});
+
+test('the heads read in full, and the title column cannot be hidden', async ({ page, app }) => {
+  const cut = () =>
+    page
+      .locator(':is(th, [role="columnheader"]) *')
+      .evaluateAll((all) => all.filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX !== 'visible').map((el) => el.textContent));
+  for (const url of ['/items', '/items?view=roadmap']) {
+    await app.goto(url);
+    await expect(head(page, 'Blocked')).toBeVisible();
+    expect(await cut()).toEqual([]);
+  }
+  await app.goto('/items');
+  await head(page, 'Title').click();
+  await expect(page.getByRole('menuitem', { name: 'Move left' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Hide column' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await openColumns(page);
+  await expect(page.getByRole('menuitemcheckbox', { name: 'Title' })).toBeDisabled();
 });

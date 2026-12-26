@@ -32,7 +32,7 @@ const DockedContext = createContext(false)
 
 // z-40: above a sticky header of the app (z-30), below a dialog that opens from inside a drawer (z-45) and the menus
 // and tooltips that open from inside either (z-50).
-const viewportVariants = cva("fixed inset-0 z-40 flex", {
+const viewportVariants = cva("fixed inset-0 z-40 flex pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]", {
   variants: {
     side: {
       right: "items-stretch justify-end",

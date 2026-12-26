@@ -26,14 +26,15 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
   const phone = variant === 'phone';
   const bottom = phone && bottomNavigation;
   return (
-    <Surface className="flex min-h-dvh" data-variant={variant}>
+    // The safe areas (notch, status bar, home indicator) are 0 everywhere else: `viewport-fit=cover` in index.html.
+    <Surface className="flex min-h-dvh pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]" data-variant={variant}>
       {!phone && (
         <Surface
           level="shell"
           render={
             <aside
               id={NAVIGATION_ID}
-              className="sticky top-0 grid h-dvh shrink-0 border-r border-border"
+              className="sticky top-0 grid h-dvh shrink-0 border-r border-border pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             />
           }
         >
@@ -41,11 +42,11 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         </Surface>
       )}
       {/* On a phone the column keeps the room of the bottom bar free, so the end of the page and the footer stay above it. */}
-      <div className={cn('flex min-w-0 flex-1 flex-col', bottom && 'pb-16')}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', bottom ? 'pb-[calc(4rem+env(safe-area-inset-bottom))]' : 'pb-[env(safe-area-inset-bottom)]')}>
         {/* On a phone every control of the top bar is a 44 px touch target, whatever the pointer (lif-theme.css). */}
         <Surface
           level="shell"
-          render={<header className="grid min-h-12 items-center border-b border-border px-3 max-md:sticky max-md:top-0 max-md:z-20" data-pointer={phone ? 'coarse' : undefined} />}
+          render={<header className="grid min-h-12 items-center border-b border-border px-3 pt-[env(safe-area-inset-top)] max-md:sticky max-md:top-0 max-md:z-20" data-pointer={phone ? 'coarse' : undefined} />}
         >
           {topNavigation}
         </Surface>
@@ -54,7 +55,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         {/* The one place of the messages of every page: in this column, so it stands over the content, not over the navigation. */}
         <ToastRegion />
       </div>
-      {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border" />}>{bottomNavigation}</Surface>}
+      {bottom && <Surface level="shell" render={<div className="fixed inset-x-0 bottom-0 z-10 border-t border-border pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]" />}>{bottomNavigation}</Surface>}
       {overlays}
     </Surface>
   );

@@ -13,6 +13,7 @@ import { AppOverlaysContext, type AppOverlays } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
+import { PageNotices } from '@/routes/page-notices';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
@@ -160,6 +161,7 @@ export function Root() {
           {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} waves={readPage(router.state.location.search as ViewSearch).view === 'waves'} />}
           {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
           {copy && <copy.CopyHost />}
+          <PageNotices phone={variant === 'phone'} />
         </Suspense>
       }
     />

@@ -1,6 +1,7 @@
 import { Client, fetchExchange } from 'urql';
 import { createClient as createWSClient } from 'graphql-ws';
 import { createConnection, type Socket } from '@/lib/connection';
+import { checkPage } from '@/lib/page-check';
 import { apiUrl, wsUrl } from '@/lib/paths';
 
 export const wsClient = createWSClient({
@@ -27,6 +28,10 @@ function socketOf(ws: typeof wsClient): Socket {
     }
   };
 }
+
+// After each start and failed start of the socket: still signed in, and still the page the server serves?
+wsClient.on('connected', () => void checkPage());
+wsClient.on('closed', () => void checkPage());
 
 /** One per page: the state of the live item feed. */
 export const connection = createConnection(socketOf(wsClient));

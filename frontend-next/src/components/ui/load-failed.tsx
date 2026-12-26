@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { answers } from '@/lib/page-check';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
+import { PageNotice } from './page-notice';
 
 const FAILED = 'lif:load-failed';
 const LOADED = 'lif:loaded';
@@ -44,12 +46,6 @@ export interface LoadFailedProps {
     onClose: () => void;
   };
 }
-
-/** Whether the server answers for this page: without an answer a reload would show the browser's error page. */
-const answers = () => fetch(location.href, { method: 'HEAD', cache: 'no-store' }).then(
-  (answer) => answer.ok,
-  () => false
-);
 
 /**
  * What stands where a part of the page could not be loaded (`lazyPart`): a deploy removed the files an open tab still asks for, or the
@@ -99,13 +95,7 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
       Reload
     </Button>
   );
-  if (!drawer)
-    return (
-      <div role="alert" className="pointer-events-auto fixed inset-x-3 bottom-20 z-50 mx-auto flex w-fit flex-wrap items-center gap-3 rounded-md border border-status-danger bg-shell p-3 text-sm text-text md:bottom-4">
-        <span>A part of the page could not be loaded.{silent && ' The server does not answer.'}</span>
-        {reload}
-      </div>
-    );
+  if (!drawer) return <PageNotice danger role="alert" actions={reload}>A part of the page could not be loaded.{silent && ' The server does not answer.'}</PageNotice>;
   const notice = (
     <div
       role="alert"

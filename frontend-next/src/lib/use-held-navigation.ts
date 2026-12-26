@@ -1,5 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { forms } from '@/lib/page-check';
 
 /** The part of a location a form stands for, the open items and a new one: going anywhere else leaves it. */
 export const formOf = (search: string) => {
@@ -28,31 +29,34 @@ export function useHeldNavigation({ holding, leaves, running, stayed }: HeldNavi
   const [answer, setAnswer] = useState<((go: boolean) => void) | null>(null);
   const read = useRef({ leaves, stayed });
   read.current = { leaves, stayed };
-  useEffect(
-    () =>
-      history.block({
-        blockerFn: ({ currentLocation, nextLocation }) => {
-          if (!holding.current || !read.current.leaves(currentLocation.search, nextLocation.search)) return false;
-          // `true` holds the navigation.
-          return new Promise<boolean>((resolve) => {
-            let held = true;
-            const settle = (go: boolean) => {
-              if (!held) return;
-              held = false;
-              setAnswer(null);
-              resolve(!go);
-            };
-            setAnswer(() => settle);
-            // A write runs: the step goes once it has landed, and is held when it did not.
-            void running.current?.then((done) => {
-              if (held && !done) read.current.stayed();
-              settle(done);
-            });
+  useEffect(() => {
+    forms.add(holding);
+    const unblock = history.block({
+      blockerFn: ({ currentLocation, nextLocation }) => {
+        if (!holding.current || !read.current.leaves(currentLocation.search, nextLocation.search)) return false;
+        // `true` holds the navigation.
+        return new Promise<boolean>((resolve) => {
+          let held = true;
+          const settle = (go: boolean) => {
+            if (!held) return;
+            held = false;
+            setAnswer(null);
+            resolve(!go);
+          };
+          setAnswer(() => settle);
+          // A write runs: the step goes once it has landed, and is held when it did not.
+          void running.current?.then((done) => {
+            if (held && !done) read.current.stayed();
+            settle(done);
           });
-        },
-        enableBeforeUnload: () => holding.current!
-      }),
-    [history, holding, running]
-  );
+        });
+      },
+      enableBeforeUnload: () => holding.current!
+    });
+    return () => {
+      forms.delete(holding);
+      unblock();
+    };
+  }, [history, holding, running]);
   return answer;
 }

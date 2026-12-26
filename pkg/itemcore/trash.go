@@ -78,10 +78,16 @@ func (c *Core) checkTrashRoot() error {
 	return nil
 }
 
-// safeTrashName reports whether name can be the folder of a trashed item: one
-// plain path element that is no dot name.
+// plainTrashName reports whether name is one path element other than "." and
+// "..", so it names a folder directly in the trash.
+func plainTrashName(name string) bool {
+	return name != "" && name != "." && filepath.IsLocal(name) && filepath.Base(name) == name
+}
+
+// safeTrashName reports whether a folder without a trash.json may be taken for
+// a leftover of the trash, and removed: a plain name that is no dot name.
 func safeTrashName(name string) bool {
-	return name != "" && !strings.HasPrefix(name, ".") && filepath.IsLocal(name) && filepath.Base(name) == name
+	return plainTrashName(name) && !strings.HasPrefix(name, ".")
 }
 
 // inTrash reports whether the trash holds a folder for id. IDs that Lif
@@ -234,8 +240,9 @@ type trashFolder struct {
 }
 
 // trashFoldersLocked reads the trash, newest deletion first. A folder without
-// a readable trash.json is not an item of the trash and is left out. A trash
-// that cannot be read is an error, not an empty trash.
+// a readable trash.json that names its ID is not an item of the trash and is
+// left out. A dot name is a valid ID: the prefix of a store may start with one.
+// A trash that cannot be read is an error, not an empty trash.
 func (c *Core) trashFoldersLocked() ([]trashFolder, error) {
 	if err := c.checkTrashRoot(); err != nil {
 		return nil, err
@@ -247,7 +254,7 @@ func (c *Core) trashFoldersLocked() ([]trashFolder, error) {
 	var out []trashFolder
 	for _, d := range dirs {
 		// IsDir is false for a link to a folder: ReadDir does not follow links.
-		if !d.IsDir() || !safeTrashName(d.Name()) {
+		if !d.IsDir() || !plainTrashName(d.Name()) {
 			continue
 		}
 		dir := filepath.Join(c.trashRoot(), d.Name())

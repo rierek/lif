@@ -189,6 +189,16 @@ test('a picked lane stays picked without a card in a shown column, opens, and a 
   await page.keyboard.up('ArrowLeft');
 });
 
+test('a focused card that another program moves into a folded lane hands the focus to the head of that lane', async ({ page, lif, app }) => {
+  const banner = await lif.create('Paint the banner', { parent: fair });
+  const winter = (await lif.graphql<{ items: { id: string; title: string }[] }>('{ items { id title } }')).items.find((item) => item.title === 'Winter market')!.id;
+  await app.goto('/items?view=board&group=epic');
+  await card(page, 'Paint the banner').focus();
+  lif.run(['update', banner, '--parent', winter]);
+  await expect(head(page, 'Winter market')).toBeFocused();
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'false');
+});
+
 test('a live change never opens a lane a person folded', async ({ page, lif, app }) => {
   await app.goto('/items?view=board&group=epic');
   await expect(card(page, 'Book the hall')).toBeVisible();

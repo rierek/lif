@@ -322,6 +322,17 @@ test.describe('desk', () => {
     await expect(card(page, 'Order the chairs')).toBeFocused();
   });
 
+  test('a card that goes while its context menu is open hands the focus on', async ({ page, lif, app }) => {
+    const hall = await lif.create('Book the hall');
+    await lif.create('Order the chairs');
+    await app.goto('/items?view=board');
+    await card(page, 'Book the hall').focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(page.getByRole('menu')).toBeVisible();
+    lif.run(['delete', hall, '--force']);
+    await expect(card(page, 'Order the chairs')).toBeFocused();
+  });
+
   test('a card far down, opened by its link, is in view and gets the focus back; a larger font keeps cards in view', async ({ page, lif, app }) => {
     writeFiles(lif, Array.from({ length: 60 }, (_, i) => ({ slug: `c${i}`, title: `Card ${String(i).padStart(2, '0')}`, status: 'todo' })));
     const far = await lif.create('Zed stall');

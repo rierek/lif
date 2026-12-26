@@ -73,9 +73,11 @@ export function useBoardFocus(box: HTMLElement | null, nav: readonly NavLane[], 
     return key;
   };
   const onBlur = ({ currentTarget, target }: FocusEvent) => {
-    // A node that React takes out blurs too: only one that is still there was left.
+    // A node that React takes out blurs too: only one that is still there was left. A menu of the card, also one opened from the
+    // card and not from its button, keeps the focus the card's.
     queueMicrotask(() => {
-      if (focused.current === target && target.isConnected && !currentTarget.contains(document.activeElement)) focused.current = null;
+      if (focused.current === target && target.isConnected && !currentTarget.contains(document.activeElement) && !currentTarget.querySelector('[data-popup-open]'))
+        focused.current = null;
     });
   };
   return { stop, setCurrent, onFocus, onBlur };

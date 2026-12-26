@@ -386,11 +386,13 @@ export function nextTarget(lanes: readonly NavLane[], from: string, key: string,
 }
 
 /**
- * The current target after the board changed: the same one wherever it went; when it is gone, the next card of its cell, else the
- * one before, else the head of its lane, else the first card.
+ * The current target after the board changed: the same one wherever it went, or the head of the folded lane that holds it now;
+ * when it is gone, the next card of its cell, else the one before, else the head of its lane, else the first card.
  */
 export function keptTarget(before: readonly NavLane[], after: readonly NavLane[], current: string): string | undefined {
   if (locate(after, current)) return current;
+  const hidden = after.find((lane) => !lane.open && lane.cells.some((cell) => cell.includes(current)))?.head;
+  if (hidden) return hidden;
   const at = locate(before, current);
   if (at && at.card >= 0) {
     const cell = before[at.lane]!.cells[at.column]!;

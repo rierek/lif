@@ -186,6 +186,9 @@ describe('the keys on lanes', () => {
   it('hand the current card of a folded lane to the head of that lane', () => {
     const folded = lanes.map((lane) => (lane.head === '#one' ? { ...lane, open: false } : lane));
     expect(keptTarget(lanes, folded, 'a1')).toBe('#one');
+    // Another program moved the card into a folded lane: the head of the lane that holds it, not a neighbour.
+    const moved = folded.map((lane) => (lane.head === '#one' ? { ...lane, cells: [['x', 'a2']] } : lane));
+    expect(keptTarget([{ head: null, open: true, cells: [['x', 'y']] }, ...folded], [{ head: null, open: true, cells: [['y']] }, ...moved], 'x')).toBe('#one');
   });
 });
 

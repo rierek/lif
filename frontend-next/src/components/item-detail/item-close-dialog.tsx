@@ -2,9 +2,11 @@ import { useId, useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
 import { Form } from '@/components/ui/form';
 import { FormField } from '@/components/ui/form-field';
 import { TextField } from '@/components/ui/text-field';
+import { type CloseCopy, closeId, readCopy, useFormCopy } from '@/lib/form-copy';
 import { ConflictError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
 import { useItem } from '@/lib/use-items';
@@ -35,20 +37,26 @@ type ItemCloseDialogProps = {
  * and the section (`## Summary of Changes`, `## Reason for Scrapping`, D95). The write is based on the item as the dialog opened. A refusal
  * keeps the dialog and the typed text and shows the server's message; a conflict says so and relabels the button, which then sends with the
  * item as it is now. An item that is closed already (a write whose answer got lost, or another writer) takes no second section text.
+ * Typed text is kept as in the edit form (`lib/form-copy`): a reload brings it back, and closing asks before it goes.
  */
 export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogProps) {
   const { title, action } = COPY[kind];
   const formId = useId();
   const row = useItem(id);
-  const [openedOn] = useState(() => row?.etag);
-  const [summary, setSummary] = useState('');
-  const [commit, setCommit] = useState('');
-  const [reason, setReason] = useState('');
+  const copyId = closeId(kind, id);
+  const [stored] = useState(() => readCopy<CloseCopy>(copyId));
+  const [openedOn] = useState(() => stored?.baseEtag ?? row?.etag);
+  const [summary, setSummary] = useState(stored?.summary ?? '');
+  const [commit, setCommit] = useState(stored?.commit ?? '');
+  const [reason, setReason] = useState(stored?.reason ?? '');
+  const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
-  useUnsaved([summary, commit, reason].some((text) => text.trim() !== ''));
+  const dirty = [summary, commit, reason].some((text) => text.trim() !== '');
+  useUnsaved(dirty);
+  const copy = useFormCopy<CloseCopy>(copyId, true, dirty, () => ({ title: row?.title ?? id, baseEtag: openedOn ?? '', summary, commit, reason }));
   const blank = kind === 'scrap' && reason.trim() === '';
   const workflow = useWorkflow();
   // An item in an archive status is closed: the menu offers neither Complete nor Scrap for it.
@@ -66,6 +74,7 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
     try {
       if (kind === 'complete') await mutator.completeItem(id, etag, { summary, commit });
       else await mutator.scrapItem(id, etag, reason);
+      copy.drop();
       onDone();
     } catch (failure) {
       setConflict(failure instanceof ConflictError);
@@ -74,17 +83,34 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
     }
   };
 
+  const close = () => (dirty ? setAsking(true) : onClose());
+  // In place of the dialog, which keeps its text meanwhile: a dialog never stands on a dialog.
+  if (asking) {
+    return (
+      <DiscardChangesDialog
+        open
+        title={row?.title ?? id}
+        unanswered={busy}
+        onKeep={() => setAsking(false)}
+        onDiscard={() => {
+          copy.drop();
+          onClose();
+        }}
+      />
+    );
+  }
+
   return (
     <Dialog
       open
-      onOpenChange={(open) => !open && onClose()}
+      onOpenChange={(open) => !open && close()}
       title={title}
       description={row?.title}
       size="sm"
       initialFocus={cancel}
       footer={
         <>
-          <Button ref={cancel} onClick={onClose}>
+          <Button ref={cancel} onClick={close}>
             Cancel
           </Button>
           <Button type="submit" form={formId} appearance="primary" disabled={blank || busy || already}>

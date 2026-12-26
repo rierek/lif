@@ -503,3 +503,44 @@ test.describe('on a touch screen', () => {
     expect(await small(page)).toEqual([]);
   });
 });
+
+test('text in Complete and Scrap comes back after a reload, closing asks first, and a close or Discard drops the copy', async ({ page, lif, app }) => {
+  const id = await lif.create('demo-close', { status: 'todo' });
+  const complete = app.edit.closeDialog('Complete');
+  const question = page.getByRole('dialog', { name: 'Discard changes?' });
+  await app.goto(`/items?item=${id}`);
+  await app.items.drawerMenu().click();
+  await app.items.menuEntry('Complete').click();
+  await complete.getByLabel('Summary').fill('half of a summary');
+  await complete.getByLabel('Commit').fill('HEAD');
+  await reload(page);
+  await expect(complete.getByLabel('Summary')).toHaveValue('half of a summary');
+  await expect(complete.getByLabel('Commit')).toHaveValue('HEAD');
+
+  await complete.getByRole('button', { name: 'Cancel' }).click();
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(complete.getByLabel('Summary')).toHaveValue('half of a summary');
+  // On a page without the items, the notice brings the dialog back.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await app.goto('/trash');
+  await notice(page).getByRole('button', { name: 'Open' }).click();
+  await expect(complete.getByLabel('Summary')).toHaveValue('half of a summary');
+  await page.keyboard.press('Escape');
+  await question.getByRole('button', { name: 'Discard' }).click();
+  await expect(complete).toHaveCount(0);
+  expect(await stored(page)).toEqual([]);
+
+  // From the menu of a row the address names no item: the dialog comes back all the same, and Scrap clears the copy.
+  await app.goto('/items');
+  await app.items.rowMenu('demo-close').click();
+  await app.items.menuEntry('Scrap').click();
+  const scrap = app.edit.closeDialog('Scrap');
+  await scrap.getByLabel('Reason').fill('not needed');
+  await reload(page);
+  await expect(scrap.getByLabel('Reason')).toHaveValue('not needed');
+  expect(await stored(page)).toHaveLength(1);
+  await scrap.getByRole('button', { name: 'Scrap', exact: true }).click();
+  await expect(scrap).toHaveCount(0);
+  await expect.poll(() => stored(page)).toEqual([]);
+  expect(lif.run(['show', id])).toContain('## Reason for Scrapping\n\nnot needed');
+});

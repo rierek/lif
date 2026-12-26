@@ -13,6 +13,25 @@ const PLACE = 'sessionStorage';
 export const newId = (parent: string | undefined) => `new:${parent ?? ''}`;
 export const isNew = (id: string) => id.startsWith('new:');
 
+/** The id of the copy of the Complete or Scrap dialog of an item. */
+export const closeId = (kind: 'complete' | 'scrap', item: string) => `${kind}:${item}`;
+/** The dialog and the item of the copy `id`; `undefined` for the copy of a form. */
+export function closeOf(id: string): { kind: 'complete' | 'scrap'; item: string } | undefined {
+  const [, kind, item] = /^(complete|scrap):(.+)$/.exec(id) ?? [];
+  return item === undefined ? undefined : { kind: kind as 'complete' | 'scrap', item };
+}
+
+/** The unsent text of the Complete or Scrap dialog. */
+export interface CloseCopy {
+  /** The title of the item, for the notice after it is gone. */
+  title: string;
+  /** The version of the item as the dialog opened: the write is based on it. */
+  baseEtag: string;
+  summary: string;
+  commit: string;
+  reason: string;
+}
+
 /** The unsaved part of the edit form of an item. */
 export interface ItemCopy {
   /** The title of the item, for the notice after it is gone. */
@@ -101,8 +120,9 @@ const isPatch = (value: unknown) =>
 
 /** Whether `copy` has the whole shape of the copy of `id`: a form takes its values as they are. */
 function isCopy(id: string, copy: unknown): boolean {
-  if (!isObject(copy) || !isPatch(copy.patch) || !isTexts(copy.added)) return false;
-  if (typeof copy.page !== 'number' || (copy.project !== undefined && !isText(copy.project))) return false;
+  if (!isObject(copy) || typeof copy.page !== 'number' || (copy.project !== undefined && !isText(copy.project))) return false;
+  if (closeOf(id)) return [copy.title, copy.baseEtag, copy.summary, copy.commit, copy.reason].every(isText);
+  if (!isPatch(copy.patch) || !isTexts(copy.added)) return false;
   if (isNew(id)) {
     const { prefix, parent, start, sent } = copy;
     return isText(prefix) && (parent === undefined || isText(parent)) && isObject(start) && (sent === undefined || (isObject(sent) && isText(sent.title) && isTexts(sent.before)));
@@ -123,7 +143,7 @@ function isCopy(id: string, copy: unknown): boolean {
  * `undefined` also for a copy of another project, and for a stored value this version cannot read or that a sign-out took: those
  * two are removed.
  */
-export function readCopy<T extends ItemCopy | NewCopy>(id: string): T | undefined {
+export function readCopy<T extends ItemCopy | NewCopy | CloseCopy>(id: string): T | undefined {
   try {
     const stored = window[PLACE].getItem(prefix() + id);
     if (stored === null) return undefined;
@@ -153,7 +173,7 @@ export function removeCopy(id: string): void {
 }
 
 /** `false`: the copy is not stored. */
-export function writeCopy(id: string, copy: ItemCopy | NewCopy): boolean {
+export function writeCopy(id: string, copy: ItemCopy | NewCopy | CloseCopy): boolean {
   // A page that was there before the sign-out keeps nothing: the copy would be taken at the next read.
   if (outdated(performance.timeOrigin)) return false;
   try {
@@ -256,20 +276,23 @@ export const useWaitingCopy = (): string | null => useSyncExternalStore(subscrib
 export const useWaitingCount = (): number => useSyncExternalStore(subscribe, () => waiting().length);
 
 let fresh = true;
-/** Once per page load: whether the form of `id` is to open again, because the page ended with it. */
-export function reopens(id: string | null): boolean {
-  if (!fresh) return false;
+/**
+ * Once per page load: what is to open again, because the page ended with it. A Complete or Scrap dialog of an item `listed` holds
+ * stood over everything else; else the form of `id`.
+ */
+export function reopens(id: string | null, listed: (item: string) => boolean): string | undefined {
+  if (!fresh) return undefined;
   fresh = false;
-  if (id === null || !readCopy(id)) return false;
-  held.add(id);
-  return true;
+  const found = waiting().find((copy) => listed(closeOf(copy)?.item ?? '')) ?? (id !== null && readCopy(id) ? id : undefined);
+  if (found !== undefined) held.add(found);
+  return found;
 }
 
 /**
  * The copy of one form. While it is `open`, a page that hides keeps what `take` answers, if the form is `dirty`. A form that is
  * clean again (saved, set back) drops its copy; `drop` is for the ways out that end it at once.
  */
-export function useFormCopy<T extends ItemCopy | NewCopy>(id: string, open: boolean, dirty: boolean, take: () => T) {
+export function useFormCopy<T extends ItemCopy | NewCopy | CloseCopy>(id: string, open: boolean, dirty: boolean, take: () => T) {
   const latest = useRef({ dirty, take });
   latest.current = { dirty, take };
   const drop = () => removeCopy(id);

@@ -29,7 +29,7 @@ import { Stack } from '@/components/ui/stack';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
-import { isNew, newId, reopens } from '@/lib/form-copy';
+import { closeOf, isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { placeMenuParts, setMenuParts } from '@/lib/menu-at';
@@ -403,12 +403,16 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
-  // A page that ended with an edit form opens it again; the form of a new item is in the address itself.
+  // A page that ended with an edit form, or a Complete or Scrap dialog, opens it again; the form of a new item is in the address itself.
   const loaded = useStoreLoaded();
   useEffect(() => {
     if (!loaded) return;
     const id = sheet.creating ? newId(search.parent) : top !== null && all.has(top) ? top : null;
-    if (reopens(id) && !isNew(id!)) setEditing(id);
+    const found = reopens(id, (item) => all.has(item));
+    if (found === undefined || isNew(found)) return;
+    // A sheet comes with its code. A dialog that opened before it would lie under it, and neither would take a press.
+    const open = () => (closeOf(found) && sheet.path.length > 0 && !document.querySelector('[role="dialog"]') ? void requestAnimationFrame(open) : openCopy(found));
+    open();
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows
   /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
   const edit = (id: string, from?: number) => {
@@ -419,9 +423,15 @@ export function ItemsPage() {
     else if (from === undefined) sheet.open(id);
     else sheet.openFrom(id, from);
   };
-  const editLatest = useRef(edit);
-  editLatest.current = edit;
-  useEffect(() => onEditRequest((id) => editLatest.current(id)), []);
+  /** Opens what holds the text of the copy `id`: the Complete or Scrap dialog, else the edit form. */
+  const openCopy = (id: string) => {
+    const close = closeOf(id);
+    if (close) setAsk({ kind: close.kind, id: close.item, opener: null });
+    else edit(id);
+  };
+  const openLatest = useRef(openCopy);
+  openLatest.current = openCopy;
+  useEffect(() => onEditRequest((id) => openLatest.current(id)), []);
   // With every step kept, a navigation was held and the person went on editing: what waited for it is over.
   const keep = (count: number) => {
     if (count >= sheet.path.length) setEditNext(null);

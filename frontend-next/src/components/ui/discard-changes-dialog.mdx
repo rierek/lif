@@ -30,6 +30,8 @@ flowchart LR
   Text -->|"variant=body"| DiscardChangesDialog
   FormCopyTold["FormCopyTold (Page)"]
   DiscardChangesDialog -->|"open=true"| FormCopyTold
+  ItemCloseDialog["ItemCloseDialog (Organism)"]
+  DiscardChangesDialog -->|"open=true"| ItemCloseDialog
   ItemCreate["ItemCreate (Page)"]
   DiscardChangesDialog -->|"open=true, creates=true"| ItemCreate
   ItemSideSheet["ItemSideSheet (Organism)"]

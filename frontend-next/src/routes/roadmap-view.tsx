@@ -4,6 +4,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
 import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
@@ -97,7 +98,16 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
         </Stack>
       )}
       {notice === 'project' ? (
-        !asked ? null : archived.ids.length > 0 ? (
+        !asked ? null : archived.error ? (
+          <Stack gap={2} align="start" data-testid="roadmap-error">
+            <Alert>The archived {names.line}s could not be read.</Alert>
+            {archived.retry && (
+              <Button appearance="outline" onClick={archived.retry}>
+                Try again
+              </Button>
+            )}
+          </Stack>
+        ) : archived.ids.length > 0 ? (
           <EmptyState data-testid="roadmap-archived" message={`Every ${names.line} is archived. The Archive holds them.`} />
         ) : (
         <EmptyState

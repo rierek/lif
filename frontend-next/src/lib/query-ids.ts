@@ -75,7 +75,7 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
     const fail = (message: string) => {
       cancel();
       outstanding = false;
-      set({ error: message, pending: false });
+      set({ error: message, pending: debounce !== undefined });
     };
     const retry = () => {
       cancel();
@@ -89,7 +89,8 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
         if (!ids) return;
         attempt = 0;
         outstanding = false;
-        set({ ids: sameIds(state.ids, ids) ? state.ids : ids, error: undefined, pending: false });
+        // An answer to the text before is none to the one that waits for the debounce.
+        set({ ids: sameIds(state.ids, ids) ? state.ids : ids, error: undefined, pending: debounce !== undefined });
       },
       error(error) {
         if (!open) return;
@@ -129,12 +130,16 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
      */
     setFilter(filter: F | undefined, delayMs = 0): void {
       clearTimeout(debounce);
+      debounce = undefined;
       const next = filter && JSON.stringify(filter);
       if (next === key) return set({ pending: outstanding });
       if (filter && delayMs > 0) {
         // Asked for, not answered: already while the typing pauses.
         set({ pending: true });
-        debounce = setTimeout(() => apply(filter, next), delayMs);
+        debounce = setTimeout(() => {
+          debounce = undefined;
+          apply(filter, next);
+        }, delayMs);
       } else apply(filter, next);
     },
     /** Asks again for the filter whose answer was an error. */
@@ -143,6 +148,7 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
     },
     stop(): void {
       clearTimeout(debounce);
+      debounce = undefined;
       key = undefined;
       outstanding = false;
       close();

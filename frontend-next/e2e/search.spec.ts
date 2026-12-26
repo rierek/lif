@@ -22,16 +22,21 @@ test.describe('search', () => {
     await page.evaluate(() => {
       addEventListener('input', () => ((window as any).typed ??= performance.now()), true);
       new MutationObserver(() => {
-        if (document.querySelector('[data-slot=result]')?.textContent === 'Searching…') (window as any).said ??= performance.now();
+        const word = document.querySelector('[data-slot=result]')?.textContent === 'Searching…';
+        if (word) (window as any).said ??= performance.now();
+        else if ((window as any).said) (window as any).gone ??= performance.now();
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     await box.fill('needle');
-    await expect(shown(page)).toHaveText('Searching…');
+    // Seen frame by frame: the release below follows the word at once.
+    await page.waitForFunction(() => (window as any).said);
     const after = await page.evaluate(() => (window as any).said - (window as any).typed);
     expect(after).toBeGreaterThanOrEqual(290);
     expect(after).toBeLessThan(800);
     feed.release();
     await expect(shown(page)).toHaveText('1 of 2');
+    // Once said, the word stays long enough to be read.
+    expect(await page.evaluate(() => (window as any).gone - (window as any).said)).toBeGreaterThanOrEqual(490);
   });
 
   for (const view of ['/items', '/items?view=roadmap', '/items?view=board', '/archive']) {

@@ -16,6 +16,21 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('roadmap', () => {
+  test('says that the archive could not be read, not that there is no milestone, and tries again', async ({ lif, app, page }) => {
+    await lif.create('Line Old', { type: 'milestone', status: 'completed' });
+    lif.run(['archive']);
+    const asksIds = (url: URL) => url.href.includes('ItemIds');
+    await page.route(asksIds, (route) => route.abort());
+    await app.goto('/items?view=roadmap');
+    const error = page.getByTestId('roadmap-error');
+    await expect(error).toContainText('The archived milestones could not be read.');
+    await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
+
+    await page.unroute(asksIds);
+    await error.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByTestId('roadmap-archived')).toBeVisible();
+  });
+
   test('says that every milestone is archived, not that there is none', async ({ lif, app, page }) => {
     await lif.create('Line Old', { type: 'milestone', status: 'completed' });
     lif.run(['archive']);

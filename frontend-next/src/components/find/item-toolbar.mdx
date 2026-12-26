@@ -32,6 +32,8 @@ flowchart LR
   Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
   ReadyToggle["ReadyToggle (Molecule)"]
   ReadyToggle --> ItemToolbar
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]
+  SearchPlacesMenu --> ItemToolbar
   Stack["Stack (Layout)"]
   Stack --> ItemToolbar
   Items["Items (Page)"]
@@ -56,6 +58,8 @@ flowchart LR
 
 Plain, filtered (chips below the bar, a pressed switch), searching, a search error (an Alert under the bar).
 
+The open search field ends with SearchPlacesMenu (beans-6j62): where the search looks. The empty field names another choice than the usual one ("Search titles…").
+
 ## Variants
 
 ### Roadmap
@@ -67,6 +71,90 @@ Plain, filtered (chips below the bar, a pressed switch), searching, a search err
 #### Preview
 
 <Canvas of={Stories.varRoadmap} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchUsual
+
+#### Purpose
+
+A search in title and ID and in the description, the usual places.
+
+#### Preview
+
+<Canvas of={Stories.varSearchUsual} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchTitle
+
+#### Purpose
+
+Title and ID alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchTitle} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchDescription
+
+#### Purpose
+
+The description alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchDescription} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchFields
+
+#### Purpose
+
+Tags and extra fields alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchFields} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchEverywhere
+
+#### Purpose
+
+All three places.
+
+#### Preview
+
+<Canvas of={Stories.varSearchEverywhere} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchPhone
+
+#### Purpose
+
+At 390 px the open field takes the whole row.
+
+#### Preview
+
+<Canvas of={Stories.varSearchPhone} />
 
 #### Decisions & Information
 

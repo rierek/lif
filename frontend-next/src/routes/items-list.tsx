@@ -91,7 +91,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
               total={all.size}
               onChange={onChange}
               onSearchArchive={(text) =>
-                void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text }, phone, {}), state: { arrive: true } })
+                void navigate({ to: '/archive', search: viewToSearch({ ...searchToView({}, phone), search: text, searchIn: state.searchIn }, phone, {}), state: { arrive: true } })
               }
             />
           </Suspense>

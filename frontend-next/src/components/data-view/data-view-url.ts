@@ -1,3 +1,4 @@
+import { searchChoice } from "@/lib/search-places"
 import { MAX_FACET_VALUES, MAX_SORT, MODES, type DataViewState, type FacetChoice } from "./data-view-model"
 
 /** What the host starts with when the URL says nothing: `initialState(columns)`. Defaults to no hidden column and no sort. */
@@ -12,6 +13,7 @@ const sameSort = (a: UrlBase["sort"], b: UrlBase["sort"]) => sameList(a, b, (x, 
  * The view state as URL search parameters. A value that equals the default is left out, so the default view has an empty query.
  *
  * - `q` search text, `mode` (not `table`), `ready=1`, `scope=<row id>`.
+ * - lif (beans-6j62): `in=title|body|meta` once per search place, only with a search text and only for other places than the usual ones.
  * - `sort` once per key, `-id` for descending; `hide` once per hidden column. Both are left out when they equal `base`; an empty list that differs from `base` is one empty value (`hide=`).
  * - `f.<field>` once per include value, `x.<field>` once per exclude value, fields in name order so equal states give one URL. `""` is the "no value" choice.
  *
@@ -19,7 +21,10 @@ const sameSort = (a: UrlBase["sort"], b: UrlBase["sort"]) => sameList(a, b, (x, 
  */
 export function encode(view: DataViewState, base: UrlBase = NONE): URLSearchParams {
   const params = new URLSearchParams()
-  if (view.search !== "") params.set("q", view.search)
+  if (view.search !== "") {
+    params.set("q", view.search)
+    for (const place of view.searchIn) params.append("in", place)
+  }
   if (view.mode !== "table") params.set("mode", view.mode)
   if (view.ready) params.set("ready", "1")
   if (view.scope !== null && view.scope !== "") params.set("scope", view.scope)
@@ -67,6 +72,7 @@ export function decode(params: string | URLSearchParams, base: UrlBase = NONE): 
   return {
     mode: MODES.find((m) => m === mode) ?? "table",
     search: p.get("q") ?? "",
+    searchIn: p.get("q") ? searchChoice(p.getAll("in")) : [],
     facets: Object.fromEntries([...facets].map(([id, choice]): [string, FacetChoice] => [id, { include: [...choice.include], exclude: [...choice.exclude] }])),
     ready: p.get("ready") === "1",
     sort: p.has("sort") ? sort : base.sort.map((key) => ({ ...key })),

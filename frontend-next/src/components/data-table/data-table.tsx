@@ -97,6 +97,8 @@ export interface DataTableProps<T> {
   checkable?: (row: T) => boolean
   /** lif: the "Filter" of a column head, from the host's fields; without it the head has none. */
   columnFilter?: (id: string) => ColumnFilter | undefined
+  /** lif (beans-6j62): entries of its own in the menu of a column. */
+  columnActions?: (id: string) => ColumnEntries["actions"]
   /** lif: "Move left" (-1) and "Move right" (1) of a column head: the host orders `columns`. Without it there is no move. */
   onMoveColumn?: (id: string, step: 1 | -1) => void
   /** The accessible name of a row's checkbox (default: the row key). */
@@ -213,6 +215,7 @@ function HeaderMenu<T>({
   column,
   sort,
   filter,
+  actions,
   move,
   hide,
   labels,
@@ -224,6 +227,7 @@ function HeaderMenu<T>({
   column: Column<T>
   sort: { rank: number | null; desc: boolean | null }
   filter: ColumnFilter | undefined
+  actions: ColumnEntries["actions"]
   move: ColumnEntries["move"]
   hide: ColumnEntries["hide"]
   labels: DataTableLabels
@@ -242,7 +246,7 @@ function HeaderMenu<T>({
       chevron={!glyph}
       filtered={!glyph && filtered}
       sorted={glyph ? null : sorted}
-      entries={() => ({ sort: { view, id: column.id, onView }, filter, move, hide })}
+      entries={() => ({ actions, sort: { view, id: column.id, onView }, filter, move, hide })}
       onOpenChange={onOpenChange}
       className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-[calc(100%+0.75rem)] justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
     >
@@ -507,6 +511,7 @@ export function DataTable<T>({
   onCheckedChange,
   checkable,
   columnFilter,
+  columnActions,
   onMoveColumn,
   checkLabel,
   rowLabel,
@@ -802,6 +807,7 @@ export function DataTable<T>({
                         column={column}
                         sort={{ desc, rank: at >= 0 && view.sort.length > 1 ? at + 1 : null }}
                         filter={columnFilter?.(column.id)}
+                        actions={columnActions?.(column.id)}
                         move={onMoveColumn && { left: shownAt > 0 ? () => heads.move(column.id, -1) : undefined, right: shownAt < columnIds.length - 1 ? () => heads.move(column.id, 1) : undefined }}
                         hide={column.keep ? undefined : { run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
                         labels={labels}

@@ -46,19 +46,20 @@ export interface ViewTitleMenuItemsProps {
   onName: (naming: Naming) => void;
   /** What the line must say under the title (a refused save); `null` takes it away. */
   onProblem: (problem: string | null) => void;
-  /** The entry puts the focus somewhere itself (the name box, the list): the menu must not take it back when it closes. */
-  onMoveFocus: () => void;
+  /** An entry that puts the focus somewhere itself (the name box, the list): its move, run once the menu has closed (`useEntryFocus`). */
+  onFocusEntry: (move: () => boolean) => void;
 }
 
 /** Saving the list, then what manages the open view. "Items" is no saved thing: it only has "Save as new view…". */
-export function ViewTitleMenuItems({ onName, onProblem, onMoveFocus }: ViewTitleMenuItemsProps) {
+export function ViewTitleMenuItems({ onName, onProblem, onFocusEntry }: ViewTitleMenuItemsProps) {
   const router = useRouter();
   const { views, home, search, view, open, changed } = useOpenView();
   const off = OFF[useConnectionState()] ?? undefined;
   const query = queryOf(search);
   const nothing = !view && sameList(query, '') ? 'Filter, sort or switch the view first.' : undefined;
   const name = (naming: Naming) => {
-    onMoveFocus();
+    // The box takes the focus as it appears.
+    onFocusEntry(() => true);
     onName(naming);
   };
   return (
@@ -75,10 +76,12 @@ export function ViewTitleMenuItems({ onName, onProblem, onMoveFocus }: ViewTitle
         <DropdownMenuItem
           glyph={Undo2}
           onClick={() => {
-            onMoveFocus();
+            onFocusEntry(() => {
+              focusList();
+              return true;
+            });
             onProblem(null);
             open(view);
-            focusList();
           }}
         >
           Discard changes

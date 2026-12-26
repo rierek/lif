@@ -46,6 +46,8 @@ flowchart LR
   DropdownMenu --> ItemMenu
   SavedViewMenuItems["SavedViewMenuItems (Molecule)"]
   DropdownMenu --> SavedViewMenuItems
+  SearchPlacesPopup["SearchPlacesPopup (Molecule)"]
+  DropdownMenu -->|"label=Search in"| SearchPlacesPopup
   ValueMenu["ValueMenu (Molecule)"]
   DropdownMenu --> ValueMenu
   ViewMenuPopup["ViewMenuPopup (Molecule)"]

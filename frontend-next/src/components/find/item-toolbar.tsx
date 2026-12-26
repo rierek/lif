@@ -4,12 +4,14 @@ import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@/components/data-view-toolbar/data-view-toolbar';
 import { ReadyToggle } from '@/components/find/ready-toggle';
+import { SearchPlacesMenu } from '@/components/find/search-places-menu';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
 import { focusFirstRow, isSearchEnter, isSearchField } from '@/lib/focus-search';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
+import { searchHint } from '@/lib/search-places';
 import { useSlow } from '@/lib/use-slow';
 
 export interface ItemToolbarProps {
@@ -116,8 +118,12 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
   const searching = useSlow(pending);
   const labels = useMemo(
-    () => ({ ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)), ...(searching && { result: () => 'Searching…' }) }),
-    [filtered, relevance, unit, state.sort, searching]
+    () => ({
+      ...labelsFor(filtered, relevance, unit, sortNote(state.sort, relevance)),
+      searchPlaceholder: searchHint(state.searchIn),
+      ...(searching && { result: () => 'Searching…' })
+    }),
+    [filtered, relevance, unit, state.sort, state.searchIn, searching]
   );
   const change = (next: DataViewState) => {
     const typed = next.search !== text;
@@ -151,6 +157,7 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
         searched
         total={total}
         labels={labels}
+        searchEnd={<SearchPlacesMenu places={state.searchIn} onChange={(searchIn) => change({ ...shown, searchIn })} />}
         defaultOrder={defaultOrder}
         extraChips={scopeChip}
         clear={rooted ? keepRoot : clearFilters}

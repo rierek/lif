@@ -79,6 +79,8 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 
 `data-view`: the state has `ready` (URL `ready=1`, only rows that are ready to work on) in place of the kit's `blocked` and `blocking`.
 
+`data-view`, `data-view-toolbar`, `data-table` (beans-6j62): the state has `searchIn`, the places a search looks in (URL `in=title|body|meta`, only with `q`); the toolbar takes `searchEnd` (content at the end of the open field) and the label `searchPlaceholder`, and gives the open field a row of its own on a narrow bar; the table takes `columnActions` for entries of a column menu, and `MenuPopup` a `finalFocus`.
+
 The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.tsx`, not in the default labels of the entry file, so they stay out of the first load.
 
 `markdown-editor`: `shadcn add` drops the opening doc comment of a file without imports, so the drift loop reports `markdown-echo.ts`, `markdown-table.ts` and `markdown-templates.ts`; `shadcn add --dry-run` calls every file identical.

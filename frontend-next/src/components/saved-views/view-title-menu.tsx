@@ -1,6 +1,6 @@
 import { ChevronDown } from 'lucide-react';
-import { useEffect, useRef } from 'react';
-import { useMenuTrigger } from '@/components/data-table/menu-trigger';
+import { useEffect } from 'react';
+import { useEntryFocus, useMenuTrigger } from '@/components/data-table/menu-trigger';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -39,11 +39,8 @@ export function ViewTitleMenu({ name, changed, onName, onProblem }: ViewTitleMen
   useEffect(() => {
     if (changed) preload();
   }, [changed]);
-  // An entry that puts the focus somewhere itself (the name box, the list): the closing menu leaves it there.
-  const moved = useRef(false);
-  useEffect(() => {
-    if (popup.open) moved.current = false;
-  }, [popup.open]);
+  // The name box and the list take the focus: the closing menu leaves it there.
+  const { finalFocus, onFocusEntry } = useEntryFocus(popup.trigger);
   return (
     <>
       <Button {...props} data-opener appearance="title" label={changed ? `${name}, changed` : undefined} title={undefined}>
@@ -62,8 +59,8 @@ export function ViewTitleMenu({ name, changed, onName, onProblem }: ViewTitleMen
         )}
       </Button>
       {mod && (
-        <mod.MenuPopup {...popup} align="start" finalFocus={() => (moved.current ? false : popup.trigger.current)}>
-          <mod.ViewTitleMenuItems onName={onName} onProblem={onProblem} onMoveFocus={() => (moved.current = true)} />
+        <mod.MenuPopup {...popup} align="start" finalFocus={finalFocus}>
+          <mod.ViewTitleMenuItems onName={onName} onProblem={onProblem} onFocusEntry={onFocusEntry} />
         </mod.MenuPopup>
       )}
     </>

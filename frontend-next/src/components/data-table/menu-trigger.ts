@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react"
 import { reportLoaded, reportLoadFailed } from "@/components/ui/load-failed"
 
 /** Where the focus goes when a keyboard opens the menu: the first item, or the last one for ArrowUp. A mouse or touch open has none. */
@@ -127,4 +127,22 @@ export function useMenuTrigger<M>(load: () => Promise<M>, onOpenChange?: (open: 
     },
   }
   return { mod, props, popup: { open, onOpenChange: setOpen, trigger: ref, highlight } }
+}
+
+/**
+ * For a menu with entries that put the focus somewhere themselves: until it has closed the menu holds the focus and takes it back to
+ * its trigger. `onFocusEntry` keeps the move of the picked entry, `finalFocus` (of `MenuPopup`) then runs it. A move that returns
+ * `false` moved nothing: the trigger takes the focus.
+ */
+export function useEntryFocus(trigger: RefObject<HTMLButtonElement | null>) {
+  const entry = useRef<() => boolean>(undefined)
+  const finalFocus = () => {
+    const move = entry.current
+    if (!move) return trigger.current
+    entry.current = undefined
+    // Asked while React takes the menu out, when it drops events, a click among them: the move runs right after.
+    queueMicrotask(() => move() || trigger.current?.focus())
+    return false
+  }
+  return { finalFocus, onFocusEntry: (move: () => boolean) => void (entry.current = move) }
 }

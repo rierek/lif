@@ -18,7 +18,7 @@ const meta = {
     // Without the live feed the connection counts as stale, and saving is off.
     return startLiveStore();
   },
-  args: { onName: fn(), onProblem: fn(), onMoveFocus: fn() },
+  args: { onName: fn(), onProblem: fn(), onFocusEntry: fn() },
   render: (args) => (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button appearance="outline">Entries</Button>} />

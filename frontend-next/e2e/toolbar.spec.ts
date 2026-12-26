@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
+import { onScreenKeyboard } from './keyboard';
 import { closeColumns, openColumns, viewButton } from './pages';
 
 // The proof of the convention Conventions/Toolbar (src/design/conventions/toolbar.mdx): the items page shows, in both views, the compact toolbar
@@ -160,5 +162,49 @@ test.describe('the toolbar convention', () => {
     const filter = page.locator('[data-slot="chip"]').first();
     await expect(filter).toBeVisible();
     expect(await style(page.getByTestId('scope'))).toBe(await style(filter));
+  });
+});
+
+test.describe('the filter popover under a finger', () => {
+  test.use({ viewport: SIZES.phone, hasTouch: true });
+
+  test('opens no keyboard: the focus is on the popover, not on its search field, also in the values of a field', async ({ page, lif, app }) => {
+    await lif.create('Some item');
+    await app.goto('/items');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const popup = page.getByRole('dialog', { name: 'Filter' });
+    await expect(popup).toBeFocused();
+    await popup.getByRole('button', { name: 'Status' }).click();
+    const values = page.getByRole('dialog', { name: 'Status' });
+    await expect(values.getByRole('searchbox')).toBeVisible();
+    await expect(values.getByRole('searchbox')).not.toBeFocused();
+  });
+
+  test('with the keyboard up the sheet stays above it, its search field does not move, and a notice does not push it off the screen', async ({ page, lif, app }) => {
+    const keyboard = await onScreenKeyboard(page);
+    await lif.create('Some item', { tags: ['web-ui'] });
+    await app.goto('/items');
+    await page.getByRole('button', { name: 'Filter', exact: true }).click();
+    const popup = page.getByRole('dialog', { name: 'Filter' });
+    const field = popup.getByRole('searchbox');
+    await field.click();
+    const seen = await keyboard(340);
+    await expect.poll(async () => { const at = (await field.boundingBox())!; return at.y + at.height; }).toBeLessThanOrEqual(seen.bottom);
+    const before = (await field.boundingBox())!.y;
+    expect(before).toBeGreaterThanOrEqual(seen.top);
+    await field.fill('stat');
+    const found = popup.getByRole('button', { name: 'Status' });
+    await expect(popup.getByRole('button', { name: 'Priority' })).toHaveCount(0);
+    const at = (await found.boundingBox())!;
+    expect(at.y + at.height).toBeLessThanOrEqual(seen.bottom);
+    expect((await field.boundingBox())!.y).toBe(before);
+    const sheet = (await popup.boundingBox())!;
+    expect(sheet.y + sheet.height).toBeLessThanOrEqual(seen.bottom);
+
+    // The notice area covers a part of the screen: the sheet ends above it and starts on the screen.
+    await keyboard(0);
+    await field.fill('');
+    await page.evaluate(() => document.documentElement.style.setProperty('--notices-cover', '400px'));
+    await expect.poll(async () => (await popup.boundingBox())!.y).toBeGreaterThanOrEqual(0);
   });
 });

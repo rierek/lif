@@ -27,11 +27,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   HelpDialog["HelpDialog (Organism)"]:::self
   Button["Button (Atom)"]
-  Button --> HelpDialog
+  Button -->|"autoFocus=true, label=Back to help, appearance=link"| HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
-  ExternalLink["ExternalLink (Atom)"]
-  ExternalLink -->|"href=licences.txt"| HelpDialog
   Icon["Icon (Atom)"]
   Icon -->|"tone=red"| HelpDialog
   PriorityLabel["PriorityLabel (Molecule)"]
@@ -43,7 +41,7 @@ flowchart LR
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
-  Text -->|"variant=body"| HelpDialog
+  Text -->|"variant=body, preformatted=true"| HelpDialog
   WaveLegend["WaveLegend (Molecule)"]
   WaveLegend --> HelpDialog
   Root["Root (Page)"]
@@ -57,7 +55,7 @@ flowchart LR
 
 - Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from the interaction map (`src/lib/interactions.ts`), which a test holds against the handlers.
 - The lab's `/` (search) is left out: the FEK toolbar does not let a page open its search; an open point.
-- "Licences" at the end opens `licences.txt` of the build (the third-party packages and their licence texts) beside the app; the dev server has no such file.
+- "Licences" at the end shows `licences.txt` of the build (the third-party packages and their licence texts) in the same dialog, with "Back to help": an app on a home screen has no browser chrome to come back with. The file is fetched at that press; the dev server has no such file.
 
 ### Information
 

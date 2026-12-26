@@ -1,9 +1,9 @@
-import { Ban, CircleQuestionMark } from 'lucide-react';
+import { Ban, ChevronLeft, CircleQuestionMark } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
 import { PriorityLabel } from '@/components/item/priority-label';
 import { Button } from '@/components/ui/button';
 import { DescriptionItem, DescriptionList } from '@/components/ui/description-list';
-import { ExternalLink } from '@/components/ui/external-link';
 import { Icon } from '@/components/ui/icon';
 import { Section } from '@/components/ui/section';
 import { SectionGrid } from '@/components/ui/section-grid';
@@ -52,6 +52,7 @@ const actsAlone = (key: string) => (key.length === 1 && key !== ' ') || key.star
  * The legend and the keys: what the type icons, the status glyphs and the priority symbols mean (from the workflow) and every built
  * key of the interaction map, by where it holds: the keys everywhere, of an item and of the shown view first, then the legend; on a
  * touch screen the legend first. The root of the app owns it, so `?` opens it on every page. With single keys off it names none of them.
+ * "Licences" shows the text of `licences.txt` in the same dialog, so an app on a home screen never leaves for a page without a way back.
  */
 export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDialogProps) {
   const workflow = useWorkflow();
@@ -59,6 +60,19 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
   const singleKeys = useSingleKeys();
   const phone = useBreakpoint() === 'phone';
   const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
+  // `null`: the help shows. Else the licences, with their text once it has arrived.
+  const [licences, setLicences] = useState<{ text?: string } | null>(null);
+  // Back from the licences: the focus returns to the button that led there.
+  const [back, setBack] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const showLicences = () => {
+    setLicences({});
+    body.current?.scrollTo(0, 0);
+    const show = (text: string) => setLicences((now) => now && { text });
+    void fetch('licences.txt')
+      .then((answer) => (answer.ok ? answer.text() : Promise.reject(new Error(answer.statusText))))
+      .then(show, () => show('The licences could not be loaded.'));
+  };
   const first: (InteractionScope | undefined)[] = ['app', 'item', 'open', view];
   // What the descriptions type in the editor is text, not a shortcut: its keys stay.
   const entries = (INTERACTIONS as readonly Interaction[]).map((entry) => ({ ...entry, keys: singleKeys || entry.scope === 'editor' ? entry.keys : entry.keys?.filter((key) => !actsAlone(key)) }));
@@ -140,17 +154,32 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
+      // It opens with the help again.
+      onOpenChangeComplete={(next) => !next && (setLicences(null), setBack(false))}
       size="lg"
-      title="Legend and keys"
-      description={singleKeys && !touch ? 'Click a row or press Tab, then use the keys. A capital letter means Shift.' : 'What the icons and symbols mean, and the keys.'}
+      title={licences ? 'Licences' : 'Legend and keys'}
+      description={licences ? 'The third-party packages in lif and their licence texts.' : singleKeys && !touch ? 'Click a row or press Tab, then use the keys. A capital letter means Shift.' : 'What the icons and symbols mean, and the keys.'}
+      headerStart={licences ? <Button autoFocus icon={ChevronLeft} label="Back to help" onClick={() => (setLicences(null), setBack(true))} /> : undefined}
+      bodyRef={body}
       labels={{ close: 'Close help' }}
       trigger={trigger ? <Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} /> : undefined}
     >
-      <Stack gap={4}>
-        {!singleKeys && <Text variant="body">Single-key shortcuts are off. Turn them on in App settings.</Text>}
-        <SectionGrid twoFrom="dialog">{touch ? [...legend, ...sections] : [...sections.slice(0, before), ...legend, ...sections.slice(before)]}</SectionGrid>
-        <ExternalLink href="licences.txt">Licences</ExternalLink>
-      </Stack>
+      {licences ? (
+        <Text variant="body" preformatted>
+          {licences.text ?? 'Loading…'}
+        </Text>
+      ) : (
+        <Stack gap={4}>
+          {!singleKeys && <Text variant="body">Single-key shortcuts are off. Turn them on in App settings.</Text>}
+          <SectionGrid twoFrom="dialog">{touch ? [...legend, ...sections] : [...sections.slice(0, before), ...legend, ...sections.slice(before)]}</SectionGrid>
+          {/* The row keeps the button as wide as its word; a finger gets 44 px of height (the hit area of a link action). */}
+          <Stack direction="row">
+            <Button appearance="link" autoFocus={back} onClick={showLicences}>
+              Licences
+            </Button>
+          </Stack>
+        </Stack>
+      )}
     </Dialog>
   );
 }

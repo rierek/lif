@@ -113,13 +113,16 @@ export const hasBoxText = () => !discarded && Array.from(boxes).some((box) => bo
 /** The person gave the typed text up: the reload that follows asks nothing more. */
 export const discardUnsaved = () => void (discarded = true);
 
-/** For typed text outside the item forms, which no navigation asks about: while `holds`, a lost sign-in does not reload the page. */
-export function useUnsaved(holds: boolean) {
+/**
+ * For typed text outside the item forms, which no navigation asks about: while `holds`, a lost sign-in does not reload the page.
+ * `copied`: the text has a copy (`lib/form-copy`) and comes back, so the page reloads once that is written.
+ */
+export function useUnsaved(holds: boolean, copied = false) {
   const holding = useRef(holds);
   holding.current = holds;
   useEffect(() => {
     forms.add(holding);
-    boxes.add(holding);
+    if (!copied) boxes.add(holding);
     return () => {
       forms.delete(holding);
       boxes.delete(holding);

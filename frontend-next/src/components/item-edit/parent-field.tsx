@@ -82,7 +82,7 @@ export function ParentField({ parent, parentFor, onPick, onRemove, onCreate, dis
             })
           }
         />
-        <Button appearance="link" size="small" onClick={close} className="justify-self-start">
+        <Button appearance="link" size="small" onClick={close} className="justify-self-start pointer-coarse:min-h-11">
           Cancel
         </Button>
       </div>

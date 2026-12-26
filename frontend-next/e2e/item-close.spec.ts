@@ -137,6 +137,7 @@ test.describe('complete and scrap', () => {
     await dialog.getByRole('button', { name: 'Scrap', exact: true }).click();
     await expect(dialog.getByRole('alert')).toBeVisible();
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
     await expect(app.connection.root()).toHaveAttribute('data-state', 'read-only');
     await app.items.drawerMenu().click();
     for (const name of ['Complete', 'Scrap']) {

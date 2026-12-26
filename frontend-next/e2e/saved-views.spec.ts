@@ -713,6 +713,8 @@ test.describe('title menu', () => {
     ]) {
       await app.goto(address);
       await expect(titleButton(page)).toHaveAccessibleName(name);
+      // A short name is one line: the button does not squeeze its own text.
+      expect(await height(titleButton(page).getByTitle(name))).toBeLessThan(40);
       await expect(line(page)).toHaveCount(2 + views_.length);
       for (const [i, button_] of [name, ...views_, 'New item'].entries()) await expect(line(page).nth(i)).toHaveAccessibleName(button_);
       await expect(changed(page)).toHaveCount(0);

@@ -15,10 +15,11 @@ type DialogLabels = {
 const DEFAULT_LABELS: DialogLabels = { close: "Close" }
 
 // Narrow screens: every size fills the viewport edge to edge, the safe areas and the on-screen keyboard in its padding. A centred
-// dialog keeps as far from both edges as the deeper safe area (a phone in landscape).
+// dialog keeps as far from both edges as the deeper safe area (a phone in landscape). Where not even the header and the footer fit
+// (the keyboard in landscape), the dialog scrolls as a whole.
 const popupVariants = cva(
   [
-    "fixed top-[calc(50%-var(--keyboard-inset,0px)/2)] left-1/2 z-45 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-border bg-modal text-text outline-none",
+    "fixed top-[calc(50%-var(--keyboard-inset,0px)/2)] left-1/2 z-45 flex -translate-x-1/2 -translate-y-1/2 flex-col overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-modal text-text outline-none",
     "max-sm:top-1/2 max-sm:h-dvh max-sm:max-h-none max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0",
     "max-sm:pt-[env(safe-area-inset-top)] max-sm:pr-[env(safe-area-inset-right)] max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))] max-sm:pl-[env(safe-area-inset-left)]",
     "transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 motion-reduce:transition-none",

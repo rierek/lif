@@ -370,6 +370,16 @@ test('with the on-screen keyboard up, Save, the line of the caret and the button
   await dialog.getByLabel('Summary').click();
   await keyboard(340);
   await expect.poll(() => bottom(dialog.getByRole('button', { name: 'Complete', exact: true }))).toBeLessThanOrEqual(above);
+
+  // A phone in landscape: not even the head and the buttons of the dialog fit, so it scrolls as a whole.
+  await keyboard(0);
+  await page.setViewportSize({ width: SIZES.phone.height, height: SIZES.phone.width });
+  await keyboard(200);
+  await expect(dialog).toHaveCSS('overflow-y', 'auto');
+  await dialog.evaluate((popup) => popup.scrollTo(0, 0));
+  for (const control of [dialog.getByRole('heading', { name: 'Complete item' }), dialog.getByRole('button', { name: 'Close' })]) {
+    await expect(control).toBeInViewport();
+  }
 });
 
 test('with the keyboard up the slash list stays above it, and Enter picks no entry that is out of sight', async ({ page, lif, app }) => {

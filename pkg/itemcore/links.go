@@ -539,41 +539,22 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 // RemoveLinksTo removes all links pointing to the given target ID from all items.
 // Returns the number of links removed.
 func (c *Core) RemoveLinksTo(targetID string) (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
+	isTarget := func(id string) bool { return id == targetID }
 	removed := 0
-	for _, b := range c.items {
-		changed := false
-
-		// Remove parent link
-		if b.Parent == targetID {
-			b.Parent = ""
-			changed = true
-			removed++
+	for id, b := range c.items {
+		// Of a linked item, the main file can name the target when memory does not.
+		if c.worktreeLinks[id] == "" && b.Parent != targetID && !slices.Contains(b.Blocking, targetID) && !slices.Contains(b.BlockedBy, targetID) {
+			continue
 		}
-
-		// Remove blocking links
-		originalBlockingLen := len(b.Blocking)
-		b.RemoveBlocking(targetID)
-		if len(b.Blocking) < originalBlockingLen {
-			changed = true
-			removed += originalBlockingLen - len(b.Blocking)
+		gone := map[linkRef]bool{}
+		done, err := c.editLinksOrWarnLocked(id, func(b *item.Item) bool { return dropLinks(b, isTarget, gone) })
+		if done {
+			removed += len(gone)
 		}
-
-		// Remove blocked_by links
-		originalBlockedByLen := len(b.BlockedBy)
-		b.RemoveBlockedBy(targetID)
-		if len(b.BlockedBy) < originalBlockedByLen {
-			changed = true
-			removed += originalBlockedByLen - len(b.BlockedBy)
-		}
-
-		if changed {
-			c.invalidateIncomingLocked()
-			if err := c.saveToDisk(b); err != nil {
-				return removed, err
-			}
+		if err != nil {
+			return removed, err
 		}
 	}
 
@@ -634,8 +615,7 @@ func RenamedAwayIDs(items []*item.Item, prefixes []string) map[string]string {
 // self-references. A link to an ID that a file renamed by hand still records
 // is kept (see RenamedAwayIDs). Returns the number of issues fixed.
 func (c *Core) FixBrokenLinks() (int, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	away := RenamedAwayIDs(c.allItemsLocked(), c.config.AllowedPrefixes())
 	dangles := func(id string) bool {
@@ -645,68 +625,21 @@ func (c *Core) FixBrokenLinks() (int, error) {
 	}
 
 	fixed := 0
-	for _, b := range c.items {
-		changed := false
-
-		// Fix parent link
-		if b.Parent != "" {
-			// Remove self-reference or broken link
-			if b.Parent == b.ID {
-				b.Parent = ""
-				changed = true
-				fixed++
-			} else if dangles(b.Parent) {
-				b.Parent = ""
-				changed = true
-				fixed++
-			}
+	for id, b := range c.items {
+		gone := map[linkRef]bool{}
+		fix := func(b *item.Item) bool {
+			return dropLinks(b, func(target string) bool { return target == id || dangles(target) }, gone)
 		}
-
-		// Fix blocking links
-		originalBlockingLen := len(b.Blocking)
-		var newBlocking []string
-		for _, blocked := range b.Blocking {
-			// Skip self-references
-			if blocked == b.ID {
-				continue
-			}
-			// Skip broken links (target doesn't exist)
-			if dangles(blocked) {
-				continue
-			}
-			newBlocking = append(newBlocking, blocked)
+		// Of a linked item, the main file can be broken when memory is not.
+		if c.worktreeLinks[id] == "" && !fix(b.Clone()) {
+			continue
 		}
-		if len(newBlocking) < originalBlockingLen {
-			b.Blocking = newBlocking
-			changed = true
-			fixed += originalBlockingLen - len(newBlocking)
+		done, err := c.editLinksOrWarnLocked(id, fix)
+		if done {
+			fixed += len(gone)
 		}
-
-		// Fix blocked_by links
-		originalBlockedByLen := len(b.BlockedBy)
-		var newBlockedBy []string
-		for _, blocker := range b.BlockedBy {
-			// Skip self-references
-			if blocker == b.ID {
-				continue
-			}
-			// Skip broken links (target doesn't exist)
-			if dangles(blocker) {
-				continue
-			}
-			newBlockedBy = append(newBlockedBy, blocker)
-		}
-		if len(newBlockedBy) < originalBlockedByLen {
-			b.BlockedBy = newBlockedBy
-			changed = true
-			fixed += originalBlockedByLen - len(newBlockedBy)
-		}
-
-		if changed {
-			c.invalidateIncomingLocked()
-			if err := c.saveToDisk(b); err != nil {
-				return fixed, err
-			}
+		if err != nil {
+			return fixed, err
 		}
 	}
 
@@ -1017,11 +950,11 @@ type BlockingEdge struct {
 // RemoveBlockingEdges removes every given edge from the item that declares it:
 // from the blocked_by list of the waiting item and from the blocking list of
 // the blocker, wherever the edge is declared (one or both). Every other link,
-// including parent, stays. Each changed item is saved once, through the same
-// path as FixBrokenLinks. An edge nobody declares is ignored.
+// including parent, stays. Each changed item is saved once, in the file that
+// backs it: the worktree's for an item linked to one. An edge nobody declares
+// is ignored.
 func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	defer c.lockForWrite()()
 
 	drop := make(map[BlockingEdge]bool, len(edges))
 	touched := make([]string, 0, 2*len(edges))
@@ -1033,18 +966,17 @@ func (c *Core) RemoveBlockingEdges(edges []BlockingEdge) error {
 	touched = slices.Compact(touched)
 
 	for _, id := range touched {
-		b, ok := c.items[id]
-		if !ok {
-			continue
+		edit := func(b *item.Item) bool {
+			links := len(b.BlockedBy) + len(b.Blocking)
+			b.BlockedBy = slices.DeleteFunc(b.BlockedBy, func(x string) bool { return drop[BlockingEdge{Blocker: x, Waiting: id}] })
+			b.Blocking = slices.DeleteFunc(b.Blocking, func(x string) bool { return drop[BlockingEdge{Blocker: id, Waiting: x}] })
+			return len(b.BlockedBy)+len(b.Blocking) != links
 		}
-		blockedBy, blocking := len(b.BlockedBy), len(b.Blocking)
-		b.BlockedBy = slices.DeleteFunc(b.BlockedBy, func(x string) bool { return drop[BlockingEdge{Blocker: x, Waiting: id}] })
-		b.Blocking = slices.DeleteFunc(b.Blocking, func(x string) bool { return drop[BlockingEdge{Blocker: id, Waiting: x}] })
-		if len(b.BlockedBy) == blockedBy && len(b.Blocking) == blocking {
-			continue
+		inMain, inWorktree := edit, edit
+		if c.worktreeLinks[id] != "" {
+			inMain = nil
 		}
-		c.invalidateIncomingLocked()
-		if err := c.saveToDisk(b); err != nil {
+		if err := c.editLinksLocked(id, inMain, inWorktree); err != nil {
 			return err
 		}
 	}

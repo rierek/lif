@@ -39,10 +39,12 @@ func TestSearchIndexField_OnlyTouchedByKnownSeams(t *testing.T) {
 		// Create/Update/Delete, just triggered by a filesystem event
 		// instead of a direct API call. Not a correctness dependency for
 		// any non-search command: errors are logged, never surfaced.
-		"handleChanges":            true,
-		"loadChangedLocked":        true, // the load half of handleChanges
-		"loadWorktreeItemsInitial": true,
-		"handleWorktreeChanges":    true,
+		"handleChanges":         true,
+		"loadChangedLocked":     true, // the load half of handleChanges
+		"refreshLocked":         true, // the same load, after a refused write
+		"overlayWorktreeLocked": true,
+		"revertLocked":          true, // the reload after a worktree goes
+		"handleWorktreeChanges": true,
 	}
 
 	entries, err := os.ReadDir(".")

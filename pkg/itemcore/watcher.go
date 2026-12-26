@@ -376,9 +376,13 @@ func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 		return ItemEvent{}, false
 	}
 
-	_, existed := c.items[newItem.ID]
-	c.setItemLocked(newItem.ID, newItem)
+	stored, existed := c.items[newItem.ID]
 	c.mainPaths[newItem.ID] = newItem.Path
+	// A linked item goes on showing the worktree's version when main changes.
+	if existed && c.worktreeLinks[newItem.ID] != "" && c.dirty[newItem.ID] && stored.ETag() != newItem.ETag() {
+		return ItemEvent{}, false
+	}
+	c.setItemLocked(newItem.ID, newItem)
 	delete(c.dirty, newItem.ID) // Disk is now up-to-date
 
 	if c.searchIndex != nil {

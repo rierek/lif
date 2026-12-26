@@ -26,12 +26,9 @@ interface ItemMenuProps {
   quiet?: boolean;
 }
 
-// A module in an object: `useMenuTrigger` keeps it as state, where a bare component would be taken for an updater.
-const loadPopup = () => Promise.resolve({ Popup: ItemMenuPopup });
-
 /** The kebab menu of one item: a framed icon button that opens the item's actions; a right click or `Shift+F10` on its row opens it too. */
 export function ItemMenu({ title, actions, size = 'default', tabbable = true, quiet = false }: ItemMenuProps) {
-  const { mod, props, popup } = useMenuTrigger(loadPopup);
+  const { props, popup } = useMenuTrigger();
   // Built on its first opening: a tree of 2,000 rows draws 2,000 buttons and no menu.
   const [used, setUsed] = useState(false);
   if (popup.open && !used) setUsed(true);
@@ -47,7 +44,7 @@ export function ItemMenu({ title, actions, size = 'default', tabbable = true, qu
         tabIndex={tabbable ? 0 : -1}
         className={cn(quiet && '[@media(hover:hover)]:opacity-0 group-hover/row:opacity-100 group-focus-within/row:opacity-100 group-aria-[current=true]/row:opacity-100 data-popup-open:opacity-100')}
       />
-      {mod && used && <mod.Popup popup={popup} title={title} actions={actions} />}
+      {used && <ItemMenuPopup popup={popup} title={title} actions={actions} />}
     </>
   );
 }

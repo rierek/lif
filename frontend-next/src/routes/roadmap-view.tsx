@@ -27,7 +27,7 @@ import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
 /** Every fold open, to find what stands below a row. */
-const EVERY = { has: () => true } as unknown as ReadonlySet<string>;
+const EVERY = { has: () => true };
 
 /** What the tree counts: the found rows it shows and how many rows it holds (hidden types and, with Hide done, done work left out). */
 export interface RoadmapCount {

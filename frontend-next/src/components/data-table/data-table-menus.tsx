@@ -23,6 +23,8 @@ export const Check = () => (
 
 /** What the trigger button hands to a popup. */
 export interface PopupProps {
+  /** The ID of the popup, which the open trigger names (`aria-controls`). */
+  id?: string
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The trigger: the popup sits at it, is named by it and returns the focus to it. */
@@ -46,7 +48,7 @@ export interface MenuHeading {
 }
 
 /** The popup of a menu opened by `useMenuTrigger`. */
-export function MenuPopup({ open, onOpenChange, trigger, highlight, at, align, heading, className, finalFocus = trigger, children }: PopupProps) {
+export function MenuPopup({ id, open, onOpenChange, trigger, highlight, at, align, heading, className, finalFocus = trigger, children }: PopupProps) {
   const popup = useRef<HTMLDivElement>(null)
   const headingId = useId()
   const head = heading && (at || heading.always) ? heading.text : undefined
@@ -78,7 +80,7 @@ export function MenuPopup({ open, onOpenChange, trigger, highlight, at, align, h
           sideOffset={point ? 0 : 4}
           className="z-50"
         >
-          <Menu.Popup ref={popup} className={cn(POPUP, className)} finalFocus={finalFocus} aria-labelledby={head !== undefined ? headingId : trigger.current?.id || undefined}>
+          <Menu.Popup ref={popup} id={id} className={cn(POPUP, className)} finalFocus={finalFocus} aria-labelledby={head !== undefined ? headingId : trigger.current?.id || undefined}>
             {head !== undefined && (
               <>
                 {/* One line, cut: the entries give the width. */}

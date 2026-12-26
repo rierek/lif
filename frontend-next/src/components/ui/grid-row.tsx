@@ -101,6 +101,8 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       onKeyDown={onKeyDown}
       onPointerEnter={onReach}
       onFocus={onReach}
+      // Under an open menu no pointer reaches a row: its right click does.
+      onContextMenu={onReach}
       className={cn(
         'group/row relative flex min-w-0 items-center gap-2 @max-xs:gap-1 overflow-hidden border-b border-hairline pr-3 @max-xs:pr-1 text-sm',
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.

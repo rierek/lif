@@ -76,6 +76,54 @@ test.describe('context menu with a pointer and keys', () => {
     expect((await sameByPointer(page, child, 'demo-task', 14)).join('|')).toContain('Set status…');
   });
 
+  test('11: with a menu open, a right click on another Roadmap row opens the menu of that row', async ({ page, lif, app }) => {
+    await project(lif);
+    await app.goto('/items?view=roadmap');
+    await watchBrowserMenu(page);
+    // Rows no pointer has been on: the open menu keeps the pointer from reaching the second one first.
+    const rightClick = async (title: string) => {
+      const box = (await row(page, title).boundingBox())!;
+      await page.mouse.click(box.x + 60, box.y + box.height / 2, { button: 'right' });
+    };
+    await rightClick('demo-task');
+    await expect(menu(page)).toHaveAccessibleName('“demo-task”');
+    await rightClick('demo-epic');
+    await expect(menu(page)).toHaveAccessibleName('“demo-epic”');
+    await expect(menu(page)).toHaveCount(1);
+    expect(await browserMenu(page)).toBe('false');
+  });
+
+  test('a press with Ctrl on a card, the right click of a Mac, lifts nothing and writes nothing', async ({ page, lif, app }) => {
+    const { task } = await project(lif);
+    await app.goto('/items?view=board');
+    const card = page.locator('li[data-board-item]', { hasText: 'demo-task' });
+    const from = (await card.boundingBox())!;
+    const to = (await page.locator('[data-column-head="in-progress"]').boundingBox())!;
+    await page.keyboard.down('Control');
+    await page.mouse.move(from.x + 40, from.y + from.height - 12);
+    await page.mouse.down();
+    await page.mouse.move(to.x + 40, from.y + from.height - 12, { steps: 8 });
+    await expect(page.locator('[data-lifted]')).toHaveCount(0);
+    await page.mouse.up();
+    await page.keyboard.up('Control');
+    await page.waitForTimeout(500);
+    await expect.poll(() => lif.graphql<{ item: { status: string } }>(`{ item(id: "${task}") { status } }`).then((data) => data.item.status)).toBe('todo');
+  });
+
+  test('a menu event without a place, as a key sends it, opens at the ⋯ on its first entry; the open ⋯ names its menu', async ({ page, lif, app }) => {
+    await project(lif);
+    await app.goto('/items');
+    await row(page, 'demo-task').evaluate((element) => element.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })));
+    await expect(page.getByRole('menuitem').first()).toBeFocused();
+    const button = row(page, 'demo-task').locator('[data-row-menu]');
+    const popup = (await menu(page).boundingBox())!;
+    const at = (await button.boundingBox())!;
+    expect(Math.abs(popup.x + popup.width - (at.x + at.width))).toBeLessThan(4);
+    await expect(button).toHaveAttribute('aria-controls', (await menu(page).getAttribute('id'))!);
+    await page.keyboard.press('Escape');
+    await expect(button).not.toHaveAttribute('aria-controls');
+  });
+
   test('12: Shift+F10 and the menu key open the same menu once, on its first entry', async ({ page, lif, app }) => {
     await project(lif);
     for (const [path, on, title] of [
@@ -227,6 +275,21 @@ test.describe('context menu with a pointer and keys', () => {
     await expect(menu(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(button).toBeFocused();
+  });
+
+  test('a scope chosen during a search shows the way to the element once the search is gone', async ({ page, lif, app }) => {
+    await project(lif);
+    await app.goto('/items?view=roadmap');
+    await row(page, 'demo-line').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Collapse all below' }).click();
+    await page.getByRole('button', { name: 'Search this list' }).click();
+    const search = page.getByRole('searchbox', { name: 'Search this list' });
+    await search.fill('demo-task');
+    await expect(row(page, 'demo-task')).toBeVisible();
+    await row(page, 'demo-epic').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Show only items in “demo-epic”' }).click();
+    await search.fill('');
+    await expect(row(page, 'demo-task')).toBeVisible();
   });
 
   test('the Roadmap folds all below a row; a filter locks the folds, a scope does not', async ({ page, lif, app }) => {

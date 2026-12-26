@@ -95,7 +95,7 @@ const EDGE = 8;
 const cardOf = (active: Active) => active.data.current as { row: Row; lane: string };
 const spotOf = (over: Over | null) => over?.data.current as Spot | undefined;
 
-/** A mouse or pen lifts a card anywhere on it, a finger only at its grip, so elsewhere it scrolls; the menu never lifts. */
+/** A mouse or pen lifts a card anywhere on it, a finger only at its grip, so elsewhere it scrolls; the menu never lifts, and a press with Ctrl asks for it (a Mac). */
 class CardSensor extends PointerSensor {
   static override activators = [
     {
@@ -103,7 +103,7 @@ class CardSensor extends PointerSensor {
       handler: ({ nativeEvent: event, currentTarget }: ReactPointerEvent) => {
         const target = event.target as Element;
         // The open menu is drawn elsewhere, but its events still bubble through the card.
-        if (!event.isPrimary || event.button !== 0 || !currentTarget.contains(target) || target.closest('button:not([data-board-target])')) return false;
+        if (!event.isPrimary || event.button !== 0 || event.ctrlKey || !currentTarget.contains(target) || target.closest('button:not([data-board-target])')) return false;
         return event.pointerType !== 'touch' || target.closest('[data-grip]') !== null;
       }
     }

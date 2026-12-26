@@ -139,13 +139,13 @@ export function Root() {
   // `n`, `c` and `y` do nothing over the form of an item, an open popover or a menu.
   const clear = () => free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]');
   const start = ({ key }: KeyboardEvent) => clear() && void startWays().then((m) => m.startByKey(router, key));
-  // Asked again when the code is there: a form may have opened meanwhile.
   /** `L` and `M`. The turn is taken at the press: the code and the view come later, and another key may have come first. */
   const showView = (view: 'list' | 'roadmap') => {
     if (!clear()) return;
     const turn = endFocusMain();
     void itemKeys().then((m) => m.showView(router, view, turn));
   };
+  // Asked again when the code is there: a form may have opened meanwhile.
   const copyChord = () => clear() && withCopy((flow) => clear() && flow.startChord());
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),

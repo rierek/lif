@@ -62,7 +62,8 @@ export function listenForItemMenu(): () => void {
     // While a card is dragged no menu opens.
     if (document.querySelector('[data-lifted]')) return;
     window.getSelection()?.removeAllRanges();
-    openMenu(button, { x: event.clientX, y: event.clientY });
+    // Without a place (a key sends the event so) the menu stands at its button.
+    openMenu(button, event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : undefined);
   };
   const key = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !menuKeys.includes(event.shiftKey ? `Shift+${event.key}` : event.key)) return;

@@ -127,7 +127,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         state={state}
         onStateChange={onChange}
         actions={actions}
-      checkedInMenu={checkedInMenu}
+        checkedInMenu={checkedInMenu}
         empty={
           filtered ? (
             <FoundNothing state={state} total={all.size} onChange={onChange} />

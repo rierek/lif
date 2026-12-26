@@ -296,7 +296,7 @@ export interface RoadmapRow {
 }
 
 /** The visible rows in order. `expanded` says which containers are open; a filter opens every container that holds a match. */
-export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapView, expanded: ReadonlySet<string>): RoadmapRow[] {
+export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapView, expanded: Pick<ReadonlySet<string>, 'has'>): RoadmapRow[] {
   const t = traitsOf(workflow);
   const natural = naturalOf(t);
   const order = (nodes: RoadmapNode[]): RoadmapNode[] => {
@@ -371,7 +371,8 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
       out.push({ key: n.key, node: n, depth, pos: i + 1, size: visible.length, open, context: n.kind === 'item' && (view.filtering ? !view.matched.has(n.key) : above.includes(n.key)), sectionStart: false, through: [], ends: [] });
       if (!open) return;
       if (kids.length) visit(kids, depth + 1);
-      else if (!view.filtering) {
+      // Above a scoped element nothing is said: what is hidden beside it may be open.
+      else if (!view.filtering && !above.includes(n.key)) {
         out.push({ key: `${n.key}#note`, node: n, depth: depth + 1, pos: 1, size: 1, open: false, note: n.kids.length ? 'done' : 'empty', context: false, sectionStart: false, through: [], ends: [] });
       }
     });

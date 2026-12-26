@@ -27,9 +27,9 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   TreeGrid["TreeGrid (Molecule)"]:::self
   ColumnMenu["ColumnMenu (Molecule)"]
-  ColumnMenu --> TreeGrid
+  ColumnMenu -->|"filtered=false"| TreeGrid
   GridRow["GridRow (Molecule)"]
-  GridRow -->|"header=true, width=toggle, width=glyph"| TreeGrid
+  GridRow --> TreeGrid
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| TreeGrid
   ItemList["ItemList (Organism)"]
@@ -45,7 +45,9 @@ flowchart LR
 
 ## Decisions & Information
 
-- Wave 7, catalogue 115. It is a container: the id, the status name and the percentage of its cells give way to the title as it gets narrower, whatever the window (as the lab tree).
+- Wave 7, catalogue 115. It is a container: the id, the status name, the progress and the count of its cells give way to the title as it gets narrower, whatever the window (as the lab tree).
+- The head has the form of the List: mixed case, weight 600, 44 px high on touch.
+- A sorted column that is gone (ID, Blocked) is named beside the title head, with arrow and rank: else the order looks unexplained. The column is not kept, since the title would fall below its least width.
 - The keys live in `src/lib/use-tree-keys.ts`; the organism passes the handler, so the help lists the same table.
 - Not virtualised, as in the lab.
 
@@ -73,7 +75,7 @@ Not on a phone, which hides the header row from sight.
 
 #### Purpose
 
-A narrow grid: the id, the status name and the percentage give way to the title (a container query, not the window).
+A narrow grid: the id, the status name and the progress give way to the title (a container query, not the window); a sorted column that is gone is named beside the title head.
 
 #### Preview
 

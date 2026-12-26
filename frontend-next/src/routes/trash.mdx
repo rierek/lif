@@ -27,7 +27,7 @@ flowchart LR
   EmptyTrashDialog["EmptyTrashDialog (Organism)"]
   EmptyTrashDialog --> Trash
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"title=Trash"| Trash
+  PageHeader -->|"title=Trash, keepTitle=true"| Trash
   Stack["Stack (Layout)"]
   Stack --> Trash
   Text["Text (Atom)"]

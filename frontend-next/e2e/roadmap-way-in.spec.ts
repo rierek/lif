@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from './app';
 import type { LifCLI } from './fixtures';
 import { viewButton, type App } from './pages';
@@ -8,6 +8,26 @@ import { viewButton, type App } from './pages';
 const note = (page: Page, text: string) => page.getByTestId('roadmap-note').filter({ hasText: text });
 const focusedRow = (page: Page) => page.locator('[role="treegrid"] [role="row"]:focus');
 const entry = (page: Page, name: string) => page.getByRole('menuitem', { name, exact: true });
+
+async function expandAll(page: Page) {
+  await page.getByRole('button', { name: /^View: / }).click();
+  await page.getByRole('menuitem', { name: 'Expand all' }).click();
+}
+
+/** Four levels, a blocked task with a long title among the leaves and a feature whose work is all done. */
+async function deepTree(lif: LifCLI) {
+  const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+  const epic = await lif.create('Epic Now', { type: 'epic', status: 'in-progress', parent: line });
+  const feature = await lif.create('Feature Now', { type: 'feature', status: 'in-progress', parent: epic });
+  const blocked = 'A blocked task with a title longer than a phone';
+  const waiting = await lif.create(blocked, { status: 'todo', parent: feature });
+  const blocker = await lif.create('Task open', { status: 'todo', parent: feature });
+  lif.run(['update', waiting, '--blocked-by', blocker]);
+  const stored = await lif.create('Feature Stored', { type: 'feature', status: 'in-progress', parent: epic });
+  await lif.create('Old One', { status: 'completed', parent: stored });
+  lif.run(['archive']);
+  return { blocked };
+}
 const actionsOf = (page: Page, title: string) => page.getByRole('button', { name: `Actions for ${title}` }).first();
 
 /** A line with two open epics of the same length of title: one holds two finished tasks, then archived; the other nothing. */
@@ -281,6 +301,19 @@ test.describe('Show in Roadmap', () => {
     });
   }
 
+  test('the found row wears the focus ring also after a click, until the next press', async ({ lif, app, page }) => {
+    const { done } = await far(lif);
+    await app.goto(`/items?view=roadmap&item=${done}`);
+    await app.items.drawerMenu().click();
+    await entry(page, 'Show in Roadmap').click();
+    const row = app.roadmap.row('Done Beta');
+    await expect(row).toBeFocused();
+    await expect(row).toHaveCSS('outline-style', 'solid');
+    await expect(row).toHaveCSS('outline-width', '2px');
+    await page.mouse.click(400, 2);
+    await expect(row).toHaveCSS('outline-style', 'none');
+  });
+
   test('a fold made afterwards stays after a drawer was opened and closed', async ({ lif, app, page }) => {
     const { open } = await far(lif);
     await app.goto(`/items?view=roadmap&item=${open}`);
@@ -505,4 +538,119 @@ test.describe('widths', () => {
       expect(missing, sort).toBeLessThanOrEqual(0.01);
     }
   });
+
+  test('a percentage stands only where its bar does; beside the drawer a blocked row says so before its title', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'the desk window at several widths');
+    const { blocked } = await deepTree(lif);
+    await app.goto('/items?view=roadmap');
+    await expandAll(page);
+    const row = app.roadmap.row(blocked);
+    const beforeTitle = row.getByRole('gridcell').filter({ has: page.getByText(blocked) }).getByRole('img', { name: /^Blocked/ });
+    const count = (name: 'percent' | 'bar') =>
+      app.roadmap.grid().evaluate((grid, which) => {
+        const cells = which === 'bar' ? [...grid.querySelectorAll('[role="row"][aria-level] :is(progress, [role="progressbar"])')] : [...grid.querySelectorAll('[role="row"][aria-level] [role="gridcell"]')].filter((cell) => /^\d+%$/.test(cell.textContent ?? ''));
+        return cells.filter((cell) => cell.getBoundingClientRect().width > 0).length;
+      }, name);
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect.poll(() => count('bar')).toBeGreaterThan(0);
+    expect(await count('percent')).toBe(await count('bar'));
+    await expect(beforeTitle).toBeHidden();
+    await expect(row.getByRole('img', { name: /^Blocked/ })).toHaveCount(1);
+    await page.setViewportSize({ width: 1060, height: 800 });
+    await expect.poll(() => count('bar')).toBe(0);
+    expect(await count('percent')).toBe(0);
+    await app.roadmap.row('Epic Now').click();
+    await expect(app.items.drawer()).toBeVisible();
+    await page.setViewportSize({ width: 820, height: 800 });
+    await expect(beforeTitle).toBeVisible();
+    await expect(row.getByRole('img', { name: /^Blocked/ })).toHaveCount(1);
+  });
+
+  test('a sort key whose column the tree has let go is named in the head', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'the desk window at several widths');
+    const line = await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    await page.setViewportSize({ width: 820, height: 800 });
+    await app.goto(`/items?view=roadmap&sort=blocked&sort=title&item=${line}`);
+    await expect(app.items.drawer()).toBeVisible();
+    // The head with the title, by its column menu: the drawer is not modal here.
+    const head = page.getByRole('columnheader').filter({ has: page.locator('[data-column-head="title"]') });
+    await expect(head).toContainText('Blocked', { useInnerText: true });
+    await expect(head).toHaveAccessibleName(/Blocked ?, sorted ascending, key 1/);
+    await app.goto('/items?view=roadmap&sort=blocked&sort=title');
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect(page.locator('[data-column-head="blocked"]')).toBeVisible();
+    await expect(head).not.toContainText('Blocked', { useInnerText: true });
+  });
+
+  test('the heads of the Roadmap have the form of the heads of the List', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'the word heads of the desk window');
+    await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    const look = (head: Locator) => head.evaluate((el) => (({ textTransform, fontWeight, fontSize, letterSpacing, color }) => ({ textTransform, fontWeight, fontSize, letterSpacing, color }))(getComputedStyle(el)));
+    await app.goto('/items?view=roadmap');
+    const tree = await look(page.locator('[data-column-head="title"]'));
+    await app.goto('/items');
+    const list = await look(app.items.table().getByRole('columnheader', { name: /^Title/ }).getByRole('button'));
+    expect(tree).toEqual(list);
+    expect(tree.fontWeight).toBe('600');
+  });
+
+  test('on a touch screen 820 px wide the heads of the Roadmap are as high as those of the List', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'the coarse pointer is the touch of the phone project');
+    await lif.create('Line Now', { type: 'milestone', status: 'in-progress' });
+    await page.setViewportSize({ width: 820, height: 1100 });
+    const height = async (head: Locator) => (await head.boundingBox())!.height;
+    await app.goto('/items?view=roadmap');
+    await expect.poll(() => height(page.locator('[data-column-head="title"]'))).toBeGreaterThanOrEqual(44);
+    await app.goto('/items');
+    await expect.poll(() => height(app.items.table().getByRole('columnheader', { name: /^Title/ }).getByRole('button'))).toBeGreaterThanOrEqual(44);
+  });
+
+  test('on a phone a deep title keeps its room, the row menus stay in line and a blocked row says so before its title', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone only');
+    const { blocked } = await deepTree(lif);
+    await app.goto('/items?view=roadmap');
+    await expandAll(page);
+    await expect(app.roadmap.row('Task open')).toBeVisible();
+    // Four levels: line, epic, feature, task. The leaves and the element whose work is all done.
+    const titles = app.roadmap.grid().locator('[role="row"][aria-level="4"] [role="gridcell"].flex-1, [role="row"][aria-level="3"] [role="gridcell"].flex-1');
+    const narrowest = (level: number) => app.roadmap.grid().locator(`[role="row"][aria-level="${level}"] [role="gridcell"].flex-1`).evaluateAll((cells) => Math.min(...cells.map((cell) => cell.getBoundingClientRect().width)));
+    for (const [width, least] of [
+      [390, 135],
+      [360, 110]
+    ] as const) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(titles.first()).toBeVisible();
+      await expect.poll(() => narrowest(4), `${width}`).toBeGreaterThanOrEqual(least);
+      expect(await narrowest(3), `${width}`).toBeGreaterThanOrEqual(least);
+      const menus = await app.roadmap.grid().getByRole('button', { name: /^Actions for / }).evaluateAll((buttons) => buttons.map((button) => Math.round(button.getBoundingClientRect().right)));
+      expect(new Set(menus).size, `${width}`).toBe(1);
+      expect(await app.roadmap.grid().evaluate((grid) => Math.max(grid.scrollWidth - grid.clientWidth, document.documentElement.scrollWidth - innerWidth)), `${width}`).toBeLessThanOrEqual(0);
+      await expect(app.roadmap.grid().getByText('all done').filter({ visible: true }), `${width}`).toHaveCount(0);
+      await expect(app.roadmap.row(blocked).getByRole('img', { name: /^Blocked/ }), `${width}`).toBeVisible();
+    }
+  });
+
+  test('every entry of an item menu of the List, of checked rows and of the Archive leads with an icon', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desk', 'right-click of the desk');
+    const epic = await lif.create('Epic Menu', { type: 'epic' });
+    await lif.create('Child one', { parent: epic });
+    await lif.create('Child two', { parent: epic });
+    const bare = () => page.getByRole('menu').getByRole('menuitem').evaluateAll((entries) => entries.filter((e) => !e.querySelector('svg.lucide:not(.lucide-chevron-right)')).map((e) => e.textContent));
+    const check = async (opener: Locator) => {
+      await opener.click({ button: 'right' });
+      await expect(page.getByRole('menuitem').first()).toBeVisible();
+      expect(await bare()).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
+    await app.goto('/items');
+    await check(app.items.row(/Child one/).getByRole('gridcell').nth(1));
+    for (const title of ['Child one', 'Child two']) await page.getByRole('checkbox', { name: `Select ${title}` }).check();
+    await check(app.items.row(/Child one/).getByRole('gridcell').nth(1));
+    const done = await lif.create('Old entry', { status: 'completed' });
+    await lif.graphql(`mutation { archiveItem(id: "${done}") }`);
+    await app.goto('/archive');
+    await check(app.items.row(/Old entry/).getByRole('gridcell').nth(1));
+  });
 });
+

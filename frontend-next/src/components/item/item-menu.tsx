@@ -1,15 +1,13 @@
-import { Archive, ArchiveRestore, ArrowRightLeft, CircleCheckBig, CircleX, Copy, EllipsisVertical, Flag, Focus, PanelRightOpen, Pencil, Plus, Trash2, Waves } from 'lucide-react';
+import { EllipsisVertical } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { useMenuTrigger } from '@/components/data-table/menu-trigger';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub } from '@/components/ui/dropdown-menu';
-import type { ItemAction, ItemActionId } from '@/lib/interaction-core';
+import { actionGlyph } from '@/lib/action-glyphs';
+import type { ItemAction } from '@/lib/interaction-core';
 import { placeMenuParts } from '@/lib/menu-at';
 import { cn } from '@/lib/utils';
-
-/** The glyph of each action; here, not in `interactions.ts`, so the list's first load carries no menu glyphs. */
-const GLYPH = { 'item.open': PanelRightOpen, 'item.edit': Pencil, 'item.scope': Focus, 'item.show-in': Focus, 'item.in-roadmap': Flag, 'go.waves': Waves, 'item.complete': CircleCheckBig, 'item.status': ArrowRightLeft, 'item.scrap': CircleX, 'item.create': Plus, 'item.archive': Archive, 'item.unarchive': ArchiveRestore, 'item.delete': Trash2, 'item.copy': Copy } satisfies Record<ItemActionId | 'item.show-in', unknown>;
 
 const loadPopup = () => placeMenuParts().then(() => ({ Popup: ItemMenuPopup }));
 
@@ -62,7 +60,7 @@ function ItemMenuPopup({ popup, title, actions }: { popup: Omit<PopupProps, 'chi
   return (
     <MenuPopup {...popup} align="end" heading={{ text: `“${title}”` }} finalFocus={finalFocus} className="max-h-(--available-height) min-w-40">
       {(typeof actions === 'function' ? actions() : actions).map((action) => {
-        const glyph = action.glyph ?? GLYPH[action.id as ItemActionId | 'item.show-in'];
+        const glyph = action.glyph ?? actionGlyph(action.id);
         return (
           <Fragment key={action.id}>
             {action.separated && <DropdownMenuSeparator />}

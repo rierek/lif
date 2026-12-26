@@ -84,8 +84,11 @@ export const copyFormats = (count: number, childless = false) =>
 
 export const interactionLabel = (id: CoreId) => CORE_INTERACTIONS.find((entry) => entry.id === id)!.label;
 
+/** A title inside the words of a menu entry: a long one is cut, so that the entry stays one line. */
+const cutTitle = (title: string) => (title.length > 26 ? `${title.slice(0, 25).trimEnd()}…` : title);
+
 /** The name of the list scope action where the item is known by its title. */
-const showOnly = (title: string) => `Show only items in “${title}”`;
+const showOnly = (title: string) => `Show only items in “${cutTitle(title)}”`;
 
 /** The name of a format where "Copy" already stands around it (the submenu, the key hint): "Front matter". */
 export const formatName = (label: string) => label[5]!.toUpperCase() + label.slice(6);

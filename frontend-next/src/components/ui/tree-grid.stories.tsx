@@ -79,8 +79,18 @@ export const varHeadMenus: Story = {
   }
 };
 
-/** A narrow grid: the id, the status name and the percentage give way to the title (a container query, not the window). */
+/** A narrow grid: the id, the status name and the progress give way to the title (a container query, not the window); a sorted column that is gone is named beside the title head. */
 export const varNarrow: Story = {
+  args: {
+    columns: [
+      { label: 'Title', width: 'fill', menu: { id: 'title', name: 'Title, column menu, sorted ascending, key 2', sorted: { desc: false, rank: 2 }, entries: () => ({}) } },
+      { label: 'Id', width: 'id', menu: { id: 'id', name: 'Id, column menu, sorted ascending, key 1', sorted: { desc: false, rank: 1 }, entries: () => ({}) } },
+      { label: 'Status', width: 'status' },
+      { label: 'Progress', width: 'bar' },
+      { label: 'Percent done', width: 'percent', hidden: true },
+      { label: 'Done', width: 'count' }
+    ]
+  },
   decorators: [
     (Story) => (
       <div className="w-96">
@@ -89,7 +99,7 @@ export const varNarrow: Story = {
     )
   ],
   play: async ({ canvasElement }) => {
-    const id = [...canvasElement.querySelectorAll('[role="columnheader"]')].find((header) => header.textContent === 'Id');
-    await expect(id).not.toBeVisible();
+    await expect(canvasElement.querySelector('[data-column-head="id"]')).not.toBeVisible();
+    await expect(within(canvasElement).getByRole('columnheader', { name: /Id ?, sorted ascending, key 1/ })).toBeVisible();
   }
 };

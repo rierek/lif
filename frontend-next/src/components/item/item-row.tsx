@@ -4,7 +4,7 @@ import type { Glyph } from '@/lib/glyphs';
 import { idTailStart } from '@/lib/split-id';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
-import { GridCell, GridCellGroup, GridRow, type RowGuides } from '@/components/ui/grid-row';
+import { GridCell, GridCellGroup, GridInstead, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
 import { BlockedGlyph } from './blocked-glyph';
@@ -42,6 +42,8 @@ interface ItemRowProps {
   onToggle?: () => void;
   /** Marks the row as the one open in the preview. */
   current?: boolean;
+  /** The row a way led to: the focus ring whatever the input. */
+  found?: boolean;
   /** Shown as the way to a match of a filter, not as a match: it recedes further. */
   context?: boolean;
   /** The connection is lost and this is the last content: the row recedes. */
@@ -72,7 +74,7 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
  * with a short bar before the ID and without the percentage, and no menu cell without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], quietMenu, href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, found, context, stale, section, position, tabbable, guides, rowRef, actions = [], quietMenu, href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
   // A builder always yields actions; it runs when the menu opens.
   const hasMenu = typeof actions === 'function' || actions.length > 0;
@@ -90,6 +92,12 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
   const group = wrap === true && chips.length > 0;
   const title = (
     <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
+      {/* Where a tree has no room for the Blocked column, its mark stands before the title, as in the List beside the drawer. */}
+      {tree && (
+        <GridInstead of="flag">
+          <BlockedGlyph id={row.id} dim={dim} />
+        </GridInstead>
+      )}
       {row.title}
     </GridCell>
   );
@@ -112,6 +120,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       onToggle={onToggle}
       toggleLabel={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
       current={current}
+      found={found}
       wrap={wrap}
       joined={joined}
       tone={context ? 'faint' : status.archive || stale ? 'dim' : 'default'}

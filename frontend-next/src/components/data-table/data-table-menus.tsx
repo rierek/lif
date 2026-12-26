@@ -1,7 +1,9 @@
 import { Menu } from "@base-ui/react/menu"
 import { useCallback, useId, useRef, type ReactNode, type RefObject } from "react"
 
+import { Icon } from "@/components/ui/icon"
 import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE, MENU_TOUCH_BACKDROP } from "@/components/ui/menu-surface"
+import { actionGlyph } from "@/lib/action-glyphs"
 import type { MenuAt } from "@/lib/menu-at"
 import { cn } from "@/lib/utils"
 
@@ -146,10 +148,16 @@ export function ColumnsPopup<T>({
 /** The actions popup of one row. An action that is off shows its reason under the label (a touch screen has no tooltip); the reason is its description. */
 export function RowActionsPopup<T>({ popup, actions, data, heading }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T; heading?: MenuHeading }) {
   const reasonId = useId()
+  // lif: the entries of an item menu carry the glyphs of `ItemMenu`.
+  const glyphOf = (a: RowAction<T>) => {
+    const glyph = a.glyph ?? actionGlyph(a.id)
+    return glyph && <Icon glyph={glyph} size="small" />
+  }
   const entry = (a: RowAction<T>): ReactNode =>
     a.items ? (
       <Menu.SubmenuRoot key={a.id}>
         <Menu.SubmenuTrigger className={cn(ITEM, "data-popup-open:bg-brand-soft")}>
+          {glyphOf(a)}
           {a.label}
           <svg viewBox="0 0 16 16" aria-hidden className="ml-auto size-3.5 shrink-0 fill-none stroke-current stroke-2">
             <path d="M6 3.5 10.5 8 6 12.5" />
@@ -171,6 +179,7 @@ export function RowActionsPopup<T>({ popup, actions, data, heading }: { popup: O
         disabled={a.disabled?.(data) || a.reason !== undefined}
         onClick={() => a.run(data, popup.trigger.current)}
       >
+        {glyphOf(a)}
         {a.reason === undefined ? (
           a.label
         ) : (

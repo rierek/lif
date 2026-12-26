@@ -130,6 +130,11 @@ describe('itemActions', () => {
     expect(itemActions('a', { above: [], showIn })).toEqual([]);
   });
 
+  it('cuts a long title, so that the entry stays one line', () => {
+    const [one] = itemActions('a', { above: [{ id: 'e', title: 'A title that is far too long for one line of a menu' }], showIn: () => {} });
+    expect(one!.label).toBe('Show only items in “A title that is far too l…”');
+  });
+
 describe('Copy in the item menu', () => {
   const copyOf = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', verbs).find((action) => action.id === 'item.copy')!;
 

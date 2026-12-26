@@ -304,6 +304,7 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
               expanded={row.open}
               onToggle={n.container ? () => toggle(row, !row.open) : undefined}
               current={n.row.id === selected || row.key === washed}
+              found={row.key === washed}
               actions={menu?.(row)}
               quietMenu
               context={row.context}

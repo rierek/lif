@@ -58,6 +58,8 @@ export interface RowAction<T> {
   items?: readonly RowAction<T>[]
   /** A separator stands before the entry: a new group starts. */
   separated?: boolean
+  /** lif: the glyph of an entry whose ID names none (`lib/action-glyphs.ts`). */
+  glyph?: Glyph
 }
 
 /** One filter column with the counts its menu shows. */

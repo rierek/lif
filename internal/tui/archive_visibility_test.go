@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -228,7 +229,7 @@ func TestReadyUnaffectedByArchiveToggle(t *testing.T) {
 // called out for T7 (bt-zhwl's "Notes for T7"): a showArchived=true toggle
 // from the OLD repo must not leak into the newly loaded repo.
 func TestRepoSwitchResetsShowArchived(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // applyRepoSwitched's best-effort config.SetLastRepo must not touch the real $HOME
+	testhome.Set(t, t.TempDir()) // applyRepoSwitched's best-effort config.SetLastRepo must not touch the real $HOME
 
 	m := fixtureModel(t, archiveFixtureBeans())
 	m.showArchived = true

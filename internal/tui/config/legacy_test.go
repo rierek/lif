@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func writeFile(t *testing.T, path, content string) {
@@ -23,7 +25,7 @@ func writeFile(t *testing.T, path, content string) {
 // to ~/.config/lif/tui and keeps the map, and the legacy file stays untouched.
 func TestLegacyConfigIsReadAndSaveMigrates(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	legacy := filepath.Join(home, ".config", "beans-tui", "config.yaml")
 	legacyYAML := "repos:\n  - /repo/a\n  - /repo/b\nrepo_beans_paths:\n  /repo/a: /store/a\n"
 	writeFile(t, legacy, legacyYAML)
@@ -64,7 +66,7 @@ func TestLegacyConfigIsReadAndSaveMigrates(t *testing.T) {
 
 func TestLegacyStateIsRead(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	writeFile(t, filepath.Join(home, ".config", "beans-tui", "state.json"), `{"last_repo":"/repo/legacy"}`)
 
 	st, err := Load()

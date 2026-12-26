@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -619,7 +620,11 @@ func (c *Core) findMainItemFile(id string) string {
 
 // loadItemFrom reads and parses an item file, calculating its relative path from the given root.
 func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
-	f, err := os.Open(path)
+	var f *os.File
+	err := fsretry.Do(func() (err error) {
+		f, err = os.Open(path)
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) {
 		// Not a file that is gone: the entry stays, and reading it again fails.
 		if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&fs.ModeSymlink != 0 {
@@ -645,7 +650,7 @@ func (c *Core) parseItemFile(r io.Reader, path, root string) (*item.Item, error)
 	if err != nil {
 		return nil, err
 	}
-	b.Path = relPath
+	b.Path = filepath.ToSlash(relPath)
 
 	// Extract ID and slug from filename
 	filename := filepath.Base(path)

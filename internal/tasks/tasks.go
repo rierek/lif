@@ -18,6 +18,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/rierek/lif/internal/stepshell"
 	"github.com/rierek/lif/pkg/config"
 )
 
@@ -132,8 +133,9 @@ type IO struct {
 // Empty: Run returns "lif binary not found" before the first step.
 var LifPath string
 
-// lifVar matches a use of $LIF or ${LIF}, not of $LIF_ROOT.
-var lifVar = regexp.MustCompile(`\$\{?LIF\b`)
+// lifVar matches a use of $LIF or ${LIF}, or of $env:LIF in PowerShell, where
+// $Env:LIF is the same variable, but not of $LIF_ROOT.
+var lifVar = regexp.MustCompile(`\$\{?(?i:env:)?LIF\b`)
 
 // usesLif reports whether a step of plan refers to $LIF. A task that does not
 // needs no lif binary.
@@ -167,14 +169,6 @@ func (e *StepError) Unwrap() error { return e.Err }
 // ErrInterrupted is the Err of a StepError after lif got SIGINT, SIGTERM or
 // SIGHUP while a step ran. The run stops after that step.
 var ErrInterrupted = errors.New("interrupted")
-
-// shell is sh from PATH, else /bin/sh: cron and launchd start with a bare PATH.
-func shell() string {
-	if p, err := exec.LookPath("sh"); err == nil {
-		return p
-	}
-	return "/bin/sh"
-}
 
 // Run executes plan in order. args go to the last entry (the top task) only.
 func Run(root string, plan []Planned, args []string, streams IO, extraEnv []string) error {
@@ -212,7 +206,7 @@ func RunContext(ctx context.Context, root string, plan []Planned, args []string,
 			}
 		}
 		for j, step := range p.Task.Steps {
-			cmd := exec.CommandContext(ctx, shell(), append([]string{"-ec", step, p.Name}, taskArgs...)...)
+			cmd := stepshell.Command(ctx, step, p.Name, taskArgs, true)
 			cmd.Dir = root
 			cmd.Env = env
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = streams.Stdin, streams.Stdout, streams.Stderr
@@ -230,7 +224,9 @@ func RunContext(ctx context.Context, root string, plan []Planned, args []string,
 			if errors.As(err, &ee) {
 				if ws, ok := ee.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
 					se.Signal = ws.Signal()
-				} else if ee.ExitCode() > 0 {
+				} else if ee.ExitCode() > 0 && ctx.Err() == nil {
+					// Windows has no signals: a step killed when ctx ends
+					// exits with 1, which is not the step's own code.
 					se.Code = ee.ExitCode()
 				}
 			}

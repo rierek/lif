@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/filelock"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/internal/search"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -1330,8 +1331,10 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		if path == "" {
 			path = filepath.Join(c.root, storedItem.Path)
 		}
-		var err error
-		lock, err = filelock.Acquire(path, itemLockTimeout)
+		err := fsretry.Do(func() (err error) {
+			lock, err = filelock.Acquire(path, itemLockTimeout)
+			return err
+		})
 		switch {
 		case err == nil:
 			defer lock.Release()
@@ -2113,13 +2116,13 @@ func (c *Core) checkMoveLocked(id string, archived bool) (stored *item.Item, new
 	}
 	verb, newRelPath := "unarchive", filepath.Base(stored.Path)
 	if archived {
-		verb, newRelPath = "archive", filepath.Join(ArchiveDir, newRelPath)
+		verb, newRelPath = "archive", ArchiveDir+"/"+newRelPath
 	}
 	switch _, err := os.Lstat(filepath.Join(c.root, newRelPath)); {
 	case err == nil:
-		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: filepath.ToSlash(newRelPath)})
+		return nil, "", Invalid("cannot %s %s: %w", verb, id, &NameTakenError{Path: newRelPath})
 	case !errors.Is(err, fs.ErrNotExist):
-		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, filepath.ToSlash(newRelPath), pathless(err))
+		return nil, "", fmt.Errorf("cannot %s %s: %s: %w", verb, id, newRelPath, pathless(err))
 	}
 	return stored, newRelPath, nil
 }

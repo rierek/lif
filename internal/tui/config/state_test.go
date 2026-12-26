@@ -5,10 +5,14 @@ package config
 // LastRepo (needed for TestSetLastRepoPreservesOtherFields to guard
 // anything real).
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
+)
 
 func TestStateLoadMissingFileReturnsZero(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	s, err := Load()
 	if err != nil {
@@ -20,7 +24,7 @@ func TestStateLoadMissingFileReturnsZero(t *testing.T) {
 }
 
 func TestStateSaveAndLoadRoundtrip(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	want := State{LastRepo: "/repo/a", LastSeenVersion: "v1.2.3"}
 	if err := Save(want); err != nil {
@@ -36,7 +40,7 @@ func TestStateSaveAndLoadRoundtrip(t *testing.T) {
 }
 
 func TestSetLastRepoPreservesOtherFields(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	if err := Save(State{LastRepo: "/repo/old", LastSeenVersion: "v1.0.0"}); err != nil {
 		t.Fatalf("seed Save: %v", err)

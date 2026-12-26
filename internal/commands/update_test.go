@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -354,6 +353,7 @@ func TestUpdateCmdJSONReturnsResultingItem(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -363,7 +363,7 @@ func TestUpdateCmdJSONReturnsResultingItem(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -424,6 +424,7 @@ func TestUpdateCmdNonJSONOutputUnchanged(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -433,7 +434,7 @@ func TestUpdateCmdNonJSONOutputUnchanged(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

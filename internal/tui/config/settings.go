@@ -101,10 +101,11 @@ func DefaultSettings() Settings {
 
 // configDir resolves ~/.config/lif/tui -- the ONE directory config.yaml
 // AND state.json (state.go) both live in (design decision c). Tests inject
-// a fake HOME via t.Setenv("HOME", t.TempDir()) -- os.UserHomeDir() reads
-// $HOME directly on the platforms bt targets (darwin/linux), so this needs
-// no separate package-level override var (unlike configuredEditor, which
-// has no environment-variable equivalent to piggyback on).
+// a fake home via testhome.Set(t, t.TempDir()), which sets both $HOME and
+// %USERPROFILE% since os.UserHomeDir() reads one or the other depending on
+// the OS, so this needs no separate package-level override var (unlike
+// configuredEditor, which has no environment-variable equivalent to
+// piggyback on).
 func configDir() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {

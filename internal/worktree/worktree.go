@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/gitutil"
+	"github.com/rierek/lif/internal/stepshell"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/safepath"
@@ -378,7 +379,8 @@ func parsePorcelain(output string, worktreesDir string, branchExists func(branch
 		line := scanner.Text()
 
 		if strings.HasPrefix(line, "worktree ") {
-			currentPath = strings.TrimPrefix(line, "worktree ")
+			// git prints slashes on Windows too.
+			currentPath = filepath.FromSlash(strings.TrimPrefix(line, "worktree "))
 			currentBranch = ""
 			prunable = false
 			detached = false
@@ -512,7 +514,7 @@ func (m *Manager) Create(name string) (*Worktree, error) {
 
 		go func() {
 			log.Printf("[worktree] running setup command in %s: %s", worktreePath, m.setupCommand)
-			setupCmd := exec.Command("sh", "-c", m.setupCommand)
+			setupCmd := stepshell.Command(context.Background(), m.setupCommand, "sh", nil, false)
 			setupCmd.Dir = worktreePath
 			out, err := setupCmd.CombinedOutput()
 

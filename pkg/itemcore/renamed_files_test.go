@@ -9,13 +9,14 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // prefixedCore returns a Core over a fresh store whose config carries prefix,
 // the way a project made by lif init does, and the path of the store.
 func prefixedCore(t *testing.T, prefix string) (*Core, string) {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // keep the persisted search index out of the real home
+	testhome.Set(t, t.TempDir()) // keep the persisted search index out of the real home
 	itemsDir := filepath.Join(t.TempDir(), config.DefaultStoreDir)
 	if err := os.MkdirAll(itemsDir, 0o755); err != nil {
 		t.Fatal(err)

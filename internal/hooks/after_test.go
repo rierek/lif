@@ -7,7 +7,7 @@ import (
 )
 
 func TestA04_NoHooksSkipsAfterHooks(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+
+	p := newProj(t, tasksOf(task("t", touchRoot("ran")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 	t.Setenv("LIF_NO_HOOKS", "1")
@@ -25,8 +25,8 @@ func TestA04_NoHooksSkipsAfterHooks(t *testing.T) {
 
 func TestA05_HooksRunInNameOrder(t *testing.T) {
 	p := newProj(t, tasksOf(
-		task("ta", `echo a >> "$LIF_ROOT/order"`),
-		task("tb", `echo b >> "$LIF_ROOT/order"`))+
+		task("ta", appendRoot("a", "order")),
+		task("tb", appendRoot("b", "order")))+
 		hooksOf(
 			hook("b", "event: [updated]", "run: tb"),
 			hook("a", "event: [updated]", "run: ta")))
@@ -41,7 +41,7 @@ func TestA05_HooksRunInNameOrder(t *testing.T) {
 }
 
 func TestA06_GlobalHookCannotReachAProjectOnlyTask(t *testing.T) {
-	p := newProj(t, tasksOf(task("only-project", `touch "$LIF_ROOT/ran"`)))
+	p := newProj(t, tasksOf(task("only-project", touchRoot("ran"))))
 	p.global(hooksOf(hook("g", "event: [updated]", "run: only-project")))
 
 	if p.d.Fire(toProgress()) {
@@ -57,9 +57,9 @@ func TestA06_GlobalHookCannotReachAProjectOnlyTask(t *testing.T) {
 }
 
 func TestA07_ProjectHookReplacesAGlobalHookOfTheSameName(t *testing.T) {
-	p := newProj(t, tasksOf(task("tp", `touch "$LIF_ROOT/project"`))+
+	p := newProj(t, tasksOf(task("tp", touchRoot("project")))+
 		hooksOf(hook("x", "event: [updated]", "run: tp")))
-	p.global(tasksOf(task("tg", `touch "$LIF_ROOT/global"`)) +
+	p.global(tasksOf(task("tg", touchRoot("global"))) +
 		hooksOf(hook("x", "event: [updated]", "run: tg")))
 	p.allow()
 
@@ -76,12 +76,12 @@ func TestA07_ProjectHookReplacesAGlobalHookOfTheSameName(t *testing.T) {
 
 func TestA08_GlobalTaskDependenciesResolveInTheGlobalSetOnly(t *testing.T) {
 	globalTasks := tasksOf(
-		task("d", `touch "$LIF_ROOT/global-d"`),
-		task("t", `touch "$LIF_ROOT/t"`, "deps: [d]"))
+		task("d", touchRoot("global-d")),
+		task("t", touchRoot("t"), "deps: [d]"))
 	hookT := hooksOf(hook("h", "event: [updated]", "run: t"))
 
 	t.Run("d in the project and in the global file", func(t *testing.T) {
-		p := newProj(t, tasksOf(task("d", `touch "$LIF_ROOT/project-d"`)))
+		p := newProj(t, tasksOf(task("d", touchRoot("project-d"))))
 		p.global(globalTasks + hookT)
 
 		if !p.d.Fire(toProgress()) {
@@ -96,8 +96,8 @@ func TestA08_GlobalTaskDependenciesResolveInTheGlobalSetOnly(t *testing.T) {
 	})
 
 	t.Run("d only in the project", func(t *testing.T) {
-		p := newProj(t, tasksOf(task("d", `touch "$LIF_ROOT/project-d"`)))
-		p.global(tasksOf(task("t", `touch "$LIF_ROOT/t"`, "deps: [d]")) + hookT)
+		p := newProj(t, tasksOf(task("d", touchRoot("project-d"))))
+		p.global(tasksOf(task("t", touchRoot("t"), "deps: [d]")) + hookT)
 
 		if p.d.Fire(toProgress()) {
 			t.Error("Fire reported a run")
@@ -112,7 +112,7 @@ func TestA08_GlobalTaskDependenciesResolveInTheGlobalSetOnly(t *testing.T) {
 }
 
 func TestA10_TaskRunsDoNotOverlap(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "echo start >> \"$LIF_ROOT/log\"\nsleep 0.2\necho end >> \"$LIF_ROOT/log\""))+
+	p := newProj(t, tasksOf(task("t", appendRoot("start", "log")+pick("\nsleep 0.2\n", "\nStart-Sleep -Milliseconds 200\n")+appendRoot("end", "log")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 
@@ -131,7 +131,7 @@ func TestA10_TaskRunsDoNotOverlap(t *testing.T) {
 func TestFireFailureWarnsAndContinues(t *testing.T) {
 	p := newProj(t, tasksOf(
 		task("t", "exit 4"),
-		task("m", `touch "$LIF_ROOT/marker"`))+
+		task("m", touchRoot("marker")))+
 		hooksOf(
 			hook("a", "event: [updated]", "run: t"),
 			hook("b", "event: [updated]", "run: m")))
@@ -151,7 +151,7 @@ func TestFireFailureWarnsAndContinues(t *testing.T) {
 // TestFireOutputGoesToWarn: stdout and stderr of an after hook both reach the
 // warn writer, so a --json stdout stays valid.
 func TestFireOutputGoesToWarn(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", "echo out\necho err >&2"))+
+	p := newProj(t, tasksOf(task("t", pick("echo out\necho err >&2", "[Console]::Out.Write(\"out`n\")\n[Console]::Error.Write(\"err`n\")")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 
@@ -165,7 +165,8 @@ func TestFireOutputGoesToWarn(t *testing.T) {
 // The output of an after hook is prefixed per line and loses its control
 // characters: it must not forge log lines or clear a terminal.
 func TestFireOutputIsPrefixedAndPrintable(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `printf 'a\033[2Jb\nforged: line\nlast'`))+
+	p := newProj(t, tasksOf(task("t", pick(`printf 'a\033[2Jb\nforged: line\nlast'`,
+		"[Console]::Out.Write(\"a$([char]27)[2Jb`nforged: line`nlast\")")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 

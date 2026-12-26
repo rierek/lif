@@ -12,7 +12,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 const fitW, fitH = 80, 24
@@ -36,7 +38,7 @@ func manyBeans() []*item.Item {
 
 func fitModel(t *testing.T) model {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	m := fixtureModel(t, manyBeans())
 	m = step(t, m, tea.WindowSizeMsg{Width: fitW, Height: fitH})
 	return focusBeanFull(m, "tk-03")

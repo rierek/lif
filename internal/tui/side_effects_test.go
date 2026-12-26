@@ -12,10 +12,11 @@ import (
 
 	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestRepoSwitchRemembersLastRepoOnlyInACmd(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	m := fixtureModel(t, fixtureBeans())
 	repo := t.TempDir()
 	tm, cmd := m.applyRepoSwitched(repoSwitchedMsg{store: newTestStore(t), repoDir: repo, beans: []*item.Item{}})

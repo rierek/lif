@@ -2,7 +2,6 @@ package commands
 
 import (
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,6 +56,7 @@ func captureNextStdout(t *testing.T, fn func()) []byte {
 	if err != nil {
 		t.Fatalf("os.Pipe: %v", err)
 	}
+	drained := drainPipe(r)
 
 	orig := os.Stdout
 	os.Stdout = w
@@ -66,7 +66,7 @@ func captureNextStdout(t *testing.T, fn func()) []byte {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
 
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

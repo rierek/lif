@@ -5,22 +5,33 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/rierek/lif/internal/tasks"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // taskRepo is a repo whose config carries the given YAML after the base
 // config. HOME is isolated so no global tasks leak in.
 func taskRepo(t *testing.T, extra string) *Store {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	repo := newTestRepo(t)
 	if err := os.WriteFile(filepath.Join(repo, ".lif.yml"), []byte(testLifYML+extra), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	return openStore(t, repo)
+}
+
+// stepPick returns the Unix or the Windows form of a step. Windows steps run in
+// PowerShell; they write with [Console]::Out.Write so a line ends in \n, not \r\n.
+func stepPick(unix, windows string) string {
+	if runtime.GOOS == "windows" {
+		return windows
+	}
+	return unix
 }
 
 func TestRunTaskPassesItemIDAndCapturesOutput(t *testing.T) {
@@ -29,7 +40,8 @@ tasks:
   hello:
     args: [id]
     steps:
-      - 'echo "$id $LIF_ITEM_ID"; echo "err" >&2'
+      - '`+stepPick(`echo "$id $LIF_ITEM_ID"; echo "err" >&2`,
+		`[Console]::Out.Write("$env:id $env:LIF_ITEM_ID`+"`n"+`"); [Console]::Error.Write("err`+"`n"+`")`)+`'
 `)
 	out, err := s.RunTask(context.Background(), "hello", "tt-task")
 	if err != nil {
@@ -45,7 +57,7 @@ func TestRunTaskExportsStorePath(t *testing.T) {
 tasks:
   where:
     steps:
-      - 'echo "$LIF_PATH"'
+      - '`+stepPick(`echo "$LIF_PATH"`, `[Console]::Out.Write($env:LIF_PATH)`)+`'
 `)
 	out, err := s.RunTask(context.Background(), "where", "")
 	if err != nil {
@@ -90,7 +102,7 @@ func TestRunTaskFailureKeepsOutputAndStepError(t *testing.T) {
 tasks:
   fail:
     steps:
-      - 'echo boom; exit 3'
+      - '`+stepPick(`echo boom; exit 3`, `[Console]::Out.Write("boom`+"`n"+`"); exit 3`)+`'
 `)
 	out, err := s.RunTask(context.Background(), "fail", "")
 	var se *tasks.StepError

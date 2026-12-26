@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestResolveTailscaleHost(t *testing.T) {
@@ -150,7 +152,7 @@ func TestServeHostTailscaleNotRunning(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "--lif-path", store, "--port", "0", "--host", "tailscale")
 	cmd.Dir = project
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir())
+	cmd.Env = append(os.Environ(), testhome.Env(t.TempDir())...)
 	out, err := cmd.CombinedOutput()
 	if err == nil {
 		t.Fatalf("lif-serve started although Tailscale is stopped:\n%s", out)

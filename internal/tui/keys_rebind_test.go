@@ -408,7 +408,7 @@ func TestTextNamesOnlyKeysThatAct(t *testing.T) {
 	}
 
 	m := openWavesOn(t, wavesModel(t), "top")
-	m.waves.board = &waves.Board{}
+	m.waves.board = waves.Build(nil, "")
 	if hint := ansi.Strip(strings.Join(m.wavesRows(80, 10), "\n")); strings.Contains(hint, "up one level") {
 		t.Errorf("root without parent offers up one level:\n%s", hint)
 	}

@@ -30,6 +30,8 @@ flowchart LR
   Button --> HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
+  ExternalLink["ExternalLink (Atom)"]
+  ExternalLink -->|"href=licences.txt"| HelpDialog
   Icon["Icon (Atom)"]
   Icon -->|"tone=red"| HelpDialog
   PriorityLabel["PriorityLabel (Molecule)"]
@@ -55,6 +57,7 @@ flowchart LR
 
 - Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from the interaction map (`src/lib/interactions.ts`), which a test holds against the handlers.
 - The lab's `/` (search) is left out: the FEK toolbar does not let a page open its search; an open point.
+- "Licences" at the end opens `licences.txt` of the build (the third-party packages and their licence texts) beside the app; the dev server has no such file.
 
 ### Information
 

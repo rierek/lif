@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { forbiddenInFirstLoad, forbiddenWithPart } from './scripts/first-load-guard';
 import { shippedNonProduct } from './scripts/shipped-module-guard';
+import { licencePlugins } from './scripts/licences';
 
 // `lif-serve` injects <base href> per request; the dev server does not, so on a deep link
 // (/items/abc) document.baseURI would be the page URL. The dev server runs at the origin root.
@@ -61,6 +64,13 @@ const noGraphqlParser = (): Plugin => ({
   }
 });
 
+// Vite and Rolldown put a few helpers of their own into the bundle; licences.txt names both.
+const viteJson = createRequire(import.meta.url).resolve('vite/package.json');
+const licences = licencePlugins(fileURLToPath(new URL('.', import.meta.url)), {
+  vite: dirname(viteJson),
+  rolldown: dirname(createRequire(viteJson).resolve('rolldown/package.json'))
+});
+
 export default defineConfig({
   // Relative asset URLs: lif-serve injects <base href> per request (internal/web/embed.go).
   base: './',
@@ -70,7 +80,8 @@ export default defineConfig({
   build: { modulePreload: { polyfill: false, resolveDependencies: (_file, deps) => deps.filter((dep) => dep.endsWith('.css')) } },
   // A run of the e2e suite gives its dev servers their own optimizer cache (run.sh), so two runs at once do not share one.
   cacheDir: process.env.LIF_VITE_CACHE || undefined,
-  plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard()],
+  plugins: [devBase(), react(), tailwindcss(), noGraphqlParser(), firstLoadGuard(), shippedModuleGuard(), licences.app],
+  worker: { plugins: () => [licences.worker] },
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   // No `build.manifest`: it would put `.vite/manifest.json` into dist/, the folder lif-serve --ui-dir serves.
   server: { proxy: { '/api': { target: process.env.LIF_DEV_API ?? 'http://127.0.0.1:22800', ws: true } } }

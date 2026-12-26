@@ -57,7 +57,7 @@ function ItemText({ children, tone, off, reason, reasonId }: { children: string;
         </Text>
       )}
       {reason !== undefined && (
-        <Text variant="meta" id={reasonId} render={<span className="max-md:max-w-40" />}>
+        <Text variant="meta" id={reasonId} render={<span className="max-md:max-w-36" />}>
           {reason}
         </Text>
       )}

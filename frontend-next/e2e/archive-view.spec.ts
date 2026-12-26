@@ -151,6 +151,21 @@ test.describe('archive view', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
+  test('"Open archive" takes the message and its Undo along', async ({ lif, app, page }) => {
+    const id = await lif.create('Poster draft', { status: 'completed' });
+    await app.goto(`/items?item=${id}`);
+    await app.items.drawerMenu().click();
+    await app.items.menuEntry('Archive').click();
+    const messages = page.locator('#messages');
+    await messages.getByRole('button', { name: 'Open archive' }).click();
+    await expect(page).toHaveURL(/\/archive/);
+    await expect(titles(page)).toHaveText(['Poster draft']);
+    await expect(messages.getByRole('button', { name: 'Open archive' })).toHaveCount(0);
+    await messages.getByRole('button', { name: 'Undo' }).click();
+    await expect(messages).toContainText('Restored');
+    await expect(titles(page)).toHaveCount(0);
+  });
+
   test('"Open archive" marks and focuses the row of the item just archived, also far down the list', async ({ lif, app, page }) => {
     // Forty items changed later than the one archived here: its row is far below the fold.
     const newer = lif.writeItems(40);

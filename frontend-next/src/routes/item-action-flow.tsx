@@ -6,6 +6,7 @@ import { ItemDeleteDialog } from '@/components/item-detail/item-delete-dialog';
 import { TrashNotice } from '@/components/trash/trash-notice';
 import { Toast } from '@/components/ui/toast';
 import { focusReturn } from '@/lib/focus-back';
+import { keepSaid, type KeptSaid } from '@/lib/kept-said';
 import { heldBack } from '@/lib/held-back';
 import { archiveItems, moveItem, unarchiveItem, type Said, type Shows } from '@/lib/item-commands';
 import { orderConfig } from '@/lib/order';
@@ -36,6 +37,8 @@ export type ItemAsk = {
   | { kind: 'unparent'; id: string }
   // A fix of the Problems page: the page brings the command and moves the focus itself, as its row leaves with the next report.
   | { kind: 'fix'; ids: readonly string[]; command: () => Promise<Said> }
+  // The message of the page that was left, shown again with its Undo.
+  | ({ kind: 'said' } & KeptSaid)
 );
 
 type ItemActionFlowProps = {
@@ -117,7 +120,9 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const failed = useCallback((text: string) => setFailure((last) => ({ id: (last?.id ?? 0) + 1, text })), []);
 
   // What the last command said about `ids`; `count` numbers them, as above.
-  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number; focus: ReturnType<typeof focusReturn> }) | null>(null);
+  const [said, setSaid] = useState<(Said & { ids: readonly string[]; count: number; focus: ReturnType<typeof focusReturn> }) | null>(() =>
+    ask.kind === 'said' ? { ...ask.said, ids: ask.ids, count: 1, focus: focusReturn(null) } : null
+  );
   const [undoing, setUndoing] = useState(false);
   // The command runs once it has ended on a later render: with the newest path and stack.
   const latest = useRef({ closeSheetOf, path });
@@ -136,14 +141,32 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
       busy.forEach((id) => onItemOff?.(id, null));
     }
   };
+  // "Open archive" leads away from what was done, not from the message and its Undo: where this flow goes with its page, the next
+  // page shows them.
+  const along = useRef(false);
+  const shown = useRef(said);
+  shown.current = said;
+  useEffect(
+    () => () => {
+      const last = shown.current;
+      if (along.current && last) keepSaid({ said: { message: last.message, detail: last.detail, undo: last.undo }, ids: last.ids });
+    },
+    []
+  );
   const openSaid = (open: NonNullable<Said['open']>) => {
-    setSaid(null);
-    void router.navigate('item' in open ? { to: '.', ...openStep(latest.current.path, open.item) } : { to: '/archive', state: { reveal: open.reveal } });
+    if ('item' in open) {
+      setSaid(null);
+      void router.navigate({ to: '.', ...openStep(latest.current.path, open.item) });
+      return;
+    }
+    along.current = true;
+    setSaid((last) => last && { ...last, open: undefined });
+    void router.navigate({ to: '/archive', state: { reveal: open.reveal } });
   };
 
   const ran = useRef<ItemAsk>(undefined);
   useEffect(() => {
-    if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ran.current === ask) return;
+    if (ask.kind === 'complete' || ask.kind === 'scrap' || ask.kind === 'delete' || ask.kind === 'said' || ran.current === ask) return;
     ran.current = ask;
     if (ask.kind === 'archive') ask.ran = true;
     if (ask.kind === 'fix') {

@@ -34,7 +34,6 @@ fragment WorkflowValue on ConfigValue {
 }
 
 query Workflow {
-  idPrefixes
   statuses {
     ...WorkflowValue
   }

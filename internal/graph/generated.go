@@ -290,7 +290,6 @@ type ComplexityRoot struct {
 		FileChanges           func(childComplexity int, path *string) int
 		FileDiff              func(childComplexity int, filePath string, staged bool, path *string) int
 		HasDirtyItems         func(childComplexity int) int
-		IDPrefixes            func(childComplexity int) int
 		Integrity             func(childComplexity int) int
 		IsRunning             func(childComplexity int, workspaceID string) int
 		Item                  func(childComplexity int, id string) int
@@ -479,7 +478,6 @@ type QueryResolver interface {
 	HasDirtyItems(ctx context.Context) (bool, error)
 	AgentActions(ctx context.Context, itemID string, skipForge *bool) ([]*model.AgentAction, error)
 	ProjectName(ctx context.Context) (string, error)
-	IDPrefixes(ctx context.Context) ([]string, error)
 	MainBranch(ctx context.Context) (string, error)
 	AgentEnabled(ctx context.Context) (bool, error)
 	WorktreeBaseRef(ctx context.Context) (string, error)
@@ -1816,12 +1814,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.ComplexityRoot.Query.HasDirtyItems(childComplexity), true
-	case "Query.idPrefixes":
-		if e.ComplexityRoot.Query.IDPrefixes == nil {
-			break
-		}
-
-		return e.ComplexityRoot.Query.IDPrefixes(childComplexity), true
 	case "Query.integrity":
 		if e.ComplexityRoot.Query.Integrity == nil {
 			break
@@ -9534,29 +9526,6 @@ func (ec *executionContext) fieldContext_Query_projectName(_ context.Context, fi
 	return graphql.NewScalarFieldContext("Query", field, true, true, "String")
 }
 
-func (ec *executionContext) _Query_idPrefixes(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
-	return graphql.ResolveField(
-		ctx,
-		ec.OperationContext,
-		field,
-		func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			return ec.fieldContext_Query_idPrefixes(ctx, field)
-		},
-		func(ctx context.Context) (any, error) {
-			return ec.Resolvers.Query().IDPrefixes(ctx)
-		},
-		nil,
-		func(ctx context.Context, selections ast.SelectionSet, v []string) graphql.Marshaler {
-			return ec.marshalNString2ᚕstringᚄ(ctx, selections, v)
-		},
-		true,
-		true,
-	)
-}
-func (ec *executionContext) fieldContext_Query_idPrefixes(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Query", field, true, true, "String")
-}
-
 func (ec *executionContext) _Query_mainBranch(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -15275,12 +15244,6 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				true, true,
 				func(ctx context.Context) graphql.Marshaler {
 					return ec._Query_projectName(ctx, field)
-				})
-		case "idPrefixes":
-			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,
-				true, true,
-				func(ctx context.Context) graphql.Marshaler {
-					return ec._Query_idPrefixes(ctx, field)
 				})
 		case "mainBranch":
 			out.ResolveRootConcurrently(innerCtx, ec.OperationContext, i,

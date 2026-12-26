@@ -86,7 +86,7 @@ export const varBlockedColumnHidden: Story = {
   }
 };
 
-/** An ID longer than its 130 px column: the prefix ends in an ellipsis, the part after the configured prefix stays, the full ID is the tooltip, and it does not reach the next cell (beans-rc65). */
+/** An ID longer than its 130 px column: the prefix ends in an ellipsis, the end of the ID stays, the full ID is the tooltip, and it does not reach the next cell (beans-rc65). */
 export const varLongId: Story = {
   args: { rows: items.map((row, index) => (index === 1 ? { ...row, id: 'sproutling-feature-0042-a-very-long-identifier' } : row)) },
   play: async ({ canvasElement }) => {

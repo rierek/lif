@@ -90,12 +90,6 @@ type Query {
   projectName: String!
 
   """
-  The configured ID prefixes, lif.prefix and lif.extra_prefixes, without empty
-  ones. An ID shortened for room keeps what stands after its prefix.
-  """
-  idPrefixes: [String!]!
-
-  """
   The current branch of the main repository.
   """
   mainBranch: String!

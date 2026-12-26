@@ -56,7 +56,7 @@ test.describe('files-only server', () => {
     expect(roots).toContain('subscription.itemChanged');
     await expect.poll(() => roots).toContain('query.item');
     // The project's workflow (statuses, types, priorities, defaults) and its saved views are read-only item data too.
-    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults', 'query.idPrefixes', 'query.views', 'subscription.itemCountsChanged', 'subscription.integrityChanged'];
+    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults', 'query.views', 'subscription.itemCountsChanged', 'subscription.integrityChanged'];
     expect(roots.filter((r) => !allowed.includes(r))).toEqual([]);
   });
 

@@ -130,7 +130,6 @@ export const workflow: WorkflowQuery = {
     value('low', 'overlay0', { symbol: '↓', description: 'Less important, can be delayed' }),
     value('deferred', 'overlay0', { symbol: '→', description: 'Explicitly pushed back, avoid doing unless necessary' })
   ],
-  idPrefixes: ['demo-'],
   createDefaults: { status: 'todo', type: 'task', priority: 'normal' }
 };
 

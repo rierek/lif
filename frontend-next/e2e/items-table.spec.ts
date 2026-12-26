@@ -257,7 +257,7 @@ test.describe('items table', () => {
   });
 });
 
-// A configured prefix need not end in a hyphen.
+// A configured prefix need not end in a hyphen: the end of the ID is then its last six characters.
 for (const prefix of ['harbor-ledger-', 'harbor-ledgerproject']) {
   test.describe(`long IDs, prefix ${prefix}`, () => {
     test.use({ lifConfigExtra: `lif:\n  path: .lif\n  prefix: ${prefix}\n  id_length: 4\n  default_status: todo\n  default_type: task\n` });
@@ -268,7 +268,7 @@ for (const prefix of ['harbor-ledger-', 'harbor-ledgerproject']) {
       const line = await lif.create('Long Line', { type: 'milestone', status: 'in-progress' });
       const id = await lif.create('Long task', { type: 'task', status: 'todo', parent: line });
       expect(id.startsWith(prefix)).toBe(true);
-      const kept = id.slice(prefix.endsWith('-') ? prefix.length - 1 : prefix.length);
+      const kept = id.slice(prefix.endsWith('-') ? prefix.length - 1 : -6);
 
       for (const view of ['', '?view=roadmap']) {
         await page.goto(`${lif.baseURL}/items${view}`);

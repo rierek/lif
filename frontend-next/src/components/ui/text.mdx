@@ -175,7 +175,7 @@ flowchart LR
 
 - Text roles come from type tokens (heading, description, id, ...); no role-specific atoms such as IdText (owner, 2026-12-19). IdText merged into `variant="id"`.
 - `truncate` makes the text fill its cell on one line and end in an ellipsis (a long ID in the Items table); it comes with a `title` that holds the whole text (beans-rc65).
-- `keepEnd` is for an ID in a narrow column (Items table, Roadmap): it cuts the end of the prefix and keeps what follows the prefix (beans-ti09). It takes the index where the kept part starts (`idTailStart`). An ID that fits looks as without it.
+- `keepEnd` is for an ID in a narrow column (Items table, Roadmap): it cuts the end of the prefix and keeps the end (beans-ti09). It takes the index where the kept part starts (`idTailStart`). An ID that fits looks as without it.
 
 ### Information
 

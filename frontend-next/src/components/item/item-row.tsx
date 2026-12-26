@@ -140,7 +140,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         </>
       )}
       <GridCell width="id" title={row.id}>
-        <Text variant="id" tone={dim ? 'dim' : undefined} keepEnd={idTailStart(row.id, workflow.prefixes)}>
+        <Text variant="id" tone={dim ? 'dim' : undefined} keepEnd={idTailStart(row.id)}>
           {row.id}
         </Text>
       </GridCell>

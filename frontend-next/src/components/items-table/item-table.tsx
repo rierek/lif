@@ -96,7 +96,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
       // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
       type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
       id: ofItem((l) => (
-        <Text variant="id" tone="dim" truncate keepEnd={idTailStart(l.row.id, workflow.prefixes)} title={l.row.id}>
+        <Text variant="id" tone="dim" truncate keepEnd={idTailStart(l.row.id)} title={l.row.id}>
           {l.row.id}
         </Text>
       ), null),

@@ -938,11 +938,6 @@ func (r *queryResolver) ProjectName(ctx context.Context) (string, error) {
 	return r.CoreResolver.ProjectName(ctx)
 }
 
-// IDPrefixes is the resolver for the idPrefixes field.
-func (r *queryResolver) IDPrefixes(ctx context.Context) ([]string, error) {
-	return r.CoreResolver.IDPrefixes(ctx)
-}
-
 // MainBranch is the resolver for the mainBranch field.
 func (r *queryResolver) MainBranch(ctx context.Context) (string, error) {
 	return r.CoreResolver.MainBranch(ctx, r.ProjectRoot)

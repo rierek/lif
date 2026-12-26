@@ -58,6 +58,9 @@
 
   /* the brand word mark: Catppuccin Mauve, as the README banner shows it */
   --brand-mark: var(--ctp-mauve);
+  /* a QR code is black on white in both themes: a camera reads nothing else reliably */
+  --qr-paper: #ffffff;
+  --qr-ink: #000000;
 }
 
 /* Compact on a fine pointer (above); 44 px touch targets under a coarse pointer (DESIGN.md). */
@@ -118,6 +121,8 @@
   --color-wash: var(--wash);
   --color-wash-current: var(--wash-current);
   --color-brand-mark: var(--brand-mark);
+  --color-qr-paper: var(--qr-paper);
+  --color-qr-ink: var(--qr-ink);
 
   --font-sans: var(--font-ui);
   --font-heading: var(--font-ui);

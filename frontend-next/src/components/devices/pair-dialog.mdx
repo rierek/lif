@@ -1,0 +1,145 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './pair-dialog.stories';
+
+<Meta of={Stories} />
+
+# PairDialog
+
+## Purpose
+
+The dialog that pairs a phone.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  PairDialog["PairDialog (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=primary"| PairDialog
+  CopyButton["CopyButton (Molecule)"]
+  CopyButton -->|"label=Copy link, what=the sign-in link"| PairDialog
+  QrCode["QrCode (Atom)"]
+  QrCode -->|"label=QR code with the sign-in link"| PairDialog
+  Stack["Stack (Layout)"]
+  Stack -->|"align=center"| PairDialog
+  Text["Text (Atom)"]
+  Text -->|"variant=body, breakAnywhere=true, variant=heading"| PairDialog
+  Devices["Devices (Page)"]
+  PairDialog --> Devices
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- The dialog asks for the state of the code every 2 seconds; closing it ends the code.
+- The QR code and its library load with the dialog.
+
+## Variants
+
+None.
+
+## States
+
+### NoAddress
+
+#### Purpose
+
+The server knows no address.
+
+#### Preview
+
+<Canvas of={Stories.stateNoAddress} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Paired
+
+#### Purpose
+
+A phone used the code.
+
+#### Preview
+
+<Canvas of={Stories.statePaired} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Expired
+
+#### Purpose
+
+The code expired.
+
+#### Preview
+
+<Canvas of={Stories.stateExpired} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Locked
+
+#### Purpose
+
+Five wrong tries.
+
+#### Preview
+
+<Canvas of={Stories.stateLocked} />
+
+#### Decisions & Information
+
+None recorded.
+
+### NoAnswer
+
+#### Purpose
+
+The server did not answer.
+
+#### Preview
+
+<Canvas of={Stories.stateNoAnswer} />
+
+#### Decisions & Information
+
+None recorded.
+
+### OnPhone
+
+#### Purpose
+
+Phone width.
+
+#### Preview
+
+<Canvas of={Stories.stateOnPhone} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+A modal dialog named "Pair a phone"; the code and the outcome are text.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

@@ -1,6 +1,7 @@
 // What the Problems page says about a finding and which way out it offers. Pure: the report comes from the server, which judges;
 // here is only grouping, the sentence and the one button. No React, no write.
 import type { IntegrityReportFragment } from '@/graphql/views/generated';
+import { countWords } from '@/lib/count-words';
 import type { ItemPatch, Row } from '@/lib/live-store';
 
 export type Finding = IntegrityReportFragment['findings'][number];
@@ -206,9 +207,8 @@ export function grouped(problems: readonly Problem[], warning: boolean): { group
 
 /** The words of the head: "3 errors, 44 warnings", "No errors, 2 warnings", or nothing without findings. */
 export function summary(errors: number, warnings: number): string {
-  const count = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
   if (!errors && !warnings) return '';
-  return [errors ? count(errors, 'error') : 'No errors', ...(warnings ? [count(warnings, 'warning')] : [])].join(', ');
+  return (errors ? '' : 'No errors, ') + countWords(errors, warnings);
 }
 
 /** The sentence as plain text, for the name of a button. */

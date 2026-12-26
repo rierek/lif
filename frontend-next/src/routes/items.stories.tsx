@@ -252,14 +252,14 @@ export const stateArchive: Story = {
   }
 };
 
-/** `/problems`: errors before warnings in place of the items, the number of errors beside the entry of the navigation. */
+/** `/problems`: errors before warnings in place of the items, the number of both beside the entry of the navigation. */
 export const stateProblems: Story = {
   parameters: { app: { url: '/problems', rows: items, findings: [CONFLICTED_FILE, BROKEN_LINK, REDUNDANT] } },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: 'Rate limit' }, LAZY)).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 1, name: 'Problems' })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'Problems, 2 errors' })).toHaveAttribute('aria-current', 'page');
+    await expect(canvas.getByRole('link', { name: 'Problems, 2 errors, 1 warning' })).toHaveAttribute('aria-current', 'page');
   }
 };
 

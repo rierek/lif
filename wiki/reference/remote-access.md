@@ -71,7 +71,9 @@ Keep the token with `--token-file`: with a random token every phone pairs again 
 
 A phone never needs the access token. It signs in with a pairing code and gets a session of its own, which you can end without touching the others.
 
-**Pair a phone.** On the computer that has the access token, ask for a code. Open `url` of the answer on the phone, or the address of lif, type the eight digits and press "Sign in". The code works once and for five minutes.
+**Pair a phone.** On the computer that signed in with the access token, open "App settings", "Devices" and press "Pair a phone". Scan the QR code with the phone camera, or open the address shown there on the phone, type the eight digits and press "Sign in". The code works once and for five minutes, and closing the dialog ends it.
+
+Without a browser on that computer, ask for a code with `curl`. Open `url` of the answer on the phone, or the address of lif, and type the eight digits:
 
 ```sh
 curl -X POST -H "Authorization: Bearer $TOKEN" <address>/api/pairing-code
@@ -79,7 +81,9 @@ curl -X POST -H "Authorization: Bearer $TOKEN" <address>/api/pairing-code
 
 To install lif, tap Share in Safari, then "Add to Home Screen". The installed app may ask for a code of its own.
 
-**Remove a phone.** List the devices and remove one by its `id`. Its open pages stop within a second, and it must pair again.
+**Remove a phone.** On the Devices page, press "Remove" beside it. Its open pages stop within a second, and it must pair again. A paired phone sees only its own row there, with "Sign out".
+
+With `curl`, list the devices and remove one by its `id`:
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" <address>/api/devices

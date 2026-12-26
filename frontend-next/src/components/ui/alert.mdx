@@ -36,6 +36,8 @@ flowchart LR
   Alert -->|"appearance=banner, tone=warning"| ConflictBanner
   DescriptionField["DescriptionField (Molecule)"]
   Alert --> DescriptionField
+  DevicePanel["DevicePanel (Organism)"]
+  Alert -->|"appearance=banner"| DevicePanel
   ItemCloseDialog["ItemCloseDialog (Organism)"]
   Alert --> ItemCloseDialog
   ItemContent["ItemContent (Organism)"]

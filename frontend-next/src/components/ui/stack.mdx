@@ -30,6 +30,10 @@ flowchart LR
   Stack --> ArchiveView
   BoardList["BoardList (Molecule)"]
   Stack -->|"align=start"| BoardList
+  DevicePanel["DevicePanel (Organism)"]
+  Stack --> DevicePanel
+  Devices["Devices (Page)"]
+  Stack --> Devices
   HelpDialog["HelpDialog (Organism)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   ItemCreate["ItemCreate (Page)"]
@@ -50,6 +54,8 @@ flowchart LR
   Stack --> ItemToolbar
   ItemWaves["ItemWaves (Organism)"]
   Stack --> ItemWaves
+  PairDialog["PairDialog (Organism)"]
+  Stack -->|"align=center"| PairDialog
   PaletteItem["PaletteItem (Page)"]
   Stack -->|"direction=row, align=center"| PaletteItem
   PaletteSelection["PaletteSelection (Page)"]

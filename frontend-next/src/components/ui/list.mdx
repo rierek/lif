@@ -28,6 +28,8 @@ flowchart LR
   List["List (Molecule)"]:::self
   DeleteImpact["DeleteImpact (Molecule)"]
   List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
+  DevicePanel["DevicePanel (Organism)"]
+  List -->|"label=Signed-in devices"| DevicePanel
   ItemContent["ItemContent (Organism)"]
   List --> ItemContent
   RelationField["RelationField (Molecule)"]

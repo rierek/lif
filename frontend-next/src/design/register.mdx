@@ -63,7 +63,7 @@ AppShell slots: navigation, topNavigation, main, footer, bottomNavigation; varia
 | `lif.atom.drawer-spine`     | `ui/drawer-spine.tsx`     | `Atoms/DrawerSpine`     | none | active  |
 | `lif.atom.text-field`       | `ui/text-field.tsx`       | `Atoms/TextField`       | none | active   |
 | `lif.atom.announce` | `ui/announce.tsx` | `Atoms/Announce` | none | active |
-| `lif.atom.qr-code` | `devices/qr-code.tsx` | `Atoms/QrCode` | none | draft |
+| `lif.atom.qr-code` | `devices/qr-code.tsx` | `Atoms/QrCode` | none | active |
 
 Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon and StatusGlyph into `lif.atom.icon` (glyph data in `src/lib/glyphs.ts`); IdText into `lif.atom.text` (`variant="id"`). The deprecated StatusDot of `src/lib/workflow-badge.tsx` (never registered) became the Icon status glyph. Select (the native `<select>`, wave 7) had one caller, the line picker of the roadmap, which is gone (beans-l6ye); no part draws a select field now.
 
@@ -72,8 +72,8 @@ Merged and retired: IconButton into `lif.atom.button` (icon variant); TypeIcon a
 | ID                                  | File                             | Story title                     | #    | Status  |
 | ----------------------------------- | -------------------------------- | ------------------------------- | ---- | ------- |
 | `lif.molecule.search-box` | `shell/search-box.tsx` | `Molecules/SearchBox` | none | active |
-| `lif.molecule.page-notice` | `ui/page-notice.tsx` | `Molecules/PageNotice` | none | draft |
-| `lif.molecule.device-row` | `devices/device-row.tsx` | `Molecules/DeviceRow` | none | draft |
+| `lif.molecule.page-notice` | `ui/page-notice.tsx` | `Molecules/PageNotice` | none | active |
+| `lif.molecule.device-row` | `devices/device-row.tsx` | `Molecules/DeviceRow` | none | active |
 | `lif.molecule.toggle-group`         | `ui/toggle-group.tsx`            | `Molecules/ToggleGroup`         | 97   | active   |
 | `lif.molecule.dropdown-menu`        | `ui/dropdown-menu.tsx`           | `Molecules/DropdownMenu`        | 19   | active  |
 | `lif.molecule.badge`                | `ui/badge.tsx`                   | `Molecules/Badge`               | 70   | active  |
@@ -195,9 +195,9 @@ Waves (beans-hr5l): ItemCard is one item as a card of the Waves board (type, ID,
 | `lif.organism.trash-list`        | `trash/trash-list.tsx`              | `Organisms/TrashList`        | none | active  |
 | `lif.organism.empty-trash-dialog` | `trash/empty-trash-dialog.tsx`     | `Organisms/EmptyTrashDialog` | none | active  |
 | `lif.organism.trash-notice`      | `trash/trash-notice.tsx`            | `Organisms/TrashNotice`      | none | active |
-| `lif.organism.device-panel` | `devices/device-panel.tsx` | `Organisms/DevicePanel` | none | draft |
-| `lif.organism.remove-device-dialog` | `devices/remove-device-dialog.tsx` | `Organisms/RemoveDeviceDialog` | none | draft |
-| `lif.organism.pair-dialog` | `devices/pair-dialog.tsx` | `Organisms/PairDialog` | none | draft |
+| `lif.organism.device-panel` | `devices/device-panel.tsx` | `Organisms/DevicePanel` | none | active |
+| `lif.organism.remove-device-dialog` | `devices/remove-device-dialog.tsx` | `Organisms/RemoveDeviceDialog` | none | active |
+| `lif.organism.pair-dialog` | `devices/pair-dialog.tsx` | `Organisms/PairDialog` | none | active |
 | `lif.organism.item-create-form`  | `create-form/item-create-form.tsx`  | `Organisms/ItemCreateForm`   | none | active  |
 | `lif.organism.item-form-fields`  | `item-edit/item-form-fields.tsx`    | `Organisms/ItemFormFields`   | none | active  |
 | `lif.organism.item-edit-form`    | `item-edit/item-edit-form.tsx`      | `Organisms/ItemEditForm`     | none | active  |
@@ -259,12 +259,12 @@ ItemRoadmap is the roadmap: open release lines, then Unscheduled and the closed 
 | `src/routes/root.tsx`                      | Page: the root route, AppShell with the navigation                       | active  |
 | `src/routes/trash.tsx`                     | Page: the Trash, the deleted items with Restore and Empty trash, loaded on first use | active |
 | `src/lib/use-trash.ts`                     | hook: the trash list, Restore and Empty trash for the Trash page         | active   |
-| `src/routes/devices.tsx` | Page: Devices, the signed-in devices with Remove, Sign out and Pair a phone, loaded on first use | draft |
-| `src/routes/page-notices.tsx` | the notices of the app: signed out, new version, install hint | draft |
-| `src/lib/devices.ts` | requests of the Devices page and the pairing dialog | draft |
-| `src/lib/use-devices.ts` | hook: the device list | draft |
-| `src/lib/use-pairing.ts` | hook: the pairing code of the open dialog | draft |
-| `src/lib/page-check.ts` | after each socket start: signed out or a new server version; which forms hold unsaved text | draft |
+| `src/routes/devices.tsx` | Page: Devices, the signed-in devices with Remove, Sign out and Pair a phone, loaded on first use | active |
+| `src/routes/page-notices.tsx` | the notices of the app: signed out, new version, install hint | active |
+| `src/lib/devices.ts` | requests of the Devices page and the pairing dialog | active |
+| `src/lib/use-devices.ts` | hook: the device list | active |
+| `src/lib/use-pairing.ts` | hook: the pairing code of the open dialog | active |
+| `src/lib/page-check.ts` | after each socket start: signed out or a new server version; which forms hold unsaved text | active |
 | `src/lib/use-item-edit.ts`                 | hook: the edit session of the drawer form (values, changes, Save, Cancel, Discard) on the item writer | active |
 | `src/lib/use-item-create.ts`               | hook: the session of the form of a new item (values over the project defaults, one `createItem`, leave question) | active |
 | `src/routes/item-create.tsx`               | Page: the form of a new item in the drawer (`?new=1`)                    | active  |

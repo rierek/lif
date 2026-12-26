@@ -15,20 +15,24 @@ const LOOK_MS = 500;
 
 /** The sign-in page shows its line about kept text where the query of the address asked for holds this word (`internal/commands/serve_signin.go`). */
 const KEPT = 'text-kept';
-const query = () => location.search.slice(1).split('&').filter(Boolean);
+const query = () => (location.search ? location.search.slice(1).split('&') : []);
+/** By its name only: a server that rewrites the query writes `text-kept=`. */
+const isKept = (part: string) => part.split('=')[0] === KEPT;
 // The path too: a bare query or fragment would resolve against the `<base>` of the page. Past the router, which would follow the
 // new query on a page that is about to leave.
 const address = (parts: readonly string[]) => History.prototype.replaceState.call(history, history.state, '', `${location.pathname}${parts.length ? `?${parts.join('&')}` : ''}${location.hash}`);
 // Left over from the way through the sign-in page.
-if (typeof location !== 'undefined' && query().includes(KEPT)) address(query().filter((part) => part !== KEPT));
+if (typeof location !== 'undefined' && query().some(isKept)) address(query().filter((part) => !isKept(part)));
 /** Before a signed-out page reloads: the browser asks nothing about text that has a copy, and the sign-in page is told of it. */
 const toSignIn = () => {
   foundSignedOut();
   discardUnsaved();
-  if (holdsCopy() && !query().includes(KEPT)) address([...query(), KEPT]);
+  if (holdsCopy() && !query().some(isKept)) address([...query(), KEPT]);
 };
 /** After "Sign out" elsewhere: nothing typed here stays, and the page leaves without a question. */
 const leaveSignedOut = () => {
+  // Nothing stays to be read while the reload waits, or where the person stops it: also not the sheets outside the app's root.
+  document.documentElement.style.display = 'none';
   dropTabCopies();
   discardUnsaved();
   location.reload();

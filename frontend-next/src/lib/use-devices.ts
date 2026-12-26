@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listDevices, removeDevice, signOut, SignOutRefused, type Device, type DeviceList } from '@/lib/devices';
-import { askSignOut, markSignedOut } from '@/lib/form-copy';
+import { askSignOut, markSignedOut, signOutLost } from '@/lib/form-copy';
+import { checkPage } from '@/lib/page-check';
 import { apiUrl } from '@/lib/paths';
 
 export type DevicesState = { status: 'loading' } | { status: 'failed' } | { status: 'ready'; list: DeviceList };
@@ -39,8 +40,13 @@ export function useDevices() {
         await load();
       }
     } catch (error) {
-      // Without an answer the server may have signed this device out: the flag stays, and a later 401 writes the mark.
       if (error instanceof SignOutRefused) askSignOut(false);
+      else {
+        // Without the server's word it may have signed this device out. Asked at once: signed out writes the mark of the sign-out,
+        // signed in ends it.
+        signOutLost();
+        void checkPage();
+      }
       setRefused(device);
     }
   };

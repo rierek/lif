@@ -10,7 +10,7 @@ postinstall = "npx corepack enable"
 
 [tasks.setup]
 description = "Set up the project (install all dependencies, generate code)"
-depends = ["deps", "codegen"]
+run = [{ task = "deps" }, { task = "codegen" }]  # in this order: codegen needs the packages
 
 [tasks.deps]
 description = "Install all dependencies"

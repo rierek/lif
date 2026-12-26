@@ -441,6 +441,19 @@ for (const rects of ['layout', 'visible'] as const) {
   });
 }
 
+for (const [pointer, hasTouch] of [['a finger', true], ['a mouse', false]] as const) {
+  test.describe(`a wide window under ${pointer}`, () => {
+    test.use({ viewport: { width: SIZES.phone.height, height: SIZES.phone.width }, hasTouch });
+
+    test(`the line under the description ${hasTouch ? 'leaves out' : 'gives'} the advice for a hardware keyboard`, async ({ page, lif, app }) => {
+      await openItem(lif, app, 'Hinted', { body: 'text' });
+      await openForm(app);
+      await expect(app.edit.form().getByText('Markdown', { exact: false }).last()).toBeVisible();
+      await expect(app.edit.form().getByText('press Escape')).toBeVisible({ visible: !hasTouch });
+    });
+  });
+}
+
 test('on a phone held sideways, with the keyboard up, the sheet keeps to what can be seen and its head scrolls with the form', async ({ page, lif, app }) => {
   const keyboard = await onScreenKeyboard(page);
   await page.setViewportSize({ width: 740, height: 390 });

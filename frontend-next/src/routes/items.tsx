@@ -83,8 +83,8 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_GROUPS: readonly { value: string; label: string }[] = [];
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line leaves the words "New item" out, so that a long view name and its mark keep the room. */
 const SHORT_TITLE_REM = 40;
-/** The longest a reopened dialog waits for the sheet under it. */
-const SHEET_WAIT_MS = 2000;
+/** The longest a reopened dialog waits for the sheet under it. A sheet that cannot load ends the wait at once, by its alert. */
+const SHEET_WAIT_MS = 10_000;
 
 // How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
@@ -438,7 +438,7 @@ export function ItemsPage() {
   openLatest.current = openCopy;
   useEffect(() => onEditRequest((id) => openLatest.current(id)), []);
   // A sheet comes with its code. A dialog that opened before it would lie under it, and neither would take a press. A sheet whose
-  // code does not arrive says so (an alert), and one that does neither is not waited for longer than `SHEET_WAIT_MS`.
+  // code does not arrive says so (an alert); `SHEET_WAIT_MS` ends a wait that neither ends.
   useEffect(() => {
     if (underSheet === null) return;
     const until = performance.now() + SHEET_WAIT_MS;

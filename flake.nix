@@ -55,7 +55,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-e5RhtV+l9AhWVnbU7pPyG2l7ylAtb3x8/NLm8Pm/Sjw=";
+            vendorHash = "sha256-Yx2e0E2TMHC2XaVSoNQn6rA71dTb4m8BvmV5dcf7SoY=";
 
             preBuild = ''
               rm -rf internal/web/dist
@@ -65,6 +65,18 @@
             '';
 
             subPackages = [ "cmd/lif" "cmd/lif-serve" ];
+
+            # Keeps the whole modules: `go mod vendor` drops notice files such as THIRD-PARTY-NOTICES.
+            proxyVendor = true;
+
+            # The licence texts of the Go modules in the binaries (the release checks them against the allowed list).
+            postInstall = ''
+              tar -xzf ${pkgs.go.src} go/LICENSE go/PATENTS
+              GO_LICENCE_DIR=go TARGETS="$(go env GOOS)/$(go env GOARCH)" bash scripts/go-licences.sh save third_party_licences
+              mkdir -p $out/share/doc/lif
+              cp -r third_party_licences/* $out/share/doc/lif/third_party_licences
+              cp LICENSE $out/share/doc/lif/
+            '';
 
             ldflags = [
               "-s"

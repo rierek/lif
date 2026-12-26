@@ -8,6 +8,9 @@ project_name: lif
 before:
   hooks:
     - go mod download
+    # Fails on a licence outside the allowed list, then collects the texts for the archives.
+    - bash scripts/go-licences.sh check
+    - bash scripts/go-licences.sh save third_party_licences
 
 builds:
   - id: lif
@@ -52,6 +55,11 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    files:
+      - LICENSE*
+      - README*
+      - src: third_party_licences/{{ .Os }}_{{ .Arch }}/**
+        dst: third_party_licences
 
 checksum:
   name_template: "checksums.txt"

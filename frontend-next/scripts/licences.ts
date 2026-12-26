@@ -10,6 +10,7 @@ import { REVIEWED, type Reviewed } from './reviewed-licences';
 
 const LICENCE_FILE = 'licences.txt';
 
+// Also the policy for the Go modules: scripts/go-licences.sh reads this line, so keep it one line.
 const ALLOWED = ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', 'OFL-1.1'];
 
 export type Package = { name: string; version: string; licence?: string; text?: string };

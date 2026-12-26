@@ -14,6 +14,8 @@ on:
       - frontend/package.json
       - frontend/pnpm-lock.yaml
       - .github/workflows/nix.yml
+      - scripts/go-licences.sh
+      - scripts/licence-texts/**
   pull_request:
     paths: *paths
   workflow_call:

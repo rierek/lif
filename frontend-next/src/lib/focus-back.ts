@@ -13,7 +13,7 @@ function lost() {
 /**
  * Call before the write, while `opener` is still in its sheet. `back` runs once the screen shows what the write did and moves the focus
  * only when it is lost: with `toButton` to the opener, or to the button of its name that the sheet drew anew for a row that came back;
- * else, with `drawer`, to the title of that sheet (of the sheet on top where it is gone), else to the list.
+ * else, with `drawer`, to the title of that sheet (of the sheet on top where it is gone), else to the list, else to the page title.
  */
 export function focusReturn(opener: HTMLElement | null) {
   const sheet = opener?.closest(SHEET);
@@ -26,7 +26,12 @@ export function focusReturn(opener: HTMLElement | null) {
       if (!lost()) return;
       const target = (toButton ? button() : undefined) ?? (drawer ? title() : undefined);
       if (target) target.focus();
-      else focusList(id);
+      else if (!focusList(id)) {
+        // A page without a list: its title.
+        const heading = document.querySelector<HTMLElement>('main h1');
+        if (heading) heading.tabIndex = -1;
+        heading?.focus();
+      }
     });
   return { title, back };
 }

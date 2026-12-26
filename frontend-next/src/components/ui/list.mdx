@@ -30,6 +30,8 @@ flowchart LR
   List -->|"label=Items that link to it, label=Attachments"| DeleteImpact
   DevicePanel["DevicePanel (Organism)"]
   List -->|"label=Signed-in devices"| DevicePanel
+  FindingGroup["FindingGroup (Molecule)"]
+  List --> FindingGroup
   ItemContent["ItemContent (Organism)"]
   List --> ItemContent
   RelationField["RelationField (Molecule)"]

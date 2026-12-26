@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/rierek/lif/internal/filelock"
 )
 
 const testToken = "an-invented-token-of-32-characters"
@@ -355,6 +357,35 @@ func failWrites(t *testing.T, path string) (undo func()) {
 	undo = func() { _ = os.Chmod(dir, 0o700) }
 	t.Cleanup(undo)
 	return undo
+}
+
+// On a read-only file system the lock file of an earlier run is there and
+// cannot be opened for writing. That is a list that cannot be saved; a lock
+// another server holds is not.
+func TestOpenWithALockFileThatCannotBeTaken(t *testing.T) {
+	path := tempFile(t)
+	signIn(t, open(t, path, testToken, nil), "Phone")
+	lock, err := filelock.Acquire(path+".lock", time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := open(t, tempFile(t), testToken, nil)
+	s.path = path
+	err = s.update(time.Millisecond, func(records []record) ([]record, error) { return records, nil })
+	if !errors.Is(err, filelock.ErrTimeout) || errors.Is(err, ErrNotSaved) {
+		t.Errorf("with the lock held: %v, want ErrTimeout alone", err)
+	}
+	if err := lock.Release(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Chmod(path+".lock", 0o400); err != nil {
+		t.Fatal(err)
+	}
+	failWrites(t, path)
+	if _, err := Open(path, "", testToken); !errors.Is(err, ErrNotSaved) {
+		t.Errorf("Open = %v, want ErrNotSaved", err)
+	}
 }
 
 // A write that fails signs nobody in, removes nobody, and lets a use count

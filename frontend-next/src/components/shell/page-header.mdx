@@ -29,7 +29,9 @@ flowchart LR
   DevicePanel["DevicePanel (Organism)"]
   PageHeader -->|"title=Devices"| DevicePanel
   Items["Items (Page)"]
-  PageHeader -->|"keepTitle=true"| Items
+  PageHeader -->|"title=Problems, keepTitle=true"| Items
+  ProblemsView["ProblemsView (Page)"]
+  PageHeader -->|"title=Problems, keepTitle=true"| ProblemsView
   SavedViewHeader["SavedViewHeader (Organism)"]
   PageHeader -->|"keepTitle=true"| SavedViewHeader
   Trash["Trash (Page)"]

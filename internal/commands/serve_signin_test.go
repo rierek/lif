@@ -489,8 +489,22 @@ func TestServeWithoutAWritableHome(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(base.project, ".lif.yml"), []byte("agent:\n  enabled: false\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	for name, home := range map[string]string{"none": "", "read-only": readOnly} {
-		p := runServeProcess(t, base.project, home, tokenArgs(t, heldToken)...)
+	// The home of an earlier run on a file system that is read-only now.
+	used := startTokenServer(t)
+	used.stop()
+	runs := map[string]*serveProcess{"none": {project: base.project}, "read-only": {project: base.project, home: readOnly}, "read-only, used before": used}
+	if err := os.WriteFile(filepath.Join(used.project, ".lif.yml"), []byte("agent:\n  enabled: false\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	lock := used.deviceFile(t) + ".lock"
+	for path, mode := range map[string]os.FileMode{lock: 0o400, filepath.Dir(lock): 0o500} {
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Dir(lock), 0o700) })
+	for name, run := range runs {
+		p := runServeProcess(t, run.project, run.home, tokenArgs(t, heldToken)...)
 		if n := strings.Count(p.log, "the device list stays in memory, so every device signs in again after a restart"); n != 1 {
 			t.Errorf("home %s: %d warnings, want 1:\n%s", name, n, p.log)
 		}

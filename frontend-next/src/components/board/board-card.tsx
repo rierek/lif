@@ -22,8 +22,8 @@ interface BoardCardProps {
   open: boolean;
   /** It is the tab stop of the board: its title and its menu are reached with Tab. */
   tabbable: boolean;
-  /** The entries of its menu. */
-  actions: readonly ItemAction[];
+  /** The entries of its menu; none on the card in the hand. */
+  actions?: readonly ItemAction[];
   /** A press on the card. */
   onOpen: (id: string) => void;
   /** Its place among the cards of its cell, from 0. */
@@ -80,12 +80,13 @@ export const BoardCard = memo(function BoardCard({ row, parent, open, tabbable, 
         </Button>
         {/* Its room is kept, so nothing moves when it shows. */}
         <span className="relative z-10 -my-0.5 -mr-1 flex shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-popup-open]]:opacity-100 pointer-coarse:opacity-100">
-          <ItemMenu title={row.title} actions={actions} size="small" tabbable={tabbable} />
+          {/* Without a menu its room stays, so the title does not wrap anew. */}
+          {actions ? <ItemMenu title={row.title} actions={actions} size="small" tabbable={tabbable} /> : <span className="size-6" />}
         </span>
       </div>
       {drag && (
         // For a finger only: elsewhere on the card it scrolls. In the room left of the ID, so nothing moves.
-        <span data-grip="" aria-hidden className="absolute bottom-0 left-0 z-10 hidden size-(--control-height) touch-none items-end pb-1.5 pl-2 text-text-dim pointer-coarse:flex">
+        <span data-grip="" aria-hidden onClick={() => onOpen(row.id)} className="absolute bottom-0 left-0 z-10 hidden size-(--control-height) touch-none items-end pb-1.5 pl-2 text-text-dim pointer-coarse:flex">
           <Icon glyph={GripVertical} size="small" />
         </span>
       )}

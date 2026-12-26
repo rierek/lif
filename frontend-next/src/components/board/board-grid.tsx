@@ -10,10 +10,11 @@ import {
   type Active,
   type Announcements,
   type CollisionDetection,
+  type Modifier,
   type Over
 } from '@dnd-kit/core';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type FocusEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
@@ -32,6 +33,7 @@ import {
   drawnIndices,
   LANE_GAP,
   laneLayout,
+  laneOfCard,
   moveTarget,
   nextColumn,
   nextTarget,
@@ -83,6 +85,8 @@ interface Held {
 }
 
 const HEAD_SPOT = 'head\n';
+/** The room the card in the hand keeps to the edges of the window, in px. */
+const EDGE = 8;
 
 // dnd-kit types what a draggable and a droppable carry as anything: `DraggableCard` and `DropSpot` alone set it.
 const cardOf = (active: Active) => active.data.current as { row: Row; lane: string };
@@ -108,15 +112,15 @@ function DraggableCard({ lane, movable, ...card }: ComponentProps<typeof BoardCa
   return <BoardCard {...card} nodeRef={setNodeRef} drag={movable ? listeners : undefined} lifted={isDragging} />;
 }
 
-/** A drop target: `verdict` is what a drop of the lifted card would do here. */
-function DropSpot({ spot, verdict, over, className = '', ...props }: ComponentProps<'div'> & { spot: Spot; verdict?: MoveTarget; over: boolean }) {
-  const { setNodeRef } = useDroppable({ id: `${spot.lane ?? 'head'}\n${spot.status}`, data: spot });
+/** A drop target: `verdict` is what a drop of the lifted card would do here. `bare`: a lane head, without the ground of a cell. */
+function DropSpot({ spot, verdict, over, bare = false, className = '', ...props }: ComponentProps<'div'> & { spot: Spot; verdict?: MoveTarget; over: boolean; bare?: boolean }) {
+  const { setNodeRef } = useDroppable({ id: bare ? `lane\n${spot.lane}` : `${spot.lane ?? 'head'}\n${spot.status}`, data: spot });
   const look =
     verdict?.kind === 'refused'
       ? 'bg-canvas **:text-text-dim'
       : over && verdict && verdict.kind !== 'same'
         ? 'bg-inset outline-2 -outline-offset-2 outline-brand'
-        : spot.lane === null
+        : spot.lane === null || bare
           ? ''
           : 'bg-group';
   return <div ref={setNodeRef} data-verdict={verdict?.kind} data-over={over || undefined} className={`${className} ${look}`} {...props} />;
@@ -263,11 +267,11 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
   };
   /** Shift and an arrow: one shown column, in the own lane. */
   const shift = (id: string, step: 1 | -1, opener: HTMLElement) => {
-    const lane = lanes.find((each) => each.cells.some((cell) => cell.rows.some((row) => row.id === id)))!;
+    const lane = laneOfCard(lanes, id)!;
     const row = lane.cells.flatMap((cell) => cell.rows).find((each) => each.id === id)!;
     const status = nextColumn(columns, row.status, step);
     setEdge(status ? '' : `No column to the ${step > 0 ? 'right' : 'left'}.`);
-    if (status) onMove({ card: row, patch: { status: status.name }, place: { lane: lane.key }, seen: versionOf(row), opener });
+    if (status) onMove({ card: row, patch: { status: status.name }, place: { lane: null }, seen: versionOf(row), opener });
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const from = event.target as HTMLElement;
@@ -341,11 +345,33 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
     window.addEventListener('keydown', claim, true);
     return () => window.removeEventListener('keydown', claim, true);
   }, [dragging]);
+  // The card in the hand and its line stay inside the window.
+  const [hand, setHand] = useState({ width: 0, height: 0 });
+  const measureHand = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    const observer = new ResizeObserver(() => setHand({ width: node.offsetWidth, height: node.offsetHeight }));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  const inWindow: Modifier = ({ transform, activeNodeRect }) => {
+    if (!activeNodeRect) return transform;
+    const keep = (delta: number, start: number, length: number, room: number) => Math.max(EDGE - start, Math.min(delta, room - EDGE - length - start));
+    const { clientWidth, clientHeight } = document.documentElement;
+    return { ...transform, x: keep(transform.x, activeNodeRect.left, hand.width, clientWidth), y: keep(transform.y, activeNodeRect.top, hand.height, clientHeight) };
+  };
+  // A drag that ends without a drop: its card comes back into view, and takes the focus unless a drawer or a field has it.
+  const settle = (id: string) =>
+    requestAnimationFrame(() => {
+      const target = box && targetOf(box, id);
+      const at = document.activeElement;
+      if (!at || at === document.body || box?.contains(at)) target?.focus({ preventScroll: true });
+      target?.closest('[data-board-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
   const name = (row: Row) => `“${row.title}”`;
   const announcements: Announcements = {
     onDragStart: ({ active }) => {
       const { row } = cardOf(active);
-      return `Picked up ${name(row)}, ${row.status}.`;
+      return `Picked up ${name(row)} from ${row.status}.`;
     },
     onDragOver: ({ active, over }) => {
       const spot = spotOf(over);
@@ -354,14 +380,9 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       const found = verdictOf(row, lane, spot);
       return `${name(row)} over ${spot.status}. ${found.kind === 'same' ? 'Its own column.' : found.text}`;
     },
-    onDragEnd: ({ active, over }) => {
-      const { row, lane } = cardOf(active);
-      const spot = spotOf(over);
-      const found = spot && verdictOf(row, lane, spot);
-      if (!found || found.kind === 'same') return `${name(row)} stays in ${row.status}.`;
-      return found.kind === 'refused' ? `${name(row)} stays in ${row.status}. ${found.text}` : `${name(row)} dropped on ${spot.status}.`;
-    },
-    onDragCancel: ({ active }) => `Move of ${name(cardOf(active).row)} cancelled.`
+    // At a drop on a target nothing is said here: the message, the banner or the dialog says what came of it.
+    onDragEnd: ({ active, over }) => (over ? undefined : `${name(cardOf(active).row)} stays in ${cardOf(active).row.status}.`),
+    onDragCancel: ({ active }) => `${name(cardOf(active).row)} stays in ${cardOf(active).row.status}.`
   };
   const handText = held && over ? verdict(over) : undefined;
 
@@ -402,16 +423,21 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
         setCurrent(row.id);
       }}
       onDragOver={({ over }) => setOver(spotOf(over) ?? null)}
-      onDragCancel={drop}
+      onDragCancel={({ active }) => {
+        drop();
+        settle(cardOf(active).row.id);
+      }}
       onDragEnd={({ over }) => {
         const spot = spotOf(over);
         drop();
-        if (!held || !spot || !box) return;
+        if (!held || !box) return;
+        if (!spot) return void settle(held.row.id);
         const found = verdictOf(held.row, held.lane, spot);
         const opener = targetOf(box, held.row.id) as HTMLElement;
-        onMove({ card: held.row, patch: { status: spot.status }, place: { lane: spot.lane ?? held.lane }, seen: held.seen, opener });
+        onMove({ card: held.row, patch: { status: spot.status }, place: { lane: spot.lane === held.lane ? null : spot.lane }, seen: held.seen, opener });
         // The card stands in its new column at once: it takes the focus there. A dialog takes it for itself.
         if (found.kind === 'write') requestAnimationFrame(() => go(held.row.id));
+        else if (found.kind === 'same' || found.kind === 'refused') settle(held.row.id);
       }}
     >
     <section aria-label="Board">
@@ -475,16 +501,18 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
             return (
               <div key={lane.key} className={heading ? 'shrink-0' : 'flex flex-1 flex-col'} style={heading && { marginBottom: `${LANE_GAP}rem` }}>
                 {heading && (
-                  <LaneHead
-                    heading={heading}
-                    laneKey={lane.key}
-                    open={isOpen[l]!}
-                    tabbable={stop === `#${lane.key}`}
-                    onToggle={toggleOf(lane.key)}
-                    actions={item && actionsOf(item)}
-                    current={item !== undefined && item.id === openId}
-                    width={view.width - 16}
-                  />
+                  <DropSpot bare spot={{ lane: lane.key, status: held?.row.status ?? '' }} verdict={held && lane.key !== held.lane ? verdict({ lane: lane.key, status: held.row.status }) : undefined} over={false}>
+                    <LaneHead
+                      heading={heading}
+                      laneKey={lane.key}
+                      open={isOpen[l]!}
+                      tabbable={stop === `#${lane.key}`}
+                      onToggle={toggleOf(lane.key)}
+                      actions={item && actionsOf(item)}
+                      current={item !== undefined && item.id === openId}
+                      width={view.width - 16}
+                    />
+                  </DropSpot>
                 )}
                 {isOpen[l] && (
                   <div className={heading ? 'grid gap-x-2' : 'grid flex-1 gap-x-2'} style={heading ? { ...template, height: `${layout[l]!.height}rem` } : template}>
@@ -552,11 +580,11 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       </div>
       </div>
       {/* Last in the board, so a search for a card by its ID finds the one in its column first. */}
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} modifiers={[inWindow]}>
         {held && (
-          <div aria-hidden inert className="cursor-grabbing" data-testid="board-hand">
+          <div ref={measureHand} aria-hidden inert className="cursor-grabbing" data-testid="board-hand">
             <ul className="rounded-md shadow-lg">
-              <BoardCard row={held.row} parent={held.row.parentId === held.lane ? undefined : parentOf(held.row)} open={false} tabbable={false} actions={[]} onOpen={onOpen} index={0} of={1} />
+              <BoardCard row={held.row} parent={held.row.parentId === held.lane ? undefined : parentOf(held.row)} open={false} tabbable={false} onOpen={onOpen} index={0} of={1} />
             </ul>
             {handText && handText.kind !== 'same' && (
               <div className="mt-1 w-fit max-w-full rounded-md border border-border-strong bg-canvas px-2 py-1 shadow-md">

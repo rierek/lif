@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 const tkValid = `tasks:
@@ -50,7 +52,7 @@ func tkWantProjectErr(t *testing.T, body, want string) {
 func tkSetHome(t *testing.T, body string) string {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	if body != "" {
 		dir := filepath.Join(home, HomeDir)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -184,7 +186,7 @@ func TestTK14_NoGlobalFile(t *testing.T) {
 		t.Errorf("no file: LoadGlobal() = %v, %v, want none, nil", got, err)
 	}
 
-	t.Setenv("HOME", "")
+	testhome.Set(t, "")
 	got, err = LoadGlobal()
 	if err != nil || len(got.Tasks) != 0 || len(got.Hooks) != 0 {
 		t.Errorf("HOME unset: LoadGlobal() = %v, %v, want none, nil", got, err)

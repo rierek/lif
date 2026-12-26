@@ -34,21 +34,16 @@ func (r *CoreResolver) requireETag(ifMatch *string) error {
 	return nil
 }
 
-// validateETag checks if the provided ifMatch etag matches the item's current etag.
-// Returns an error if validation fails or if require_if_match is enabled and no etag provided.
+// validateETag checks an update of b, the item as it was read, before it is
+// made: that require_if_match is met, and that a given ifMatch still names what
+// backs the item.
 func (r *CoreResolver) validateETag(b *item.Item, ifMatch *string) error {
 	if err := r.requireETag(ifMatch); err != nil {
 		return err
 	}
-
-	// If ifMatch provided, validate it
 	if ifMatch != nil && *ifMatch != "" {
-		currentETag := b.ETag()
-		if currentETag != *ifMatch {
-			return &itemcore.ETagMismatchError{Provided: *ifMatch, Current: currentETag}
-		}
+		return r.Core.CheckIfMatch(b, *ifMatch)
 	}
-
 	return nil
 }
 

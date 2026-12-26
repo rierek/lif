@@ -52,7 +52,7 @@ func TestIndexItem(t *testing.T) {
 	}
 
 	// Search should find by title
-	ids, err := idx.Search("Authentication", 10)
+	ids, _, err := idx.Search("Authentication", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -76,7 +76,7 @@ func TestSearch_MatchTitle(t *testing.T) {
 		}
 	}
 
-	ids, err := idx.Search("Authentication", 10)
+	ids, _, err := idx.Search("Authentication", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -101,7 +101,7 @@ func TestSearch_MatchBody(t *testing.T) {
 		}
 	}
 
-	ids, err := idx.Search("JWT", 10)
+	ids, _, err := idx.Search("JWT", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -127,7 +127,7 @@ func TestSearch_MatchSlug(t *testing.T) {
 	}
 
 	// Search by slug content
-	ids, err := idx.Search("auth", 10)
+	ids, _, err := idx.Search("auth", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -152,7 +152,7 @@ func TestSearch_MultipleResults(t *testing.T) {
 		}
 	}
 
-	ids, err := idx.Search("User", 10)
+	ids, _, err := idx.Search("User", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -174,7 +174,7 @@ func TestSearch_NoResults(t *testing.T) {
 		t.Fatalf("IndexBean() error = %v", err)
 	}
 
-	ids, err := idx.Search("nonexistent", 10)
+	ids, _, err := idx.Search("nonexistent", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -197,7 +197,7 @@ func TestSearch_EmptyQuery(t *testing.T) {
 	}
 
 	// Empty query returns no results (Bleve matches nothing)
-	ids, err := idx.Search("", 10)
+	ids, _, err := idx.Search("", 10)
 	if err != nil {
 		t.Fatalf("Search('') error = %v", err)
 	}
@@ -222,7 +222,7 @@ func TestSearch_BooleanQuery(t *testing.T) {
 	}
 
 	// Two plain terms: an OR, so aaa1 (both terms) is among the hits.
-	ids, err := idx.Search("User Authentication", 10)
+	ids, _, err := idx.Search("User Authentication", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -256,7 +256,7 @@ func TestSearch_Wildcard(t *testing.T) {
 	}
 
 	// Search with wildcard - note: Bleve wildcards are case-sensitive and work on lowercase tokens
-	ids, err := idx.Search("auth*", 10)
+	ids, _, err := idx.Search("auth*", 10)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -279,7 +279,7 @@ func TestDeleteItem(t *testing.T) {
 	}
 
 	// Verify it's indexed
-	ids, _ := idx.Search("Test", 10)
+	ids, _, _ := idx.Search("Test", 10)
 	if len(ids) != 1 {
 		t.Fatal("bean should be indexed before delete")
 	}
@@ -290,7 +290,7 @@ func TestDeleteItem(t *testing.T) {
 	}
 
 	// Verify it's gone
-	ids, _ = idx.Search("Test", 10)
+	ids, _, _ = idx.Search("Test", 10)
 	if len(ids) != 0 {
 		t.Errorf("Search after delete = %v, want []", ids)
 	}
@@ -317,13 +317,13 @@ func TestIndexItem_Update(t *testing.T) {
 	}
 
 	// Should find by new title
-	ids, _ := idx.Search("Updated", 10)
+	ids, _, _ := idx.Search("Updated", 10)
 	if len(ids) != 1 || ids[0] != "abc1" {
 		t.Errorf("Search(Updated) = %v, want [abc1]", ids)
 	}
 
 	// Should NOT find by old title
-	ids, _ = idx.Search("Original", 10)
+	ids, _, _ = idx.Search("Original", 10)
 	if len(ids) != 0 {
 		t.Errorf("Search(Original) after update = %v, want []", ids)
 	}
@@ -345,7 +345,7 @@ func TestSearch_Limit(t *testing.T) {
 	}
 
 	// Search with limit
-	ids, err := idx.Search("Test", 5)
+	ids, _, err := idx.Search("Test", 5)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -368,7 +368,7 @@ func TestSearch_DefaultLimit(t *testing.T) {
 	}
 
 	// Search with 0 limit should use default
-	ids, err := idx.Search("Test", 0)
+	ids, _, err := idx.Search("Test", 0)
 	if err != nil {
 		t.Fatalf("Search() error = %v", err)
 	}
@@ -403,7 +403,7 @@ func TestSearch_RequiredAndExcludedTerms(t *testing.T) {
 		{"user AND authentication", []string{"aaa1", "bbb2", "ccc3"}},
 	}
 	for _, tt := range tests {
-		ids, err := idx.Search(tt.query, 10)
+		ids, _, err := idx.Search(tt.query, 10)
 		if err != nil {
 			t.Fatalf("Search(%q) error = %v", tt.query, err)
 		}

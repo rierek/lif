@@ -2,6 +2,7 @@ package commands
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/rierek/lif/internal/storeroot"
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // isolateHome points HOME at a temp directory, so a search index or a worktree
@@ -17,7 +19,7 @@ import (
 func isolateHome(t *testing.T) string {
 	t.Helper()
 	home := evalSymlinks(t, t.TempDir())
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	return home
 }
 
@@ -28,6 +30,17 @@ func newProject(t *testing.T) string {
 	if _, stderr, err := runInProject(t, dir, "init"); err != nil {
 		t.Fatalf("init error = %v\nstderr: %s", err, stderr)
 	}
+	// init writes the default server port, where something may listen.
+	cfgPath := filepath.Join(dir, config.ConfigFileName)
+	data, err := os.ReadFile(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultPort := fmt.Sprintf("port: %d\n", config.DefaultServerPort)
+	if !strings.Contains(string(data), defaultPort) {
+		t.Fatalf("%s has no %q", cfgPath, defaultPort)
+	}
+	writeFixtureFile(t, cfgPath, strings.Replace(string(data), defaultPort, fmt.Sprintf("port: %d\n", freePort(t)), 1))
 	return dir
 }
 
@@ -244,6 +257,15 @@ func TestLegacyNameWarnings_StepFollowsTheNameSource(t *testing.T) {
 			if !strings.Contains(got, want) {
 				t.Errorf("warnings = %q, lack %q", got, want)
 			}
+		}
+	})
+	t.Run("suggested config path uses slashes", func(t *testing.T) {
+		nested := loadConfigFile(t, config.ConfigFileName, "lif:\n    path: data/.beans\n")
+		got := strings.Join(legacyNameWarnings(storeroot.Resolution{
+			LegacyStoreDir: true, StoreDirSource: storeroot.SourceConfig,
+		}, nested, "/p/data/.beans"), "\n")
+		if !strings.Contains(got, "to path: data/.lif in ") {
+			t.Errorf("warnings = %q, want the new path as data/.lif", got)
 		}
 	})
 	t.Run("config path in a new config file", func(t *testing.T) {

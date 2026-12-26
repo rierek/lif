@@ -1,5 +1,7 @@
 /lif
 /lif-serve
+/lif.exe
+/lif-serve.exe
 /.vscode/settings.json
 /.worktrees/
 /.superpowers/

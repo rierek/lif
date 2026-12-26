@@ -185,7 +185,7 @@ func legacyNameWarnings(res storeroot.Resolution, c *config.Config, storeRoot st
 		switch res.StoreDirSource {
 		case storeroot.SourceConfig:
 			msg += fmt.Sprintf(", then change path: %s to path: %s in %s",
-				c.Items.Path, filepath.Join(filepath.Dir(c.Items.Path), config.DefaultStoreDir), file)
+				c.Items.Path, filepath.ToSlash(filepath.Join(filepath.Dir(c.Items.Path), config.DefaultStoreDir)), file)
 			if res.LegacyConfigFile {
 				msg += fmt.Sprintf(", and run `git mv %s %s`", config.LegacyConfigFileName, config.ConfigFileName)
 			}

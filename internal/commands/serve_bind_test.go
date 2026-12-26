@@ -19,6 +19,7 @@ import (
 	"time"
 
 	coderws "github.com/coder/websocket"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 var (
@@ -37,7 +38,7 @@ func serveTestBinary(t *testing.T) string {
 			serveBinaryErr = err
 			return
 		}
-		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), "lif-serve")
+		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), pick("lif-serve", "lif-serve.exe"))
 		build := exec.Command("go", "build", "-o", serveBinaryPath, "./cmd/lif-serve")
 		build.Dir = repoRoot
 		if out, err := build.CombinedOutput(); err != nil {
@@ -106,7 +107,7 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 	}
 	cmd := exec.Command(bin, append([]string{"--lif-path", store, "--port", "0"}, args...)...)
 	cmd.Dir = project
-	cmd.Env = append(os.Environ(), "HOME="+home)
+	cmd.Env = append(os.Environ(), testhome.Env(home)...)
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -592,7 +593,8 @@ func TestServeRefusesAnUnsafeToken(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, bin, append([]string{"--lif-path", store, "--port", "0", "--require-token"}, args...)...)
 		cmd.Dir = project
-		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), env)
+		cmd.Env = append(os.Environ(), env)
+		cmd.Env = append(cmd.Env, testhome.Env(t.TempDir())...)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
 			t.Fatalf("lif-serve started although the token is unsafe:\n%s", out)

@@ -67,8 +67,9 @@ would create cycle: [...]
 
 | Verified | Not verified |
 |---|---|
-| Configuration: default type, default priority and tags, colors, theme, effort, prefix consistency | Duplicate IDs |
-| Type of every item against the type table | Front matter syntax beyond loading |
+| Configuration: default type, default priority and tags, colors, theme, effort, prefix consistency | Front matter syntax beyond loading |
+| Type of every item against the type table | |
+| Duplicate IDs | |
 | Status and priority values, tag format | |
 | File name against the ID the file records in its `# <id>` line, with the links that dangle (a hand rename, since 0.15) | |
 | Parent of a type the type table does not allow (`parents` list or rank rule): `✗ item <id> (feature) cannot sit under parent <id> (milestone): allowed parent types: epic` | |

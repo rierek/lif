@@ -173,7 +173,7 @@ func boxFormBlocks(idx *data.Index, b *item.Item, width, cursor int) []string {
 		// bean bt-oox1 (#4): the Body panel is the ONE box here whose height
 		// follows its content, so its bottom border can scroll out of the
 		// pane -- its (e) badge rides in the TOP border instead.
-		panelBoxTopHotkey("Body", bodySectionBody(b, width-4), "e", width, on(boxFormRowBody)),
+		panelBoxTopHotkey("Body", bodySectionBody(b, width-4), keys.Editor.Help().Key, width, on(boxFormRowBody)),
 		panelBox("Relations", relationsBody, keys.Blocking.Help().Key, width, on(boxFormRowRelations)),
 		panelBox("History", historieSectionBody(b, width-4), "", width, on(boxFormRowHistory)),
 	}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // startLif starts the built lif binary in dir with a private HOME and no
@@ -18,7 +19,8 @@ func startLif(t *testing.T, dir string, out, errOut *bytes.Buffer, args ...strin
 	t.Helper()
 	cmd := exec.Command(completionTestBinary, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), config.StoreEnvVar+"=", config.LegacyStoreEnvVar+"=")
+	cmd.Env = append(os.Environ(), config.StoreEnvVar+"=", config.LegacyStoreEnvVar+"=")
+	cmd.Env = append(cmd.Env, testhome.Env(t.TempDir())...)
 	cmd.Stdout, cmd.Stderr = out, errOut
 	if err := cmd.Start(); err != nil {
 		t.Fatalf("starting lif %v: %v", args, err)

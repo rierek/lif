@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // worktree root (R-10): without worktree.path the home root is the legacy
@@ -15,7 +17,7 @@ import (
 func homeWithRoots(t *testing.T, project string, legacy, current bool) string {
 	t.Helper()
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	if legacy {
 		if err := os.MkdirAll(filepath.Join(home, ".beans", "worktrees", project), 0o755); err != nil {
 			t.Fatal(err)

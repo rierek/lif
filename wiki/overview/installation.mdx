@@ -50,6 +50,7 @@ Next, run `lif init` in your project folder. [First steps](../first-steps/) take
 - The install script supports Linux and macOS. Windows users download the `.zip` archive.
 - Building from source needs Go (the module requires Go 1.26) and `mise`, which installs Go, Node.js and pnpm.
 - Each binary stands alone. `lif-serve` is only needed for the web UI.
+- On Windows, task, hook and worktree setup commands run in PowerShell, not `sh`. A hook timeout ends only the PowerShell process.
 
 ## All install methods
 
@@ -117,12 +118,13 @@ Installs `lif` only. A `lif-serve` built this way embeds no web assets and retur
 
 ```sh
 git clone https://github.com/rierek/lif.git
+cd lif
 mise install
 mise run setup
 mise run build
 ```
 
-Then install the binaries from the repository root, for example `install -m 755 lif lif-serve "$HOME/.local/bin/"`.
+Then install the binaries from the repository root, for example `install -m 755 lif lif-serve "$HOME/.local/bin/"`. On Windows the build writes `lif.exe` and `lif-serve.exe`; copy both to a folder on `PATH`.
 
 A plain `go build ./cmd/lif` compiles, but the binary is unstamped and embeds no frontend. `mise run build` builds the Svelte frontend first, then writes the stamped `lif` and `lif-serve` to the repository root.
 

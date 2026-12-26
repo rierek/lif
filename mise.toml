@@ -31,6 +31,7 @@ run = ["go generate ./...", "cd frontend && pnpm codegen"]
 [tasks."test:zsh"]
 description = "Assert the zsh pick widget mutates LBUFFER and forwards context"
 run = "bash scripts/test-zsh-widget.sh"
+run_windows = []  # no zsh on Windows
 
 [tasks.test]
 depends = ["codegen", "test:e2e", "test:zsh"]
@@ -45,36 +46,11 @@ run = "pnpm build"
 [tasks."build:embed"]
 description = "Copy frontend build to embed directory"
 depends = "build:frontend"
-run = """
-rm -rf internal/web/dist
-mkdir -p internal/web/dist
-cp -r frontend/build/* internal/web/dist/
-touch internal/web/dist/.gitkeep
-"""
+run = "node scripts/build-embed.mjs"
 
 [tasks.build]
 depends = ["codegen", "build:embed"]
-run = """
-GIT_DIR=$(git rev-parse --git-dir 2>/dev/null || echo "")
-GIT_COMMON_DIR=$(git rev-parse --git-common-dir 2>/dev/null || echo "")
-TREE_ROOT=$(git rev-parse --show-toplevel 2>/dev/null || echo "")
-TREE_KIND=""
-if [ -n "$TREE_ROOT" ]; then
-  if [ "$GIT_DIR" = "$GIT_COMMON_DIR" ]; then
-    TREE_KIND="main"
-  else
-    TREE_KIND="worktree"
-  fi
-fi
-LDFLAGS="\
-  -X github.com/rierek/lif/internal/version.Version=$(git describe --tags --always --dirty 2>/dev/null || echo dev) \
-  -X github.com/rierek/lif/internal/version.Commit=$(git rev-parse --short HEAD 2>/dev/null || echo unknown) \
-  -X github.com/rierek/lif/internal/version.Date=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
-  -X github.com/rierek/lif/internal/version.Tree=$TREE_ROOT \
-  -X github.com/rierek/lif/internal/version.TreeKind=$TREE_KIND"
-go build -ldflags "$LDFLAGS" -o lif ./cmd/lif
-go build -ldflags "$LDFLAGS" -o lif-serve ./cmd/lif-serve
-"""
+run = "node scripts/build.mjs"
 
 [tasks.lif]
 description = "Build and run the lif CLI"
@@ -83,15 +59,19 @@ run = "go run ./cmd/lif"
 [tasks.lif-serve]
 description = "Build and run the lif-serve server"
 # The Vite dev server (VITE_PORT) is another origin than lif-serve: name it.
-run = "go build -o /tmp/lif-serve-dev ./cmd/lif-serve && /tmp/lif-serve-dev --port ${LIF_PORT:-22880} --cors-origin http://localhost:${VITE_PORT:-5173},http://127.0.0.1:${VITE_PORT:-5173}"
+# Template defaults rather than ${VAR:-default}, which cmd on Windows lacks.
+# Like :-, they also apply when the variable is set but empty.
+run = '''
+{%- if os() == "windows" %}{% set bin = get_env(name="TEMP") ~ "\\lif-serve-dev.exe" %}{% else %}{% set bin = "/tmp/lif-serve-dev" %}{% endif -%}
+{%- set lif_port = get_env(name="LIF_PORT", default="") %}{% if not lif_port %}{% set lif_port = "22880" %}{% endif -%}
+{%- set vite_port = get_env(name="VITE_PORT", default="") %}{% if not vite_port %}{% set vite_port = "5173" %}{% endif -%}
+go build -o "{{ bin }}" ./cmd/lif-serve && "{{ bin }}" --port {{ lif_port }} --cors-origin http://localhost:{{ vite_port }},http://127.0.0.1:{{ vite_port }}
+'''
 sources = ["**/*.go"]
 
 [tasks.install]
 depends = "build"
-run = """
-cp lif ~/.local/bin/lif
-cp lif-serve ~/.local/bin/lif-serve
-"""
+run = "node scripts/install.mjs"
 
 [tasks."release:patch"]
 description = "Create a patch version tag (e.g., v0.1.4 → v0.1.5)"
@@ -135,7 +115,10 @@ run = "mise watch lif-serve --restart"
 
 [tasks."dev:frontend"]
 dir = "frontend"
-run = "pnpm dev --port ${VITE_PORT:-5173}"
+run = '''
+{%- set vite_port = get_env(name="VITE_PORT", default="") %}{% if not vite_port %}{% set vite_port = "5173" %}{% endif -%}
+pnpm dev --port {{ vite_port }}
+'''
 
 [tasks.dev]
 description = "Run the development server"

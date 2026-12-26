@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -933,20 +934,24 @@ func TestResolveItemsPath(t *testing.T) {
 		cfg.SetConfigDir("/project/root")
 
 		got, err := cfg.ResolveItemsPath()
-		want := "/project/root/custom-beans"
+		want := filepath.FromSlash("/project/root/custom-beans")
 		if err != nil || got != want {
 			t.Errorf("ResolveItemsPath() = %q, %v, want %q", got, err, want)
 		}
 	})
 
 	t.Run("returns absolute path unchanged", func(t *testing.T) {
+		// A path without a drive letter is not absolute on Windows.
+		want := "/absolute/path/to/beans"
+		if runtime.GOOS == "windows" {
+			want = `C:\absolute\path\to\beans`
+		}
 		cfg := &Config{
-			Items: ItemsConfig{Path: "/absolute/path/to/beans"},
+			Items: ItemsConfig{Path: want},
 		}
 		cfg.SetConfigDir("/project/root")
 
 		got, err := cfg.ResolveItemsPath()
-		want := "/absolute/path/to/beans"
 		if err != nil || got != want {
 			t.Errorf("ResolveItemsPath() = %q, %v, want %q", got, err, want)
 		}
@@ -1939,6 +1944,9 @@ func TestSaveAtomic(t *testing.T) {
 
 // TestSavePreservesFileMode verifies that Save() preserves the existing file mode.
 func TestSavePreservesFileMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no file modes")
+	}
 	tmpDir := t.TempDir()
 
 	cfg := &Config{
@@ -2045,7 +2053,10 @@ func TestConfigFile(t *testing.T) {
 	})
 
 	t.Run("LoadFromDirectory without a config file records nothing", func(t *testing.T) {
-		cfg, err := LoadFromDirectory(t.TempDir())
+		// The search stops at dir: the temp directory can sit under a home
+		// directory that has a config file of its own, as it does on Windows.
+		dir := t.TempDir()
+		cfg, err := LoadFromDirectoryWithin(dir, dir)
 		if err != nil {
 			t.Fatalf("LoadFromDirectory() error = %v", err)
 		}

@@ -1,10 +1,17 @@
 package safepath
 
 import (
+	"path/filepath"
+	"runtime"
 	"testing"
 )
 
 func TestSafeJoin(t *testing.T) {
+	// "/etc/passwd" has no drive letter, so Windows does not count it as absolute.
+	absolute := "/etc/passwd"
+	if runtime.GOOS == "windows" {
+		absolute = `C:\Windows\win.ini`
+	}
 	tests := []struct {
 		name      string
 		root      string
@@ -45,7 +52,7 @@ func TestSafeJoin(t *testing.T) {
 		{
 			name:      "absolute path ignores root",
 			root:      "/home/user/.beans",
-			untrusted: "/etc/passwd",
+			untrusted: absolute,
 			wantErr:   true,
 		},
 		{
@@ -70,19 +77,21 @@ func TestSafeJoin(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := SafeJoin(tt.root, tt.untrusted)
+			// The paths in the table use slashes; SafeJoin returns the platform's separator.
+			root, want := filepath.FromSlash(tt.root), filepath.FromSlash(tt.want)
+			got, err := SafeJoin(root, tt.untrusted)
 			if tt.wantErr {
 				if err == nil {
-					t.Errorf("SafeJoin(%q, %q) = %q, want error", tt.root, tt.untrusted, got)
+					t.Errorf("SafeJoin(%q, %q) = %q, want error", root, tt.untrusted, got)
 				}
 				return
 			}
 			if err != nil {
-				t.Errorf("SafeJoin(%q, %q) unexpected error: %v", tt.root, tt.untrusted, err)
+				t.Errorf("SafeJoin(%q, %q) unexpected error: %v", root, tt.untrusted, err)
 				return
 			}
-			if got != tt.want {
-				t.Errorf("SafeJoin(%q, %q) = %q, want %q", tt.root, tt.untrusted, got, tt.want)
+			if got != want {
+				t.Errorf("SafeJoin(%q, %q) = %q, want %q", root, tt.untrusted, got, want)
 			}
 		})
 	}

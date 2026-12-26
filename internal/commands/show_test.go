@@ -1,11 +1,12 @@
 package commands
 
 import (
+	"encoding/json"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -191,6 +192,7 @@ func TestShowCmdNonTTYWiring(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -200,7 +202,7 @@ func TestShowCmdNonTTYWiring(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -879,12 +881,13 @@ func TestTableForcesTheGridOffATerminal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, []string{b.ID})
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}
@@ -1496,12 +1499,13 @@ func TestTableCommandSharesTheColumnAcrossIDs(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, []string{rich.ID, plain.ID})
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}
@@ -1687,12 +1691,13 @@ func runShowCommand(t *testing.T, args []string, setFlags func()) string {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 	runErr := showCmd.RunE(showCmd, args)
 	os.Stdout = oldStdout
 	w.Close()
-	captured, _ := io.ReadAll(r)
+	captured, _ := drained()
 	if runErr != nil {
 		t.Fatalf("showCmd.RunE() error = %v", runErr)
 	}
@@ -1907,5 +1912,55 @@ func TestShowErrorsNameItems(t *testing.T) {
 				t.Errorf("output = %q, want it to contain %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// A block link is stored on one of its two items. show has to name it from
+// either side, once, and leaves the stored fields of --json as they are.
+func TestShowNamesBlockLinksOfBothSides(t *testing.T) {
+	setupShowTest(t)
+	create := func(id string, blocking, blockedBy []string) *item.Item {
+		b := showTestItem(id, "Title", "")
+		b.Blocking, b.BlockedBy = blocking, blockedBy
+		if err := core.Create(b); err != nil {
+			t.Fatalf("core.Create() error = %v", err)
+		}
+		return b
+	}
+	mid := create("beans-mid", nil, []string{"beans-both"})
+	create("beans-up", []string{"beans-mid"}, nil)   // stored on the blocker
+	create("beans-down", nil, []string{"beans-mid"}) // stored on the blocked item
+	create("beans-both", []string{"beans-mid"}, nil) // stored on both sides
+
+	table, err := showOutputTable(mid, true, 110, itemTableLabelWidth([]*item.Item{mid}, cfg))
+	if err != nil {
+		t.Fatalf("showOutputTable() error = %v", err)
+	}
+	for name, out := range map[string]string{"header": renderItemHeader(mid, cfg, 110), "table": table} {
+		out = stripANSI(out)
+		for _, id := range []string{"beans-up", "beans-down", "beans-both"} {
+			if got := strings.Count(out, id); got != 1 {
+				t.Errorf("%s names %s %d times, want once:\n%s", name, id, got, out)
+			}
+		}
+	}
+
+	var doc struct {
+		BlockedBy    []string `json:"blocked_by"`
+		AllBlockedBy []string `json:"all_blocked_by"`
+		AllBlocking  []string `json:"all_blocking"`
+	}
+	data := captureCreateStdout(t, func() {
+		if err := printShowJSON([]*item.Item{mid}); err != nil {
+			t.Errorf("printShowJSON() error = %v", err)
+		}
+	})
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatalf("Unmarshal(%s) error = %v", data, err)
+	}
+	if !slices.Equal(doc.BlockedBy, []string{"beans-both"}) ||
+		!slices.Equal(doc.AllBlockedBy, []string{"beans-both", "beans-up"}) ||
+		!slices.Equal(doc.AllBlocking, []string{"beans-down"}) {
+		t.Errorf("show --json = %+v", doc)
 	}
 }

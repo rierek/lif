@@ -174,7 +174,7 @@ func (m model) repoPickerBody(w int) string {
 	} else {
 		b.WriteString(theme.Muted.Render("⌕ press "+hk(keys.Search)+" to filter") + "\n\n")
 	}
-	b.WriteString(pickerRowFill(theme.Dim.Render("  ◦ Repo"), theme.Dim.Render("open/total"), w) + "\n")
+	b.WriteString(pickerRowFill(theme.Muted.Render("  ◦ Repo"), theme.Muted.Render("open/total"), w) + "\n")
 	b.WriteString(theme.Dim.Render(strings.Repeat("─", w)) + "\n")
 
 	filtered := m.filteredRepos()
@@ -265,8 +265,10 @@ func (m model) viewLobby() string {
 		innerH = 1
 	}
 
-	lines := append([]string{}, homeLogoBlock(innerW)...)
-	lines = append(lines, "", theme.Muted.Render("Repo-Picker"), "")
+	lines := []string{theme.Muted.Render("Repo-Picker")}
+	if !m.shortTerminal() {
+		lines = append(append(homeLogoBlock(innerW), ""), lines[0], "")
+	}
 	lines = append(lines, strings.Split(m.repoPickerBody(repoPickerWidth(innerW)), "\n")...)
 
 	cw := 0
@@ -312,9 +314,9 @@ func (m model) lobbyLocalBindings() []keybind.Binding {
 	esc := keys.Back.Help().Key
 	switch {
 	case m.repoFilterOpen:
-		return []keybind.Binding{keybind.NewBinding(keybind.WithHelp("type", "filter")), move, open, relabel(keys.Back, "close filter")}
+		return []keybind.Binding{labelHint("type", "filter"), move, open, relabel(keys.Back, "close filter")}
 	case m.lobbyEscArmed:
-		return []keybind.Binding{relabel(keys.Back, "again to leave"), keybind.NewBinding(keybind.WithHelp("any key", "stay"))}
+		return []keybind.Binding{relabel(keys.Back, "again to leave"), labelHint("any key", "stay")}
 	}
 	leave := keybind.NewBinding(keybind.WithKeys(keys.Back.Keys()...), keybind.WithHelp(esc+" "+esc, "leave"))
 	return []keybind.Binding{move, open, relabel(keys.Search, "filter"), keys.LobbyView.Settings, keys.Help, leave, keys.Quit}

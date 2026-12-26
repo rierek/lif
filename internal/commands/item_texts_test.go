@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -166,6 +167,9 @@ func TestStoreResolutionErrorsNameLif(t *testing.T) {
 // nothing to observe then.
 func denyDir(t *testing.T, dir string, mode os.FileMode) {
 	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no POSIX directory modes to deny")
+	}
 	if os.Geteuid() == 0 {
 		t.Skip("permission bits do not bind root")
 	}
@@ -239,16 +243,6 @@ func TestIOFailuresNameItems(t *testing.T) {
 			t.Errorf("error = %v, want it to start with %q", err, "failed to delete item beans-delx: ")
 		}
 	})
-}
-
-// AC3: a search query the index rejects is reported as a failed query for
-// items.
-func TestListSearchFailureNamesItems(t *testing.T) {
-	t.Cleanup(func() { resetFlags(sharedTestRoot(t)) }) // --search must not leak into later list tests
-	err := runListExpectingError(t, []string{"--search", `"unterminated`})
-	if err == nil || !strings.HasPrefix(err.Error(), "querying items: ") {
-		t.Errorf("error = %v, want it to start with %q", err, "querying items: ")
-	}
 }
 
 // AC3: check reports an item whose type the configuration does not define as

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 )
 
@@ -89,6 +90,9 @@ func TestLoadTagDefsCorruptYAMLReturnsEmptyNoPanic(t *testing.T) {
 // TestSaveTagDefsWritesReadablePermissions verifies the 0o644 mode and that
 // the written file round-trips through LoadTagDefs as valid YAML.
 func TestSaveTagDefsWritesReadablePermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no POSIX file modes")
+	}
 	dir := t.TempDir()
 	c := &Store{RepoDir: dir}
 	if err := c.SaveTagDefs([]string{"solo"}); err != nil {

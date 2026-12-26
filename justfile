@@ -1,9 +1,15 @@
 # lif dev CLI — just ist der Einstieg (dev-cli-canon), mise bleibt die
 # Build-Implementierung des Upstream-Forks.
 
+# Stock Windows has no sh, which just uses by default. Windows PowerShell 5.1
+# ships with Windows but lacks &&, so shared recipes avoid chaining commands.
+# windows-shell rather than [windows] on a "set shell" line, which needs just
+# 1.56 to parse on every OS.
+set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
+
 # Every recipe runs with mise.toml's pinned Go first on PATH and without the
 # mise shims dir (scripts/go-path.sh explains why) (beans-zcex).
-export PATH := `bash scripts/go-path.sh`
+export PATH := if os_family() == "windows" { `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/go-path.ps1` } else { `bash scripts/go-path.sh` }
 
 # Zielverzeichnis der Installation. NICHT ~/.local/bin wie `mise run install`:
 # in Eriks PATH gewinnt /opt/homebrew/bin, und dort liegt das aktive Binary.
@@ -34,6 +40,7 @@ build:
 # nicht der als Installationsquelle markierte Hauptbaum ist, und nennt
 # `just install-wip` als Alternative. Override: LIF_BIN_DIR umleiten oder
 # LIF_INSTALL_FORCE=1.
+[unix]
 install: build
     bash scripts/install-guard.sh
     install -m 755 lif lif-serve "{{bin_dir}}/"
@@ -43,6 +50,7 @@ install: build
 # installieren — aus jedem Baum erlaubt, auch aus Container-Worktrees
 # (beans-nji1). Beide Binaries folgen derselben Namensregel, keines
 # überschreibt je sein reguläres Gegenstück.
+[unix]
 install-wip: build
     install -m 755 lif "{{bin_dir}}/lif-{{wip_suffix}}"
     install -m 755 lif-serve "{{bin_dir}}/lif-serve-{{wip_suffix}}"
@@ -57,15 +65,18 @@ install-wip: build
 demo_root := env_var_or_default("LIF_DEMO_ROOT", "/tmp/lif-demo")
 
 # Interaktive tmux-Bühne mit Wegwerf-Store starten (beans-ejxf)
+[unix]
 demo SESSION='lif-demo':
     bash scripts/demo-stage.sh "{{ SESSION }}" "{{ demo_root }}"
 
 # Bühne beenden und ihren Wegwerf-Store restlos entfernen
+[unix]
 demo-stop SESSION='lif-demo':
     -tmux kill-session -t "{{ SESSION }}"
     rm -rf "{{ demo_root }}"
 
 # Teststand wieder aus {{bin_dir}} entfernen
+[unix]
 uninstall-wip:
     rm -f "{{bin_dir}}/lif-{{wip_suffix}}" "{{bin_dir}}/lif-serve-{{wip_suffix}}"
 
@@ -82,27 +93,36 @@ test ARGS='./...':
 
 # Run the frontend unit tests, e.g. `just test-web --project server`
 test-web ARGS='':
-    cd frontend && mise exec -- pnpm test {{ARGS}}
+    mise exec -- pnpm -C frontend test {{ARGS}}
 
 # Type- and a11y-check the frontend (svelte-check)
 check-web:
-    cd frontend && mise exec -- pnpm check
+    mise exec -- pnpm -C frontend check
 
 # Run the frontend end-to-end suite, e.g. `just test-e2e e2e/filter.spec.ts`
 test-e2e ARGS='':
     mise run build:embed
-    cd frontend && mise exec -- pnpm test:e2e {{ARGS}}
+    mise exec -- pnpm -C frontend test:e2e {{ARGS}}
 
 # Run the Go test suite under the race detector
+[unix]
 test-race ARGS='./...':
     go test -p 4 -race -count=1 {{ARGS}}
 
 # Lint the Go code: go vet plus a gofmt check (lists unformatted files)
+[unix]
 lint:
     go vet ./...
     test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
 
+# Lint the Go code: go vet plus a gofmt check (lists unformatted files)
+[windows]
+lint:
+    go vet ./...
+    $f = gofmt -l .; if ($f) { $f; exit 1 }
+
 # Prove lif-pick-widget's zsh contract against a stubbed lif (beans-fcj0)
+[unix]
 test-zsh:
     bash scripts/test-zsh-widget.sh
 
@@ -111,23 +131,28 @@ release-check:
     mise exec goreleaser@latest -- goreleaser check
 
 # Build every release platform locally without publishing (goreleaser --snapshot)
+[unix]
 release-snapshot: release-check
     bash scripts/release-snapshot.sh
 
 # Validate canonical wiki release prose without contacting GitHub.
+[unix]
 release-notes-check TAG:
     bash scripts/release-github-notes.sh check "{{TAG}}"
 
 # Replace an existing GitHub release body with canonical wiki prose.
 # Run only after the release Action succeeds and PO authorizes publication.
+[unix]
 release-notes-publish TAG:
     bash scripts/release-github-notes.sh publish "{{TAG}}" "{{release_repo}}"
 
 # Recompute flake.nix dependency hashes (local nix or Docker), optionally set its version
+[unix]
 nix-hashes VERSION='':
     bash scripts/nix-hashes.sh {{VERSION}}
 
 # Cut+push a release tag (patch|minor|major) via svu, then watch Actions
+[unix]
 release LEVEL='patch': test release-snapshot
     #!/usr/bin/env bash
     set -euo pipefail
@@ -169,6 +194,7 @@ release LEVEL='patch': test release-snapshot
     gh run watch -R {{release_repo}} "$RUN_ID" --exit-status
 
 # Watch the most recent release Actions run without cutting a new release
+[unix]
 release-watch:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -176,6 +202,7 @@ release-watch:
     gh run watch -R {{release_repo}} "$RUN_ID"
 
 # Remove local goreleaser snapshot output (dist/ is gitignored)
+[unix]
 release-clean:
     rm -rf dist
 
@@ -188,10 +215,12 @@ schemas:
     go run ./cmd/lif-schemagen schemas
 
 # Build the public docs site into site/dist
+[unix]
 docs-build: docs-gen doc-media
     cd site && npm ci && npm run build
 
 # Serve the docs site with live reload
+[unix]
 docs-dev: docs-gen
     cd site && npm run dev
 
@@ -200,5 +229,6 @@ docs-dev: docs-gen
 doc_media_root := env_var_or_default("LIF_DOC_MEDIA_ROOT", "/tmp/lif-doc-media")
 
 # Screenshots und GIFs der TUI per VHS neu erzeugen (beans-wy2o); SEL: png, gif oder Tape-Name
+[unix]
 doc-media SEL='':
     bash scripts/doc-media.sh "{{ doc_media_root }}" "{{ SEL }}"

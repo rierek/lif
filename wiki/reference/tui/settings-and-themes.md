@@ -9,7 +9,7 @@ The settings form opens from the palette (`view: settings`) or with `s` in the l
 
 ![The settings form](../../screenshots/tui-settings.png)
 
-The TUI reads `~/.config/lif/tui/config.yaml`. A second file, `state.json` in the same directory, stores `last_repo`. If the new file does not exist, a legacy `~/.config/beans-tui/config.yaml` is read; it is never written. The same fallback applies to `state.json`. The former key `repo_beans_paths` is still accepted as `repo_store_paths`; the new key wins when both are set. Starting `lif tui` creates nothing.
+The TUI reads `~/.config/lif/tui/config.yaml`. A save replaces the file in one step, so an interrupted save keeps the old one; a symlinked file stays a link. If the new file does not exist, a legacy `~/.config/beans-tui/config.yaml` is read; it is never written. The former key `repo_beans_paths` is still accepted as `repo_store_paths`; the new key wins when both are set. Starting `lif tui` creates nothing.
 
 | Key | Meaning | Default |
 |---|---|---|
@@ -50,7 +50,7 @@ Quote the accent. Without quotes `#f5a97f` is a YAML comment and the value is em
 
 ## Themes
 
-`display.theme` in `.lif.yml` (`latte`, `frappe`, `macchiato`, `mocha`; default `mocha`) sets the palette of the CLI output and of the TUI. The TUI follows the flavour, including the light `latte`. The `color` and the short letter of a status, type or priority in `.lif.yml` apply as well, and so does the TUI setting `theme.accent`. `display.max_width` has no effect in the TUI, which fills the terminal. `lif check` still reports an unknown `display.theme`.
+`display.theme` in `.lif.yml` (`latte`, `frappe`, `macchiato`, `mocha`; default `mocha`) sets the palette of the CLI output and of the TUI. The TUI follows the flavour, including the light `latte`. The `color` and the short letter of a status, type or priority in `.lif.yml` apply as well, and so does the TUI setting `theme.accent`. The `Priority` box of the detail shows the priority's `symbol`, or a dot if it has none. With `LIF_TUI_ASCII_ICONS=1` the built-in priorities use ASCII glyphs, and your own priority keeps its `symbol` only if it is ASCII. `display.max_width` has no effect in the TUI, which fills the terminal. `lif check` still reports an unknown `display.theme`.
 
 Custom themes do not exist.
 

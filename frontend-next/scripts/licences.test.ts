@@ -23,7 +23,7 @@ function install(name: string, json: object, files: Record<string, string> = {})
 
 /** What the two hooks do with a bundle of these modules: the text of licences.txt, or the error of the build. */
 function build(modules: string[], worker: string[] = []): string {
-  const plugins = licencePlugins(app, {});
+  const plugins = licencePlugins(app, {}, {});
   let written = '';
   const context = {
     getModuleIds: () => [],
@@ -41,7 +41,7 @@ function build(modules: string[], worker: string[] = []): string {
 describe('the licence file of the build', () => {
   it('names each shipped package with version and licence text', () => {
     const text = build([install('good', { license: 'MIT' }, { LICENSE: 'Copyright Good' }), '/app/src/main.tsx']);
-    expect(text).toContain('(1 packages)');
+    expect(text).toContain('(1 entries)');
     expect(text).toContain('good 1.0.0 (MIT)');
     expect(text).toContain('Copyright Good');
   });
@@ -67,15 +67,29 @@ describe('the licence file of the build', () => {
     const report = licenceReport(found, reviewed);
     expect(report.problems).toEqual([]);
     expect(report.text).toContain('Copyright Bare');
-    expect(licenceReport([{ name: 'bare', version: '2.0.0' }], reviewed).problems).toHaveLength(2);
+    expect(licenceReport([{ name: 'bare', version: '2.0.0' }], reviewed).problems).toContain('bare@2.0.0 states no licence');
   });
 
-  it('asks for a new review when the package that holds a hidden one changes', () => {
+  it('lists what the reviewed list says is inside a package, for the version looked at', () => {
     const reviewed = { 'hidden@1.0.0': { licence: 'MIT', from: 'upstream', text: 'Copyright Hidden', bundledIn: 'carrier@1.0.0' } };
     const carrier = { name: 'carrier', version: '1.0.0', licence: 'MIT', text: 'c' };
-    expect(licenceReport([carrier], reviewed).text).toContain('hidden 1.0.0 (MIT), bundled in carrier@1.0.0');
-    expect(licenceReport([{ ...carrier, version: '1.1.0' }], reviewed).problems[0]).toContain('review it again');
-    expect(licenceReport([], reviewed).text).not.toContain('hidden');
+    const report = licenceReport([{ ...carrier, version: '2.0.0' }, carrier], reviewed);
+    expect(report.problems).toEqual([]);
+    expect(report.text).toContain('hidden 1.0.0 (MIT), bundled in carrier@1.0.0');
+  });
+
+  it('lists copied code of the sources without a package, with plain brackets', () => {
+    const report = licenceReport([], { 'Some colours': { licence: '(MIT OR ISC)', from: 'upstream', text: 'Copyright Colours', inSources: true } });
+    expect(report.problems).toEqual([]);
+    expect(report.text).toContain("\nSome colours (MIT OR ISC), copied into the app's sources\n");
+  });
+
+  it('fails on a reviewed entry that matches nothing', () => {
+    const carrier = { name: 'carrier', version: '1.1.0', licence: 'MIT', text: 'c' };
+    const entry = { licence: 'MIT', from: 'upstream', text: 't' };
+    const report = licenceReport([carrier], { 'hidden@1.0.0': { ...entry, bundledIn: 'carrier@1.0.0' }, 'gone@1.0.0': entry });
+    expect(report.problems.map((p) => p.split(' matches nothing')[0])).toEqual(['the reviewed entry hidden@1.0.0', 'the reviewed entry gone@1.0.0']);
+    expect(report.text).not.toContain('hidden');
   });
 
   it('finds the packages a source map names, installed or not', () => {

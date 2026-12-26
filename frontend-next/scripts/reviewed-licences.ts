@@ -1,9 +1,12 @@
-// Licence texts for shipped packages that do not bring their own (or name no licence in package.json), each read and checked by a
-// person. An entry holds for one version: after an update the build fails until the new one is looked at.
+// What licences.txt cannot take from an installed package, each entry read and checked by a person:
+//   - a package that brings no licence text, or names no licence in package.json;
+//   - a package, or code of another author, inside a published file of a package (`bundledIn`);
+//   - code of another author in the sources of this app (`inSources`).
+// An entry holds for the version it names. One that matches nothing that ships fails the build: look again, then change or delete it.
 // The files in licence-texts/ are copies from the source named in `from`.
 import { readFileSync } from 'node:fs';
 
-export type Reviewed = Record<string, { licence: string; from: string; text?: string; bundledIn?: string }>;
+export type Reviewed = Record<string, { licence: string; from: string; text?: string; bundledIn?: string; inSources?: boolean }>;
 
 const copy = (file: string) => readFileSync(new URL(`./licence-texts/${file}`, import.meta.url), 'utf8').trim();
 
@@ -25,9 +28,30 @@ export const REVIEWED: Reviewed = {
   'vscode-languageserver-textdocument@1.0.12': lsp,
   'vscode-languageserver-types@3.17.5': lsp,
   // Inside the build of vscode-uri, whose source map names no version.
-  'path-browserify@unknown': { licence: 'MIT', from: 'npm path-browserify@1.0.1, LICENSE', text: copy('path-browserify.txt') },
+  'path-browserify@unknown': { licence: 'MIT', from: 'npm path-browserify@1.0.1, LICENSE', text: copy('path-browserify.txt'), bundledIn: '@mermaid-js/parser@1.2.1' },
   // In the parser's files (langium needs it), but its source map shows only its own build ("webpack://LIB"), not its name.
   'vscode-uri@3.1.0': { licence: 'MIT', from: 'npm vscode-uri@3.1.0, LICENSE.md', text: copy('vscode-uri-3.1.0.txt'), bundledIn: '@mermaid-js/parser@1.2.1' },
+  // Packages built into a published file that has no source map.
+  'fmin@0.0.4': { licence: 'BSD-3-Clause', from: 'npm fmin@0.0.4, LICENSE', text: copy('fmin-0.0.4.txt'), bundledIn: '@upsetjs/venn.js@2.0.0' },
+  'internmap@2.0.3': { licence: 'ISC', from: 'npm internmap@2.0.3, LICENSE', text: copy('internmap-2.0.3.txt'), bundledIn: 'd3-array@3.2.5' },
+  'hachure-fill@0.5.2': { licence: 'MIT', from: 'npm hachure-fill@0.5.2, LICENSE', text: copy('hachure-fill-0.5.2.txt'), bundledIn: 'roughjs@4.6.6' },
+  'path-data-parser@0.1.0': { licence: 'MIT', from: 'npm path-data-parser@0.1.0, LICENSE', text: copy('path-data-parser-0.1.0.txt'), bundledIn: 'roughjs@4.6.6' },
+  'points-on-curve@0.2.0': { licence: 'MIT', from: 'npm points-on-curve@0.2.0, LICENSE', text: copy('points-on-curve-0.2.0.txt'), bundledIn: 'roughjs@4.6.6' },
+  'points-on-path@0.2.1': { licence: 'MIT', from: 'npm points-on-path@0.2.1, LICENSE', text: copy('points-on-path-0.2.1.txt'), bundledIn: 'roughjs@4.6.6' },
+  // Code of another author copied into a package, whose notice the package's licence file does not repeat (the build strips comments).
+  'Brotli decoder by Google': { licence: 'MIT', from: 'github.com/google/brotli, LICENSE', text: copy('brotli.txt'), bundledIn: 'pdfjs-dist@6.5.438' },
+  'Bezier curve generator by Gaetan Renaudeau': { licence: 'MIT', from: 'npm bezier-easing, LICENSE', text: copy('bezier-easing.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'Spring physics from Framer.js by Koen Bok': { licence: 'MIT', from: 'github.com/koenbok/Framer, LICENSE', text: copy('framer.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'Thenable by Ralf S. Engelschall': { licence: 'MIT', from: 'the comment in cytoscape.esm.mjs, with the MIT terms', text: copy('thenable.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'Event object from jQuery': { licence: 'MIT', from: 'npm jquery, LICENSE.txt', text: copy('jquery.txt'), bundledIn: 'cytoscape@3.35.1' },
+  'quickselect by Vladimir Agafonkin': { licence: 'ISC', from: 'npm quickselect@2.0.0, LICENSE', text: copy('quickselect-2.0.0.txt'), bundledIn: 'd3-array@3.2.5' },
+  'Babel helpers and regenerator-runtime': { licence: 'MIT', from: 'npm @babel/helpers, LICENSE', text: copy('babel-helpers.txt'), bundledIn: 'dompurify@3.5.1' },
+  'qss by Luke Edwards': { licence: 'MIT', from: 'npm qss, license.md', text: copy('qss.txt'), bundledIn: '@tanstack/router-core@1.172.0' },
+  'clsx code by Luke Edwards': { licence: 'MIT', from: 'npm clsx, license', text: copy('clsx.txt'), bundledIn: 'tailwind-merge@3.7.3' },
+  'JamaJS singular value decomposition': { licence: 'Apache-2.0', from: 'the comment in layout-base.js, with the Apache terms', text: copy('jamajs.txt'), bundledIn: 'layout-base@2.0.1' },
+  // Copied into src/.
+  'shadcn/ui registry components': { licence: 'MIT', from: 'npm shadcn@4.24.1, LICENSE.md', text: copy('shadcn.txt'), inSources: true },
+  'Catppuccin colours': { licence: 'MIT', from: 'npm @catppuccin/palette, LICENSE', text: copy('catppuccin.txt'), inSources: true },
   // Installed packages.
   'fastdom@1.0.12': { licence: 'MIT', from: 'npm fastdom@1.0.12, README.md, section "License"', text: copy('fastdom-1.0.12.txt') },
   'khroma@2.1.0': { licence: 'MIT', from: 'npm khroma@2.1.0, license (package.json names none)' },

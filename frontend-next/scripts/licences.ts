@@ -1,6 +1,8 @@
 // licences.txt of the production build: name, version and licence text of every package whose code or files ship. vite.config.ts runs
 // these plugins; a licence outside ALLOWED, or a package without a licence text, fails the build and is named. Vite's `build.license`
 // is not enough: it lists only the modules of chunks, not workers, fonts, other copied files or CSS imports, and it allows anything.
+// What no tool can read is stated in reviewed-licences.ts. No check finds a new package or copied code inside a published file that has
+// no source map: after adding or updating a dependency, look into what its published files hold.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
@@ -80,15 +82,15 @@ export function licenceReport(found: Package[], reviewed: Reviewed): { text: str
   const packages = new Map<string, Package & { inside?: string }>();
   for (const p of found) if (!packages.get(`${p.name}@${p.version}`)?.text) packages.set(`${p.name}@${p.version}`, p);
   const problems: string[] = [];
-  // What a package holds without any trace a tool can read is stated in the reviewed list, for the version that was looked at.
+  const shipped = new Set(found.map((p) => `${p.name}@${p.version}`));
   for (const [key, entry] of Object.entries(reviewed)) {
-    if (!entry.bundledIn) continue;
-    const carrier = entry.bundledIn.slice(0, entry.bundledIn.lastIndexOf('@'));
-    const shipped = found.filter((p) => p.name === carrier);
-    if (!shipped.length) continue;
-    if (shipped.some((p) => `${p.name}@${p.version}` !== entry.bundledIn)) problems.push(`${key} is reviewed as bundled in ${entry.bundledIn}, and another version of ${carrier} ships: review it again`);
-    const at = key.lastIndexOf('@');
-    packages.set(key, { name: key.slice(0, at), version: key.slice(at + 1), inside: entry.bundledIn });
+    // What no file or source map shows is listed because the reviewed list says so, for the version that was looked at.
+    if (entry.inSources || (entry.bundledIn && shipped.has(entry.bundledIn))) {
+      const [, name = key, version = ''] = /^(.+)@([^@]+)$/.exec(key) ?? [];
+      packages.set(key, { name, version, ...packages.get(key), inside: entry.bundledIn ? `bundled in ${entry.bundledIn}` : "copied into the app's sources" });
+    } else if (entry.bundledIn || !packages.has(key)) {
+      problems.push(`the reviewed entry ${key} matches nothing that ships: look again, then change or delete it in scripts/reviewed-licences.ts`);
+    }
   }
   const blocks = [...packages.keys()].sort().map((key) => {
     const p = packages.get(key)!;
@@ -97,9 +99,9 @@ export function licenceReport(found: Package[], reviewed: Reviewed): { text: str
     if (!licence) problems.push(`${key} states no licence`);
     else if (!allowed(licence)) problems.push(`${key} has the licence ${licence}, which is not allowed (scripts/licences.ts: ALLOWED)`);
     if (!text) problems.push(`${key} has no licence text: add a reviewed one to scripts/reviewed-licences.ts`);
-    return `${'='.repeat(80)}\n${p.name} ${p.version} (${licence})${p.inside ? `, bundled in ${p.inside}` : ''}\n${'='.repeat(80)}\n\n${text}\n`;
+    return `${'='.repeat(80)}\n${p.name}${p.version && ` ${p.version}`} (${licence?.replace(/^\((.*)\)$/, '$1')})${p.inside ? `, ${p.inside}` : ''}\n${'='.repeat(80)}\n\n${text}\n`;
   });
-  return { text: `Licences of the third-party software in the lif web UI (${blocks.length} packages)\n\n${blocks.join('\n')}`, problems };
+  return { text: `Licences of the third-party software in the lif web UI (${blocks.length} entries)\n\n${blocks.join('\n')}`, problems };
 }
 
 /** The packages of the shipped files: `files` holds modules and copied assets, `styles` the style sheets of the module graph. */
@@ -126,7 +128,7 @@ const clean = (id: string) => id.replace(/^\0[\w-]+:/, '').replace(/\?.*$/, '');
  * The two plugins: `worker` collects what each worker bundle holds, `app` adds the page's own and writes the file.
  * `helpers` names the package folders of the bundler's own runtime code, which its virtual modules (`\0vite/…`) ship.
  */
-export function licencePlugins(appDir: string, helpers: Record<string, string>): { app: Plugin; worker: Plugin } {
+export function licencePlugins(appDir: string, helpers: Record<string, string>, reviewed = REVIEWED): { app: Plugin; worker: Plugin } {
   const shipped: Shipped = { files: new Set(), styles: new Set() };
   const collect: NonNullable<Plugin['generateBundle']> = function (_options, bundle) {
     for (const output of Object.values(bundle)) {
@@ -148,7 +150,7 @@ export function licencePlugins(appDir: string, helpers: Record<string, string>):
       apply: 'build',
       generateBundle(options, bundle, isWrite) {
         collect.call(this, options, bundle, isWrite);
-        const { text, problems } = licenceReport(shippedPackages(shipped.files, shipped.styles), REVIEWED);
+        const { text, problems } = licenceReport(shippedPackages(shipped.files, shipped.styles), reviewed);
         if (problems.length) this.error(problems.join('\n'));
         this.emitFile({ type: 'asset', fileName: LICENCE_FILE, source: text });
       }

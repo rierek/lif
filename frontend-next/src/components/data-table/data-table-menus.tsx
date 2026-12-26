@@ -1,5 +1,5 @@
 import { Menu } from "@base-ui/react/menu"
-import { useId, useRef, type ReactNode, type RefObject } from "react"
+import { useCallback, useId, useRef, type ReactNode, type RefObject } from "react"
 
 import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE, MENU_TOUCH_BACKDROP } from "@/components/ui/menu-surface"
 import type { MenuAt } from "@/lib/menu-at"
@@ -50,6 +50,13 @@ export interface MenuHeading {
 /** The popup of a menu opened by `useMenuTrigger`. */
 export function MenuPopup({ id, open, onOpenChange, trigger, highlight, at, align, heading, className, finalFocus = trigger, children }: PopupProps) {
   const popup = useRef<HTMLDivElement>(null)
+  // A menu opened by a key takes the focus as it is drawn: a letter typed at once picks an entry and is not lost on the trigger.
+  const byKey = useRef(false)
+  byKey.current = highlight !== null
+  const drawn = useCallback((element: HTMLDivElement | null) => {
+    popup.current = element
+    if (byKey.current) element?.focus({ preventScroll: true })
+  }, [])
   const headingId = useId()
   const head = heading && (at || heading.always) ? heading.text : undefined
   const point = at?.point
@@ -66,8 +73,8 @@ export function MenuPopup({ id, open, onOpenChange, trigger, highlight, at, alig
         onOpenChange(next)
       }}
       onOpenChangeComplete={(opened) => {
-        // This runs when the menu has finished its entry: a person who has typed to an entry by then stays there.
-        if (!opened || !highlight || (document.activeElement !== popup.current && popup.current?.contains(document.activeElement))) return
+        // This runs when the menu has finished its entry: a person who is on an entry by then, in a submenu too, stays there.
+        if (!opened || !highlight || document.activeElement?.matches('[role^="menuitem"]')) return
         const items = popup.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
         items?.[highlight === "first" ? 0 : items.length - 1]?.focus()
       }}
@@ -80,7 +87,7 @@ export function MenuPopup({ id, open, onOpenChange, trigger, highlight, at, alig
           sideOffset={point ? 0 : 4}
           className="z-50"
         >
-          <Menu.Popup ref={popup} id={id} className={cn(POPUP, className)} finalFocus={finalFocus} aria-labelledby={head !== undefined ? headingId : trigger.current?.id || undefined}>
+          <Menu.Popup ref={drawn} id={id} className={cn(POPUP, className)} finalFocus={finalFocus} aria-labelledby={head !== undefined ? headingId : trigger.current?.id || undefined}>
             {head !== undefined && (
               <>
                 {/* One line, cut: the entries give the width. */}

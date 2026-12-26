@@ -4,6 +4,9 @@ import { ItemContent } from '@/components/item-detail/item-content';
 import { ancestors } from '@/components/item-detail/item-detail-model';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
+
+// The page places the form ahead of a menu pick through this module, which it loads anyway.
+export { placeEditForm } from '@/components/item-detail/item-side-sheet';
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';

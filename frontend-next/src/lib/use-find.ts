@@ -22,6 +22,9 @@ export interface Found {
   retry: () => void;
 }
 
+/** Whether the server has not answered the filter of the page yet. */
+export const useFindPending = () => useSyncExternalStore(idSets.subscribe, () => idSets.getState().pending);
+
 /**
  * Narrows the live rows to what the server finds for `filter`. A changed search text waits for the debounce;
  * a changed facet goes out at once. Pass `undefined` for no filter at all. Archived items are left out, as the rows of the store

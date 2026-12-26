@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -35,8 +36,26 @@ type server struct {
 	t       *testing.T
 	url     string
 	project string
-	log     bytes.Buffer
-	refused string // the message of the last document that failed
+	log     syncBuffer // the process writes it while a test reads
+	refused string     // the message of the last document that failed
+}
+
+// syncBuffer is a bytes.Buffer for one writing and one reading goroutine.
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
 }
 
 // startServer commits a store with one item, and the store files of more by

@@ -4,6 +4,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import type { RowAction } from '@/components/data-table/data-table-model';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
+import { idTailStart } from '@/lib/split-id';
 import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useConnectionState } from '@/lib/use-items';
@@ -23,8 +24,8 @@ import { useFillHeight } from './use-fill-height';
 
 /** The height of an item row under a fine pointer, its border with it: a virtual list scrolls to a row by it, so it must be the real one. */
 const ROW_HEIGHT = 38;
-/** Below this width in rem the columns do not all fit with the status name: checkbox, title, status and row menu. */
-const TIGHT_REM = 22;
+/** Below this width in rem the status name takes too much from the title, so it gives way to its glyph: a list of 412 px keeps 60 % for the title. */
+const TIGHT_REM = 26;
 const NONE: ReadonlySet<string> = new Set();
 /** The scroll box height until the page has measured the room below it. */
 const FALLBACK_HEIGHT = 'min(calc(100vh - 12rem), 600px)';
@@ -95,7 +96,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
       // `text-dim`, not the faint colour of its role: a selected row lies on the brand wash, where faint text misses AA.
       type: ofItem((l) => <TypeGlyph type={l.row.type} />, null),
       id: ofItem((l) => (
-        <Text variant="id" tone="dim" truncate title={l.row.id}>
+        <Text variant="id" tone="dim" truncate keepEnd={idTailStart(l.row.id)} title={l.row.id}>
           {l.row.id}
         </Text>
       ), null),

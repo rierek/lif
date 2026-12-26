@@ -258,3 +258,33 @@ func TestWorktreeRemovalWithSecondWorktreeMatchesRestart(t *testing.T) {
 		})
 	}
 }
+
+// Once main holds what the worktree changed, after a merge, an edit goes to main
+// and stays there when the worktree is removed.
+func TestEditAfterMergeReachesMain(t *testing.T) {
+	core, itemsDir, wt, mainFile := removalStore(t)
+	merged := contentOf(t, filepath.Join(wt, filepath.Base(itemsDir), filepath.Base(mainFile)))
+	if err := os.WriteFile(mainFile, []byte(merged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	core.mu.Lock()
+	core.loadChangedLocked(mainFile) // the main watcher
+	core.mu.Unlock()
+
+	b, err := core.Get("aa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Status = "completed"
+	if err := core.Update(b, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := contentOf(t, mainFile); !strings.Contains(got, "status: completed") {
+		t.Errorf("main file:\n%s", got)
+	}
+	core.UnwatchWorktreeItems(wt)
+	if b, err := core.Get("aa"); err != nil || b.Status != "completed" {
+		t.Errorf("after the removal: %+v, %v", b, err)
+	}
+}

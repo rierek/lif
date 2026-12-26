@@ -3,12 +3,13 @@ import { clearFilters, isFiltered } from '@/components/find/facet-state';
 import { useOpenView } from '@/components/saved-views/store';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { useFindPending } from '@/lib/use-find';
 
 /**
  * What the table shows when a search or filter finds no item: the headline, a sentence that names what was asked and how many items were
  * searched, and the way out. Without an open saved view one button takes the narrowing away: Clear search while there is search text,
  * else Clear all (the toolbar's reset). With one it names the view, and offers "Edit filter" (or Clear search for a view that only
- * searches) and, while the list differs from it, "Discard".
+ * searches) and, while the list differs from it, "Discard". While the server has not answered it shows nothing: "nothing" is not known yet.
  */
 interface FoundNothingProps {
   /** The view that found nothing: its search text and what else narrows it. */
@@ -23,6 +24,8 @@ interface FoundNothingProps {
 
 export function FoundNothing({ state, total, onChange, onSearchArchive }: FoundNothingProps) {
   const { view, changed, open } = useOpenView();
+  const pending = useFindPending();
+  if (pending) return null;
   const text = state.search.trim();
   const items = `${total} ${total === 1 ? 'item' : 'items'}`;
   const clearSearch = (

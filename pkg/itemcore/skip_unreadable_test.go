@@ -2,8 +2,6 @@ package itemcore
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -12,56 +10,6 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 )
-
-func TestLoadGoesOnPastAnUnreadableFolder(t *testing.T) {
-	_, root := setupTestCore(t)
-	putFile(t, root, "sub/x-1--hidden.md", "title: Hidden\nstatus: todo\n", "")
-	putFile(t, root, "x-2--child.md", "title: Child\nstatus: todo\nparent: x-1\n", "")
-	folder := filepath.Join(root, "sub")
-	open := New(root, config.DefaultWithPrefix("x-"))
-	open.SetWarnWriter(nil)
-	open.SkipUnreadable()
-	if err := open.Load(); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chmod(folder, 0); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
-	if _, err := os.ReadDir(folder); err == nil {
-		t.Skip("the folder stays readable here (running as root?)")
-	}
-
-	// Without the option, as for every command, the load fails.
-	c := New(root, config.DefaultWithPrefix("x-"))
-	c.SetWarnWriter(nil)
-	if err := c.Load(); err == nil {
-		t.Fatal("Load succeeded")
-	}
-	c = New(root, config.DefaultWithPrefix("x-"))
-	c.SetWarnWriter(nil)
-	c.SkipUnreadable()
-	if err := c.Load(); err != nil {
-		t.Fatal(err)
-	}
-	if got := c.UnreadableFiles(); len(got) != 1 || got[0].File != "sub/" || got[0].ID != "" {
-		t.Errorf("unreadable = %+v, want the folder", got)
-	}
-	// The item in the folder may be there: its link is not broken, and no repair takes it.
-	if got := c.CheckAllLinks(); len(got.BrokenLinks) != 0 {
-		t.Errorf("broken links %+v", got.BrokenLinks)
-	}
-	if n, err := c.FixBrokenLinks(); err != nil || n != 0 {
-		t.Errorf("repair removed %d links: %v", n, err)
-	}
-	// A store that had the item keeps it over a reload.
-	if err := open.Load(); err != nil {
-		t.Fatal(err)
-	}
-	if got := mustGet(t, open, "x-1").Title; got != "Hidden" {
-		t.Errorf("title %q after the reload", got)
-	}
-}
 
 func TestLoadGoesOnPastUnreadableFiles(t *testing.T) {
 	_, root := setupTestCore(t)

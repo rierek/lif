@@ -19,6 +19,30 @@ func writeItemFile(t *testing.T, path, title string) {
 	}
 }
 
+// A folder of the store that cannot be listed stops the start, and the message
+// says which one and what to do.
+func TestLoadNamesTheFolderItCannotList(t *testing.T) {
+	c, root := setupTestCore(t)
+	putFile(t, root, "sub/x-1--hidden.md", "title: Hidden\nstatus: todo\n", "")
+	folder := filepath.Join(c.Root(), "sub")
+	if err := os.Chmod(folder, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(folder, 0o755) })
+	if _, err := os.ReadDir(folder); err == nil {
+		t.Skip("the folder stays readable here (running as root?)")
+	}
+	for _, skip := range []bool{false, true} {
+		if skip {
+			c.SkipUnreadable()
+		}
+		err := c.Load()
+		if err == nil || !strings.Contains(err.Error(), "make it readable, then start again") || !strings.Contains(err.Error(), folder) {
+			t.Errorf("Load (skip unreadable files: %v) = %v, want the folder and what to do", skip, err)
+		}
+	}
+}
+
 func conflictFile(t *testing.T, path string) {
 	t.Helper()
 	content := "---\ntitle: A\n<<<<<<< HEAD\nstatus: todo\n=======\nstatus: completed\n>>>>>>> other\n---\n"

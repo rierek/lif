@@ -488,20 +488,15 @@ func isItemFile(name string) bool {
 }
 
 // walkItemFiles calls visit for every item file of the store, in the order a
-// load reads them, until it returns an error. With skipUnreadable a folder
-// below the root that cannot be listed is passed over, and passed (if not nil)
-// is told of it.
-func (c *Core) walkItemFiles(visit func(path string) error, passed func(dir string, err error)) error {
+// load reads them, until it returns an error.
+func (c *Core) walkItemFiles(visit func(path string) error) error {
 	return filepath.WalkDir(c.root, func(path string, d os.DirEntry, err error) error {
 		if err != nil {
-			// A folder that vanished fails the walk, for a load to start over.
-			if !c.skipUnreadable || path == c.root || d == nil || !d.IsDir() || errors.Is(err, fs.ErrNotExist) {
-				return err
+			// A folder that cannot be listed ends the load: the error names it, so say what to do.
+			if d != nil && d.IsDir() && !errors.Is(err, fs.ErrNotExist) {
+				return fmt.Errorf("cannot list a folder of the store (make it readable, then start again): %w", err)
 			}
-			if passed != nil {
-				passed(path, err)
-			}
-			return filepath.SkipDir
+			return err
 		}
 
 		// Skip dot-prefixed subdirectories (e.g. .worktrees/, .conversations/)
@@ -536,7 +531,7 @@ func (c *Core) itemFiles() []string {
 	_ = c.walkItemFiles(func(path string) error {
 		files = append(files, path)
 		return nil
-	}, nil)
+	})
 	return files
 }
 
@@ -579,7 +574,7 @@ func (c *Core) walkStoreLocked() error {
 	items := make(map[string]*item.Item)
 	mainPaths := make(map[string]string)
 	duplicates := make(map[string][]string)
-	var skipped, folders []string
+	var skipped []string
 	err := c.walkItemFiles(func(path string) error {
 		if beforeLoadItemHook != nil {
 			beforeLoadItemHook(path)
@@ -603,21 +598,9 @@ func (c *Core) walkStoreLocked() error {
 		items[b.ID] = b
 		mainPaths[b.ID] = b.Path
 		return nil
-	}, func(dir string, listErr error) {
-		c.noteReadLocked(dir, "", listErr)
-		folders = append(folders, dir)
 	})
 	if err != nil {
 		return err
-	}
-	// The items the store had of such a folder keep their last known state.
-	for _, dir := range folders {
-		c.logWarn("skipped %s: %s", dir, c.unreadableFiles[dir].Reason)
-		for id, rel := range c.mainPaths {
-			if known := c.items[id]; known != nil && items[id] == nil && strings.HasPrefix(filepath.Join(c.root, rel), dir+string(filepath.Separator)) {
-				items[id], mainPaths[id] = known, rel
-			}
-		}
 	}
 	for _, path := range skipped {
 		c.logWarn("skipped %s: %s", path, c.unreadableFiles[path].Reason)
@@ -627,7 +610,7 @@ func (c *Core) walkStoreLocked() error {
 			mainPaths[id], _ = filepath.Rel(c.root, path)
 		}
 	}
-	c.forgetUnreadableLocked("", append(skipped, folders...)...) // every other main file was read
+	c.forgetUnreadableLocked("", skipped...) // every other main file was read
 	if !maps.EqualFunc(c.duplicates, duplicates, slices.Equal) {
 		c.problemGen.Add(1)
 	}

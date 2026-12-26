@@ -12,16 +12,14 @@ import (
 	"github.com/rierek/lif/pkg/item"
 )
 
-// UnreadableFile is an item file that is there and could not be read, or a
-// folder of the store that could not be listed. The store goes on showing the
-// last known state of its items, if it had one.
+// UnreadableFile is an item file that is there and could not be read. The store
+// goes on showing the item's last known state, if it had one.
 type UnreadableFile struct {
-	// File is the path relative to its store, with a slash at the end for a
-	// folder.
+	// File is the path relative to its store.
 	File string
 	// Worktree names the worktree that holds the file, "" for the main store.
 	Worktree string
-	// ID is the one the file name gives, "" for a folder.
+	// ID is the one the file name gives.
 	ID     string
 	Reason string
 	// ConflictLine is the line of the first Git conflict marker, 0 without one.
@@ -56,9 +54,6 @@ func (c *Core) noteReadLocked(path, worktreePath string, err error) {
 	}
 	reason, line := readFailure(path, err)
 	id, _ := item.ParseFilename(filepath.Base(path))
-	if info, statErr := os.Stat(path); statErr == nil && info.IsDir() {
-		id, name = "", name+"/"
-	}
 	f := UnreadableFile{File: name, Worktree: worktree, ID: id, Reason: reason.Error(), ConflictLine: line, worktreePath: worktreePath}
 	if had && old == f {
 		return
@@ -85,18 +80,6 @@ func (c *Core) knownLocked(id string) bool {
 		}
 	}
 	return false
-}
-
-// goneLocked reports whether no file of the store can carry id: it is not
-// known, and no folder that cannot be listed may hold it. Must be called with
-// c.mu held.
-func (c *Core) goneLocked(id string) bool {
-	for _, f := range c.unreadableFiles {
-		if f.Worktree == "" && strings.HasSuffix(f.File, "/") {
-			return false
-		}
-	}
-	return !c.knownLocked(id)
 }
 
 // unreadableItemError is an ErrNotFound that says why: the item has a file, and

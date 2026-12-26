@@ -12,6 +12,7 @@ import { LoadFailedNotice } from '@/components/ui/load-failed';
 import { AppOverlaysContext, type AppOverlays, type FindingStep, type PaletteStep } from '@/lib/app-overlays';
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
+import { listenForItemMenu } from '@/lib/menu-at';
 import { lazyPart } from '@/lib/lazy-part';
 import { focusSearch } from '@/lib/focus-search';
 import { PageNotices } from '@/routes/page-notices';
@@ -21,6 +22,7 @@ import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
 import { holdSingleKeys } from '@/lib/single-keys';
 import { undoButton } from '@/lib/undo-button';
+import { endFocusMain } from '@/lib/use-return-focus';
 import { readPage, type ViewSearch } from '@/lib/view-url';
 
 // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
@@ -98,6 +100,8 @@ export function Root() {
     const timer = setTimeout(() => (window.requestIdleCallback ?? setTimeout)(preloadPalette), PRELOAD_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
+  // Right click, Shift+F10 and the menu key open the menu of the row under them, also before anything else has loaded.
+  useEffect(listenForItemMenu, []);
   // The count beside "Problems" is live from the first paint on; its feed stays out of the first load.
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -136,6 +140,12 @@ export function Root() {
   const clear = () => free() && !document.querySelector('form[data-save-key], [role="dialog"][data-side], [role="menu"]');
   const start = ({ key }: KeyboardEvent) => clear() && void startWays().then((m) => m.startByKey(router, key));
   // Asked again when the code is there: a form may have opened meanwhile.
+  /** `L` and `M`. The turn is taken at the press: the code and the view come later, and another key may have come first. */
+  const showView = (view: 'list' | 'roadmap') => {
+    if (!clear()) return;
+    const turn = endFocusMain();
+    void itemKeys().then((m) => m.showView(router, view, turn));
+  };
   const copyChord = () => clear() && withCopy((flow) => clear() && flow.startChord());
   useShortcuts({
     'app.help': () => free() && overlays.openHelp(),
@@ -144,8 +154,8 @@ export function Root() {
     'item.create': start,
     'item.copy': copyChord,
     'go.waves': () => clear() && void waysToWaves().then((m) => m.showWavesByKey(router)),
-    'app.list': () => clear() && void itemKeys().then((m) => m.showView(router, 'list')),
-    'app.roadmap': () => clear() && void itemKeys().then((m) => m.showView(router, 'roadmap')),
+    'app.list': () => showView('list'),
+    'app.roadmap': () => showView('roadmap'),
     'app.search': () => clear() && !focusSearch() && find(''),
     'app.undo': () => clear() && undoButton()?.click(),
     'item.status': atStep('status'),

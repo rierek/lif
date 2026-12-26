@@ -383,6 +383,8 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
           aria-label={labels.search}
           placeholder={labels.search}
           value={value}
+          // A field that has the focus stays open when its text goes, also one that a text in the address opened.
+          onFocus={() => setAsked(true)}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Escape") return

@@ -50,6 +50,8 @@ type GridRowProps = {
   guides?: RowGuides;
   /** The row element, to move the focus to it. */
   rowRef?: Ref<HTMLDivElement>;
+  /** The pointer or the focus has come to the row: what only such a row draws can be built. */
+  onReach?: () => void;
   /** A click on the row, or Enter or Space on it. Keys and clicks on the toggle and an `ownsClicks` cell stay theirs. A row that opens nothing (the trash) leaves it out: no pointer, no hover wash. */
   onOpen?: () => void;
   /** The cells: `GridCell`s. */
@@ -60,7 +62,7 @@ type GridRowProps = {
  * One row of a `grid` or `treegrid`: the row frame with its ARIA state, height, hover and current washes, indent, guide
  * lines and toggle, and Enter or Space to open. It knows no item; the cells hold the content.
  */
-function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', wrap, joined, section, position, tabbable = true, guides, rowRef, onOpen, children, ...data }: GridRowProps) {
+function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'default', wrap, joined, section, position, tabbable = true, guides, rowRef, onReach, onOpen, children, ...data }: GridRowProps) {
   const tree = level !== undefined;
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // Keys on the toggle and the cells' controls belong to them.
@@ -97,6 +99,8 @@ function GridRow({ level, expanded, onToggle, toggleLabel, current, tone = 'defa
       style={tree ? ({ '--depth': level } as CSSProperties) : undefined}
       onClick={onOpen}
       onKeyDown={onKeyDown}
+      onPointerEnter={onReach}
+      onFocus={onReach}
       className={cn(
         'group/row relative flex min-w-0 items-center gap-2 @max-xs:gap-1 overflow-hidden border-b border-hairline pr-3 @max-xs:pr-1 text-sm',
         // A hovered section row sits on tile, where faint text fails AA (lif-theme.css): it lifts faint text to dim.

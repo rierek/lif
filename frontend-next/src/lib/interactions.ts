@@ -126,7 +126,7 @@ const BY_ID = new Map<string, Interaction>(INTERACTIONS.map((entry) => [entry.id
 
 export const interaction = (id: InteractionId): Interaction => BY_ID.get(id)!;
 
-const KEY_NAMES: Record<string, string> = { ' ': 'Space', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
+const KEY_NAMES: Record<string, string> = { ' ': 'Space', ContextMenu: 'Menu', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' };
 
 /** A key as a person reads it on their keyboard. */
 export function keyText(key: string, mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)): string {

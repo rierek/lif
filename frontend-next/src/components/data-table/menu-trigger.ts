@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { reportLoaded, reportLoadFailed } from "@/components/ui/load-failed"
+import { takeMenuAt, type MenuAt } from "@/lib/menu-at"
 
 /** Where the focus goes when a keyboard opens the menu: the first item, or the last one for ArrowUp. A mouse or touch open has none. */
 export type Highlight = "first" | "last" | null
@@ -43,6 +44,7 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
   const id = useId()
   const [open, setOpen] = useState(false)
   const [highlight, setHighlight] = useState<Highlight>(null)
+  const [at, setAt] = useState<MenuAt>()
   const [mod, setMod] = useState(() => moduleOf(load).value)
   // A mouse press has opened the menu: the click that follows it must not toggle again.
   const pressed = useRef(false)
@@ -65,7 +67,10 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
   const prefetch = () => fetchMod(false)
   const toggle = (next: Highlight) => {
     fetchMod(true)
-    setHighlight(next)
+    const asked = takeMenuAt()
+    setAt(asked)
+    // At the pointer no entry is marked, as in a menu of the browser.
+    setHighlight(asked?.point ? null : next)
     setOpen((o) => !o)
   }
   const props = {
@@ -114,9 +119,10 @@ export function useMenuTrigger<M>(load: () => Promise<M>) {
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
       e.preventDefault()
       fetchMod(true)
+      setAt(undefined)
       setHighlight(e.key === "ArrowUp" ? "last" : "first")
       setOpen(true)
     },
   }
-  return { mod, props, popup: { open, onOpenChange: setOpen, trigger: ref, highlight } }
+  return { mod, props, popup: { open, onOpenChange: setOpen, trigger: ref, highlight, at } }
 }

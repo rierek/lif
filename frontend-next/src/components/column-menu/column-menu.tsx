@@ -52,6 +52,7 @@ export function ColumnMenu({ name, children, filtered = false, sorted, chevron =
           props.onFocus?.(event);
         }}
         size="small"
+        data-row-menu=""
         label={name}
         // The name is for a screen reader; a tooltip would repeat what the head shows.
         title={props.title}

@@ -23,7 +23,9 @@ type SheetStackProps = {
   expanded?: boolean;
 };
 
-const control = (event: MouseEvent) => event.target instanceof Element && event.target.closest('a, button, [role=row], [role=menu]') !== null;
+// A press on a button that opens a menu under the pointer ends on the menu's backdrop: the click then lands on the portal that holds
+// both, and is none on the sheet.
+const control = (event: MouseEvent) => event.target instanceof Element && (event.target.matches('[data-base-ui-portal]') || event.target.closest('a, button, [role=row], [role=menu]') !== null);
 
 /** A column that waits for its element, so the sheet inside has a place to dock into. */
 function Column({ wide, sheet, onPress }: { wide: boolean; sheet: NonNullable<SheetStackEntry['sheet']>; onPress?: () => void }) {

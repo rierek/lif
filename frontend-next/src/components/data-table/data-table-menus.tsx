@@ -1,7 +1,8 @@
 import { Menu } from "@base-ui/react/menu"
 import { useId, useRef, type ReactNode, type RefObject } from "react"
 
-import { MENU_KEY, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
+import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE, MENU_TOUCH_BACKDROP } from "@/components/ui/menu-surface"
+import type { MenuAt } from "@/lib/menu-at"
 import { cn } from "@/lib/utils"
 
 import type { Column, RowAction, TableView } from "./data-table-model"
@@ -28,13 +29,28 @@ export interface PopupProps {
   trigger: RefObject<HTMLButtonElement | null>
   /** The item that takes the focus when the menu has opened; none for a pointer open (the menu itself has it). */
   highlight: Highlight
+  /** How a context menu asked for it (`lib/menu-at.ts`): then it may stand at the pointer and shows its head line. */
+  at?: MenuAt
   align: "start" | "end"
+  /** What the menu acts on, a line above the entries and then the menu's name; with `always` also on a plain press. */
+  heading?: MenuHeading
+  className?: string
+  /** The element that gets focus on close (Base UI `finalFocus`). By default the trigger. */
+  finalFocus?: Menu.Popup.Props["finalFocus"]
   children: ReactNode
 }
 
+export interface MenuHeading {
+  text: string
+  always?: boolean
+}
+
 /** The popup of a menu opened by `useMenuTrigger`. */
-export function MenuPopup({ open, onOpenChange, trigger, highlight, align, children }: PopupProps) {
+export function MenuPopup({ open, onOpenChange, trigger, highlight, at, align, heading, className, finalFocus = trigger, children }: PopupProps) {
   const popup = useRef<HTMLDivElement>(null)
+  const headingId = useId()
+  const head = heading && (at || heading.always) ? heading.text : undefined
+  const point = at?.point
   return (
     <Menu.Root
       open={open}
@@ -48,14 +64,30 @@ export function MenuPopup({ open, onOpenChange, trigger, highlight, align, child
         onOpenChange(next)
       }}
       onOpenChangeComplete={(opened) => {
-        if (!opened || !highlight) return
+        // This runs when the menu has finished its entry: a person who has typed to an entry by then stays there.
+        if (!opened || !highlight || (document.activeElement !== popup.current && popup.current?.contains(document.activeElement))) return
         const items = popup.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
         items?.[highlight === "first" ? 0 : items.length - 1]?.focus()
       }}
     >
       <Menu.Portal>
-        <Menu.Positioner anchor={trigger} align={align} sideOffset={4} className="z-50">
-          <Menu.Popup ref={popup} className={POPUP} finalFocus={trigger} aria-labelledby={trigger.current?.id || undefined}>
+        <Menu.Backdrop className={MENU_TOUCH_BACKDROP} />
+        <Menu.Positioner
+          anchor={point ? { getBoundingClientRect: () => new DOMRect(point.x, point.y) } : trigger}
+          align={point ? "start" : align}
+          sideOffset={point ? 0 : 4}
+          className="z-50"
+        >
+          <Menu.Popup ref={popup} className={cn(POPUP, className)} finalFocus={finalFocus} aria-labelledby={head !== undefined ? headingId : trigger.current?.id || undefined}>
+            {head !== undefined && (
+              <>
+                {/* One line, cut: the entries give the width. */}
+                <div id={headingId} role="presentation" data-slot="menu-heading" className={cn(MENU_HEADING, "w-0 min-w-full truncate")}>
+                  {head}
+                </div>
+                <Menu.Separator className="my-1 h-px bg-border" />
+              </>
+            )}
             {children}
           </Menu.Popup>
         </Menu.Positioner>
@@ -103,7 +135,7 @@ export function ColumnsPopup<T>({
 }
 
 /** The actions popup of one row. An action that is off shows its reason under the label (a touch screen has no tooltip); the reason is its description. */
-export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T }) {
+export function RowActionsPopup<T>({ popup, actions, data, heading }: { popup: Omit<PopupProps, "children" | "align">; actions: readonly RowAction<T>[]; data: T; heading?: MenuHeading }) {
   const reasonId = useId()
   const entry = (a: RowAction<T>): ReactNode =>
     a.items ? (
@@ -151,7 +183,7 @@ export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<Popup
     return list.flatMap((a) => (a.separated ? [<Menu.Separator key={`before-${a.id}`} className="my-1 h-px bg-border" />, entry(a)] : entry(a)))
   }
   return (
-    <MenuPopup {...popup} align="end">
+    <MenuPopup {...popup} align="end" heading={heading}>
       {entries(actions)}
     </MenuPopup>
   )

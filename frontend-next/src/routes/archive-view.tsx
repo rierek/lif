@@ -6,7 +6,7 @@ import type { DataViewState } from '@/components/data-view/data-view';
 import { ItemTable, type TableHeads } from '@/components/items-table/item-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Stack } from '@/components/ui/stack';
-import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
+import { itemActions, selectionActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { startLiveStore } from '@/lib/live';
 import { createLiveStore, type Row } from '@/lib/live-store';
 import { orderRows, sortItems } from '@/lib/order';
@@ -99,18 +99,23 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
   }, [there, reveal]);
   // Who has a child, archived or not: the menu offers its waves then.
   const parents = useMemo(() => new Set([...all.values(), ...live.values()].map((row) => row.parentId)), [all, live]);
+  // The menu of one of several checked rows is theirs (D108): archived items take no step, so it copies them.
+  const selected = useMemo(() => rows.filter((row) => checked.has(row.id)).map((row) => row.id), [rows, checked]);
+  const checkedInMenu = (row: Row) => (selected.length > 1 && checked.has(row.id) ? selected.length : undefined);
   const actions = (row: Row) =>
-    itemActions(row.id, {
-      // While rows are checked a click toggles a row, so the menu offers the way in.
-      open: checked.size > 0 ? onOpen : undefined,
-      copy: verbs.copy,
-      waves: parents.has(row.id) ? verbs.waves : undefined,
-      unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row.title)),
-      childless: !parents.has(row.id),
-      finished: true,
-      archived: true,
-      connection
-    });
+    checkedInMenu(row)
+      ? selectionActions(selected, { copy: verbs.copy })
+      : itemActions(row.id, {
+          // While rows are checked a click toggles a row, so the menu offers the way in.
+          open: checked.size > 0 ? onOpen : undefined,
+          copy: verbs.copy,
+          waves: parents.has(row.id) ? verbs.waves : undefined,
+          unarchive: verbs.unarchive && ((id, trigger) => verbs.unarchive!(id, trigger, row.title)),
+          childless: !parents.has(row.id),
+          finished: true,
+          archived: true,
+          connection
+        });
   const filtered = isFiltered(state);
   return (
     <Stack data-archive-view="">
@@ -122,6 +127,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         state={state}
         onStateChange={onChange}
         actions={actions}
+      checkedInMenu={checkedInMenu}
         empty={
           filtered ? (
             <FoundNothing state={state} total={all.size} onChange={onChange} />

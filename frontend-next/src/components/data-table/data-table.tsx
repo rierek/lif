@@ -13,6 +13,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type Keyb
 
 import { ColumnMenu, headName, SortArrow } from "@/components/column-menu/column-menu"
 import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/column-menu-popup"
+import type { MenuHeading } from "./data-table-menus"
 import { useColumnHeads } from "@/components/column-menu/use-column-heads"
 import { Announce } from "@/components/ui/announce"
 import { arrowKey } from "@/lib/single-keys"
@@ -84,6 +85,8 @@ export interface DataTableProps<T> {
   /** Double-click or Shift+Enter on a row. */
   onOpen?: (row: T) => void
   rowActions?: (row: T) => RowAction<T>[]
+  /** The head line of a row's menu: what it acts on. */
+  menuHeading?: (row: T) => MenuHeading | undefined
   /**
    * Check several rows. The host owns the set: the keys (`rowKey`) of the checked rows. Setting `onCheckedChange` adds a first column of
    * checkboxes and a header checkbox for the current result; the table changes the set only by calling `onCheckedChange` with the next one.
@@ -290,7 +293,7 @@ export function DataTableColumnsMenu<T>({
 }
 
 /** The button that opens the actions of one row. */
-function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, quiet }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T; quiet: boolean }) {
+function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, quiet, heading }: { id: string; labelledBy: string; label: string; tabIndex: number; actions: RowAction<T>[]; data: T; quiet: boolean; heading: MenuHeading | undefined }) {
   const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   return (
     <>
@@ -299,6 +302,7 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, qui
         id={id}
         aria-label={label}
         aria-labelledby={labelledBy}
+        data-row-menu=""
         tabIndex={tabIndex}
         className={cn(
           "grid size-8 cursor-pointer place-items-center rounded-sm text-text-muted hover:bg-inset hover:text-text data-popup-open:bg-inset",
@@ -311,7 +315,7 @@ function RowActionsMenu<T>({ id, labelledBy, label, tabIndex, actions, data, qui
       >
         <Kebab />
       </button>
-      {mod && <mod.RowActionsPopup popup={popup} actions={actions} data={data} />}
+      {mod && <mod.RowActionsPopup popup={popup} actions={actions} data={data} heading={heading} />}
     </>
   )
 }
@@ -327,6 +331,7 @@ function BodyRow<T>({
   tabIndex,
   actions,
   quietActions,
+  menuHeading,
   heading,
   span,
   labels,
@@ -349,6 +354,7 @@ function BodyRow<T>({
   actions: RowAction<T>[] | undefined
   /** The actions button shows only on a hovered row or one with focus inside. */
   quietActions: boolean
+  menuHeading: DataTableProps<T>["menuHeading"]
   /** The content of a heading row (`heading`), and the number of columns it spans. */
   heading: ReactNode | undefined
   span: number
@@ -462,7 +468,7 @@ function BodyRow<T>({
           // Events of the menu bubble through its portal to the row: stop them here.
           <td className={cn("border-b border-border px-1 text-right align-top", height === undefined ? "py-1" : "py-0")} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
             {actions.length > 0 && (
-              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} quiet={quietActions} />
+              <RowActionsMenu id={`${ids}-actions`} labelledBy={`${ids}-actions ${ids}-name`} label={labels.rowActions} tabIndex={tabIndex} actions={actions} data={data} quiet={quietActions} heading={menuHeading?.(data)} />
             )}
           </td>
         )}
@@ -490,6 +496,7 @@ export function DataTable<T>({
   onSelect,
   onOpen,
   rowActions,
+  menuHeading,
   actionsOnHover = false,
   toolbar,
   toolbarRow = true,
@@ -831,6 +838,7 @@ export function DataTable<T>({
                   tabIndex={row.id === stop ? 0 : -1}
                   actions={actionsFor(row.original)}
                   quietActions={actionsOnHover}
+                  menuHeading={menuHeading}
                   heading={headingOf(row.original)}
                   span={spanAll}
                   labels={labels}

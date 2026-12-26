@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fireEvent, fn, screen, userEvent, waitFor, within } from 'storybook/test';
+import { ItemList } from '@/components/item/item-list';
+import { listenForItemMenu } from '@/lib/menu-at';
 import { itemActions } from '@/lib/interactions';
 import { items } from '@/testing/items';
 import { moveActions } from '@/lib/move-actions';
@@ -35,6 +37,20 @@ export const Default: Story = {
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
     // The host gets the menu button, to give the focus back to it when its dialog is cancelled.
     await expect(remove).toHaveBeenCalledWith(items[1].id, within(canvasElement).getByRole('button', { name: `Actions for ${items[1].title}` }));
+  }
+};
+
+/** On the row of a list, a right click opens the same menu at the pointer, under a head line that says which item it acts on. */
+export const varAtAPoint: Story = {
+  render: ({ title, actions }) => <ItemList label="Items" entries={[{ row: items[1], actions: typeof actions === 'function' ? actions() : actions }]} onOpen={fn()} key={title} />,
+  play: async ({ canvasElement }) => {
+    const stop = listenForItemMenu();
+    const row = within(canvasElement).getByRole('row');
+    const { left, top } = row.getBoundingClientRect();
+    await fireEvent.contextMenu(row, { clientX: left + 40, clientY: top + 10 });
+    const menu = await screen.findByRole('menu', { name: `“${items[1].title}”` });
+    await expect(within(menu).getAllByRole('menuitem')).toHaveLength(2);
+    stop();
   }
 };
 

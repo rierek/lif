@@ -26,12 +26,19 @@ export const loadCopy = () =>
 /**
  * Runs `run` with that code; `run` says whether the chord waits for its second key. While the code loads, a next letter belongs
  * to the chord: it is held back (`y u` must not run Undo) and pressed again once the chord waits. Other keys and keys with Mod
- * go through; a moved focus or a press of the pointer ends the hold, as they end the chord.
+ * go through; `Escape`, a moved focus or a press of the pointer drop the waiting `y`, as they end the chord.
  */
 export function withCopy(run: (flow: Flow) => unknown): void {
   if (flow) return void run(flow);
   let second: KeyboardEvent | undefined;
+  let dropped = false;
   const hold = (event: KeyboardEvent) => {
+    // `Escape` only cancels, as with a waiting chord: it closes nothing.
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      return drop();
+    }
     if (event.key.length !== 1 || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -40,19 +47,20 @@ export function withCopy(run: (flow: Flow) => unknown): void {
   };
   const release = () => {
     window.removeEventListener('keydown', hold, true);
-    window.removeEventListener('focusin', leave, true);
-    window.removeEventListener('pointerdown', leave, true);
+    window.removeEventListener('focusin', drop, true);
+    window.removeEventListener('pointerdown', drop, true);
   };
-  const leave = () => {
-    second = undefined;
+  const drop = () => {
+    dropped = true;
     release();
   };
   window.addEventListener('keydown', hold, true);
-  window.addEventListener('focusin', leave, true);
-  window.addEventListener('pointerdown', leave, true);
+  window.addEventListener('focusin', drop, true);
+  window.addEventListener('pointerdown', drop, true);
   void loadCopy().then(
     (loaded) => {
       release();
+      if (dropped) return;
       if (run(loaded) === true && second) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', second));
     },
     (error) => {

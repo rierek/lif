@@ -528,3 +528,70 @@ test('7: "Show as roadmap" and M from the Board leave the focus on a row, not on
   await page.waitForTimeout(500);
   await expect(row).toBeVisible();
 });
+
+test('4 and 7: M, L and / in one go leave the focus in the search field', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await app.goto('/items');
+  await expect(row(page, 'demo-alpha')).toBeVisible();
+  // No wait between the keys: the watch for a row of one view must not outlive the next key.
+  await page.keyboard.press('M');
+  await page.keyboard.press('L');
+  await page.keyboard.press('/');
+  const search = new ItemToolbarPage(page).search();
+  await expect(search).toBeFocused();
+  await page.waitForTimeout(700);
+  await expect(search).toBeFocused();
+});
+
+test('7: M from the Board with the focus in the docked drawer takes it to a row of the Roadmap', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'sets its own width');
+  const alpha = await lif.create('demo-alpha');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await app.goto(`/items?view=board&item=${alpha}`);
+  const sheet = page.getByRole('dialog', { name: 'demo-alpha' });
+  await expect(page.locator('[data-board-target]').first()).toBeVisible();
+  await sheet.getByRole('button').first().focus();
+  await page.keyboard.press('M');
+  await expect(page.locator('[role="treegrid"] [role="row"]:focus')).toBeVisible();
+});
+
+test('4: a search text from the address that a person clears leaves the focus in the field', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await app.goto('/items?q=alpha');
+  const search = new ItemToolbarPage(page).search();
+  await search.focus();
+  await search.press('ControlOrMeta+a');
+  await search.press('Backspace');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+});
+
+test('6: Escape and a moved focus drop a waiting y while the copy code loads', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await lif.create('demo-beta');
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/copy-flow-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await app.goto('/items');
+  await row(page, 'demo-alpha').focus();
+  await page.keyboard.press('y');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('y');
+  await page.keyboard.press('ArrowDown');
+  await expect(row(page, 'demo-beta')).toBeFocused();
+  const loaded = page.waitForResponse(/\/copy-flow-[^/]*\.js$/);
+  release();
+  await loaded;
+  // Neither press left a chord behind: no second keys are offered.
+  await page.waitForTimeout(500);
+  await expect(page.getByText('Press a key. Esc cancels.')).toHaveCount(0);
+  // The next `y` asks as ever.
+  await page.keyboard.press('y');
+  await expect(page.getByText('Press a key. Esc cancels.')).toBeVisible();
+});

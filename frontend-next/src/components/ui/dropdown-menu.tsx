@@ -5,7 +5,7 @@ import type { Glyph } from '@/lib/glyphs';
 import { cn } from '@/lib/utils';
 import { CHECKBOX_BOX, CHECKBOX_BOX_ON } from './checkbox';
 import { Icon } from './icon';
-import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE } from './menu-surface';
+import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE, MENU_TOUCH_BACKDROP } from './menu-surface';
 import { singleKeysOn } from '@/lib/single-keys';
 import { Text } from './text';
 
@@ -31,6 +31,7 @@ function DropdownMenuTrigger({ render }: { render: ReactElement }) {
 function DropdownMenuContent({ children, align = 'end', side }: { children: ReactNode; align?: 'start' | 'center' | 'end'; side?: 'bottom' | 'left' }) {
   return (
     <Menu.Portal>
+      <Menu.Backdrop className={MENU_TOUCH_BACKDROP} />
       <Menu.Positioner side={side} align={align} sideOffset={4} className="z-50 outline-none">
         <Menu.Popup
           data-slot="dropdown-menu-content"

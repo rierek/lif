@@ -36,8 +36,8 @@ export function editByKey(router: AnyRouter): boolean {
 /** The Items page in another view, as one Back step, with search, filters, sort, scope and the open item as they are. */
 export const toView = (router: AnyRouter, view: ItemsView) => router.navigate({ to: '.', search: (prev: ViewSearch) => withPage(prev, { ...readPage(prev), view }), state: () => ({}) });
 
-/** `L` and `M`: the Items page in that view; from another page, the plain view. The focus goes to the first row. */
-export function showView(router: AnyRouter, view: Extract<ItemsView, 'list' | 'roadmap'>): void {
+/** `L` and `M`: the Items page in that view; from another page, the plain view. The focus goes to the first row, unless a later key (`turn`, `endFocusMain`) has sent it elsewhere. */
+export function showView(router: AnyRouter, view: Extract<ItemsView, 'list' | 'roadmap'>, turn: number): void {
   const shown = router.state.location.pathname.endsWith('/items') ? toView(router, view) : router.navigate({ to: '/items', search: view === 'roadmap' ? { view: 'view=roadmap' } : {} });
-  void shown.then(focusMain);
+  void shown.then(() => focusMain(turn));
 }

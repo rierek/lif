@@ -48,6 +48,8 @@ export interface ItemTableProps {
   onStateChange: (state: DataViewState) => void;
   /** The actions of the menu of an item row (`itemActions`): Edit, Scope, Complete, Scrap, Delete; `trigger` of `run` is the menu button. */
   actions: (row: Row) => readonly ItemAction[];
+  /** The number of checked rows where the menu of `row` is theirs and not its own (D108): its head line then counts them. */
+  checkedInMenu?: (row: Row) => number | undefined;
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -77,7 +79,7 @@ export interface TableHeads {
  * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange, heads }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, checkedInMenu, empty, selected, onOpen, checked = NONE, onCheckedChange, heads }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
@@ -223,6 +225,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
             ? actions(line.row).map(rowAction)
             : []
         }
+        menuHeading={(line) => {
+          if (line.kind !== 'item') return undefined;
+          const count = checkedInMenu?.(line.row);
+          return count ? { text: `${count} selected items`, always: true } : { text: `“${line.row.title}”` };
+        }}
         selected={selected}
         onSelect={select}
         checked={shownKeys}

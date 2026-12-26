@@ -1,5 +1,5 @@
 import { interactionLabel } from './interaction-core';
-import { covered, reveal } from './use-return-focus';
+import { covered, endFocusMain, reveal } from './use-return-focus';
 
 const searchName = () => interactionLabel('app.search');
 
@@ -12,6 +12,8 @@ export function focusSearch(): boolean {
   const field = document.querySelector<HTMLElement>(`input[aria-label="${searchName()}"]`);
   const shown = field?.checkVisibility() ? field : document.querySelector<HTMLElement>(`button[aria-label="${searchName()}"]`);
   if (!shown) return false;
+  // `M` or `L` just before would still bring the focus to a row.
+  endFocusMain();
   if (shown === field) field.focus();
   else shown.click();
   return true;

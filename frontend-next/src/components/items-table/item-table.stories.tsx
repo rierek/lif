@@ -4,7 +4,7 @@ import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import { EMPTY_STATE } from '@/components/data-view/data-view';
 import { EmptyState } from '@/components/ui/empty-state';
 import { client, connection } from '@/lib/client';
-import { itemActions } from '@/lib/interactions';
+import { itemActions, selectionActions } from '@/lib/interactions';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
@@ -135,6 +135,26 @@ export const varHiddenTitle: Story = {
     await pick(canvasElement, /^Title, column menu/, 'Hide column');
     await expect(titles(canvasElement)).not.toContain('title');
     await expect((await headOf(canvasElement)).closest('td')).toHaveAttribute('colspan', String(titles(canvasElement).length + 1));
+  }
+};
+
+const bulk = { step: fn(), copy: fn() };
+
+function CheckingTwo(args: Parameters<typeof Stateful>[0]) {
+  const two = items.slice(0, 2).map((row) => row.id);
+  const [checked, setChecked] = useState<ReadonlySet<string>>(new Set(two));
+  const checkedInMenu = (row: (typeof items)[number]) => (checked.has(row.id) ? checked.size : undefined);
+  return <Stateful {...args} rows={items.slice(0, 4)} filtered checked={checked} onCheckedChange={setChecked} checkedInMenu={checkedInMenu} actions={(row) => (checkedInMenu(row) ? selectionActions(two, bulk) : args.actions(row))} />;
+}
+
+/** The menu of one of several checked rows is theirs: it says how many and does to all of them what the palette can. */
+export const varSelection: Story = {
+  render: CheckingTwo,
+  play: async ({ canvasElement }) => {
+    const rows = await within(canvasElement).findAllByTestId('title', {}, { timeout: 10000 });
+    await userEvent.click(within(rows[0]!.closest('tr')!).getByRole('button', { name: /Row actions/ }));
+    const menu = await screen.findByRole('menu', { name: '2 selected items' }, { timeout: 10000 });
+    await expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Set status…s', 'Set type…t', 'Set priority…p', 'Move to parent…a', 'Edit tags…g', 'Copy 2 selected']);
   }
 };
 

@@ -18,9 +18,10 @@ export interface AppOverlays {
   /** Load the code of the help dialog ahead of the press. */
   preloadHelp: () => void;
   /**
-   * Open the command palette at a step of item `id` (a menu entry or a finding asked for it); the focus returns to `opener`.
+   * Open the command palette at a step of item `id`, without one of what `opener` acts on (the checked rows); a menu entry or a
+   * finding asked for it. The focus returns to `opener`.
    */
-  openStep: (step: PaletteStep, opener: HTMLElement | null, id: string, finding?: FindingStep) => void;
+  openStep: (step: PaletteStep, opener: HTMLElement | null, id?: string, finding?: FindingStep) => void;
 }
 
 export const AppOverlaysContext = createContext<AppOverlays>({ openHelp: () => {}, preloadHelp: () => {}, openStep: () => {} });

@@ -4,6 +4,7 @@ import { headName } from '@/components/column-menu/column-menu';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
 import { useColumnHeads } from '@/components/column-menu/use-column-heads';
 import { toTableView, type DataViewState } from '@/components/data-view/data-view';
+import type { ItemActions } from '@/components/item/item-menu';
 import { ItemRow } from '@/components/item/item-row';
 import { GridCell, GridRow } from '@/components/ui/grid-row';
 import { GroupLabel } from '@/components/ui/group-label';
@@ -49,6 +50,8 @@ type ItemRoadmapProps = {
   filter: Pick<ColumnFilter, 'rows' | 'columns'>;
   /** "Hide progress" of the Progress head. */
   onHideProgress: () => void;
+  /** The menu of an item row; a row without one has an empty menu cell. */
+  menu?: (row: RoadmapRow) => ItemActions | undefined;
 };
 
 /**
@@ -56,7 +59,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress, menu }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -194,6 +197,8 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
               expanded={row.open}
               onToggle={n.container ? () => toggle(row, !row.open) : undefined}
               current={n.row.id === selected}
+              actions={menu?.(row)}
+              quietMenu
               context={row.context}
               section={row.depth === 0}
               onOpen={() => open(row)}

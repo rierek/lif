@@ -262,6 +262,15 @@ export interface RoadmapView {
   sort: readonly SortKey[];
   /** The IDs the server judges blocked: what the sort key `blocked` sorts by. */
   blocked?: ReadonlySet<string>;
+  /** "Show only items in …" without a filter: the way to this item and what is in it, folds free. */
+  scope?: string | null;
+}
+
+/** The keys of an item and of what stands above it, nearest first; empty for a key the tree does not hold. */
+export function wayTo(model: RoadmapModel, key: string | null | undefined): string[] {
+  const way: string[] = [];
+  for (let node = key ? model.byKey.get(key) : undefined; node; node = node.parent ?? undefined) way.push(node.key);
+  return way;
 }
 
 export type NoteKind = 'empty' | 'done';
@@ -295,11 +304,18 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
     const sorted = view.sort.length ? orderRows(items.map((n) => n.row!), view.sort, false, { ...t.order, blocked: view.blocked }).map((row) => items.find((n) => n.row === row)!) : [...items].sort(natural);
     return [...sorted, ...nodes.filter((n) => !n.row)];
   };
+  // Scoped, the tree holds the way to the element and what is in it, nothing beside them.
+  const [at, ...above] = wayTo(model, view.scope);
+  const inScope = (n: RoadmapNode) => {
+    if (at === undefined || above.includes(n.key)) return true;
+    for (let node: RoadmapNode | null = n; node; node = node.parent) if (node.key === at) return true;
+    return false;
+  };
   const memo = new Map<RoadmapNode, boolean>();
   const shown = (n: RoadmapNode): boolean => {
     let v = memo.get(n);
     if (v === undefined) {
-      v = !(view.hideDone && t.closed(n.status)) && (!view.filtering || view.matched.has(n.key) || n.kids.some(shown));
+      v = inScope(n) && !(view.hideDone && t.closed(n.status)) && (!view.filtering || view.matched.has(n.key) || n.kids.some(shown));
       memo.set(n, v);
     }
     return v;
@@ -350,9 +366,9 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
     visible.forEach((n, i) => {
       // A run and a leaf set hold their children as arranged; only an item or a group orders and filters its own.
       const kids = n.kind === 'run' || n.kind === 'leaves' ? n.kids : n.container ? arrange(n) : [];
-      if (n.kind !== 'item' && !kids.length && (view.filtering || view.hideDone)) return;
+      if (n.kind !== 'item' && !kids.length && (view.filtering || view.hideDone || at !== undefined)) return;
       const open = n.container && (view.filtering ? kids.length > 0 : expanded.has(n.key));
-      out.push({ key: n.key, node: n, depth, pos: i + 1, size: visible.length, open, context: view.filtering && n.kind === 'item' && !view.matched.has(n.key), sectionStart: false, through: [], ends: [] });
+      out.push({ key: n.key, node: n, depth, pos: i + 1, size: visible.length, open, context: n.kind === 'item' && (view.filtering ? !view.matched.has(n.key) : above.includes(n.key)), sectionStart: false, through: [], ends: [] });
       if (!open) return;
       if (kids.length) visit(kids, depth + 1);
       else if (!view.filtering) {

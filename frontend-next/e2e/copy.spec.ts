@@ -231,8 +231,9 @@ test.describe('copy', () => {
     expect(await served(lif, 'LINE', high, low)).toBe(lines);
 
     await rowOf(page, 'Alpha').getByRole('button', { name: /Row actions/ }).click();
-    // Its own group between separators, before Delete, which stays last.
-    await expect(page.getByRole('menu').locator(':scope [role="separator"] + [role="menuitem"]:has-text("Copy 2 selected") + [role="separator"] + [role="menuitem"]:last-child')).toHaveText('Delete');
+    // The menu of the checked rows (D108): Copy closes it as a group of its own, and nothing about one item stands in it.
+    await expect(page.getByRole('menu').locator(':scope [role="separator"] + [role="menuitem"]:has-text("Copy 2 selected"):last-child')).toBeVisible();
+    await expect(entry(page, 'Delete')).toHaveCount(0);
     await entry(page, 'Copy 2 selected').click();
     await expect(page.getByRole('menu').last().getByRole('menuitem')).toHaveText([/^ID and title/, /^Address/]);
     await entry(page, 'Address').click();

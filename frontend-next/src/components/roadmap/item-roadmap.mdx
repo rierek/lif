@@ -35,7 +35,7 @@ flowchart LR
   Icon["Icon (Atom)"]
   Icon --> ItemRoadmap
   ItemRow["ItemRow (Organism)"]
-  ItemRow --> ItemRoadmap
+  ItemRow -->|"quietMenu=true"| ItemRoadmap
   Text["Text (Atom)"]
   Text -->|"variant=description, variant=code"| ItemRoadmap
   TreeGrid["TreeGrid (Molecule)"]
@@ -133,6 +133,8 @@ The grid is one tab stop: the toggles and the other rows are not, so Tab leaves 
 <Canvas of={Stories.interactionTabStop} />
 
 Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds.
+
+With `menu`, every item row has its ⋯ button (on hover, focus or the open row, always on touch); a right click, `Shift+F10` and the menu key open it too. The button of the cursor row is the next tab stop.
 
 <Canvas of={Stories.interactionOpen} />
 

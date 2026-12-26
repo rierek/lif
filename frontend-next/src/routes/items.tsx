@@ -316,6 +316,7 @@ export function ItemsPage() {
   const verbs = {
     copy: copyItems,
     waves: (id: string) => void waysToWaves().then((m) => m.showWaves(router, id)),
+    status: (id: string, opener: HTMLElement | null) => openStep('status', opener, id),
     complete: asking('complete'),
     scrap: asking('scrap'),
     remove: asking('delete'),
@@ -552,6 +553,7 @@ export function ItemsPage() {
                 onClose={sheet.close}
                 onCount={setCounted}
                 filter={tableHeads.filter}
+                verbs={{ ...verbs, edit }}
               />
             </Suspense>
           ) : (

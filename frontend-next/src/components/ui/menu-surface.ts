@@ -26,3 +26,9 @@ export const MENU_FOOTER = 'mt-0.5 flex border-t border-border pt-0.5';
 
 /** A key as it is printed in a menu or a hint; no touch screen shows one. */
 export const MENU_KEY = 'min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted pointer-coarse:hidden';
+
+/**
+ * The backdrop of a menu on touch: it lies above a drawer (the one of Base UI does not), so a tap outside the menu only closes it
+ * and does not reach the row under the finger. A mouse keeps the one of Base UI, with its hole for the trigger.
+ */
+export const MENU_TOUCH_BACKDROP = 'fixed inset-0 z-50 hidden pointer-coarse:block';

@@ -398,6 +398,8 @@ test('the install hint and a part that did not load stand one above the other, u
   const phone = await server.phone(browser, '/items', { ios: true });
   const hint = phone.getByRole('status').filter({ hasText: 'Add lif to your home screen.' });
   await expect(hint).toBeVisible();
+  // Each notice is a node of its own, so a screen reader hears the next one too.
+  await hint.evaluate((node) => node.setAttribute('data-first', ''));
   // It waits while a drawer is open.
   await phone.getByText('Row 3').click();
   await expect(phone.getByRole('dialog')).toBeVisible();
@@ -406,6 +408,7 @@ test('the install hint and a part that did not load stand one above the other, u
   await expect(hint).toBeVisible();
 
   await phone.route('**/assets/help-dialog*.js', (route) => route.abort());
+  await expect(phone.locator('[data-first]')).toHaveCount(1);
   await phone.getByRole('button', { name: 'Help (?)' }).click();
   const failed = phone.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
   await expect(failed).toBeVisible();
@@ -414,6 +417,20 @@ test('the install hint and a part that did not load stand one above the other, u
   // Scrolled to the end, the whole page is above the notices.
   await phone.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await expect.poll(async () => (await phone.getByRole('main').boundingBox())!.y + (await phone.getByRole('main').boundingBox())!.height).toBeLessThanOrEqual(first.y + 1);
+});
+
+test('a notice that takes the place of another is a new element', async ({ server, browser }) => {
+  const phone = await server.phone(browser, '/items', { ios: true });
+  const hint = phone.getByRole('status').filter({ hasText: 'Add lif to your home screen.' });
+  await hint.evaluate((node) => node.setAttribute('data-first', ''));
+  const index = join(server.ui, 'index.html');
+  const html = readFileSync(index, 'utf-8');
+  const entry = /src="\.\/(assets\/[^"]+\.js)"/.exec(html)![1];
+  cpSync(join(server.ui, entry), join(server.ui, 'assets/entry-keyed.js'));
+  writeFileSync(index, html.replace(entry, 'assets/entry-keyed.js'));
+  await server.restart();
+  await expect(phone.getByRole('status').filter({ hasText: 'A new version of lif is ready.' })).toBeVisible();
+  await expect(phone.locator('[data-first]')).toHaveCount(0);
 });
 
 test('a phone browser shows the install hint until it is dismissed once', async ({ server, browser }) => {

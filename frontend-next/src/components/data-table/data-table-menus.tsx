@@ -12,7 +12,7 @@ import type { Highlight } from "./menu-trigger"
 // The popups of the table's menus. `data-table.tsx` imports this file on the first press or focus of a trigger,
 // so the Base UI menu code stays out of the first load. The triggers are plain buttons there; this file owns what opens.
 
-const POPUP = cn("max-h-[min(28rem,70vh)] min-w-52 overflow-auto", MENU_SURFACE)
+const POPUP = cn("max-h-[min(28rem,70vh)] min-w-52 max-w-[min(24rem,var(--available-width))] overflow-auto wrap-anywhere", MENU_SURFACE)
 export const ITEM = MENU_ROW
 export const GROUP_LABEL = MENU_HEADING
 

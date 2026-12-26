@@ -19,11 +19,11 @@ export const ofItem =
 export function itemTableColumns(workflow: Workflow, blocked: ReadonlySet<string>): Column<Line>[] {
   return [
     // The order of the roadmap (plan sec. 20.2, 20.4): Type as a glyph, Title, ID, Status, Blocked, Priority.
-    { id: 'type', title: 'Type', width: 84, order: names(workflow.types), value: ofItem((l) => l.row.type, null) },
+    { id: 'type', title: 'Type', width: 112, order: names(workflow.types), value: ofItem((l) => l.row.type, null) },
     { id: 'title', title: 'Title', keep: true, value: ofItem((l) => l.row.title, null) },
     { id: 'id', title: 'ID', width: 130, scale: 'nominal', value: ofItem((l) => l.row.id, null) },
     { id: 'status', title: 'Status', width: 140, order: names(workflow.statuses), value: ofItem((l) => l.row.status, null) },
-    { id: 'blocked', title: 'Blocked', width: 104, value: ofItem((l) => (blocked.has(l.row.id) ? 'Blocked' : null), null) },
+    { id: 'blocked', title: 'Blocked', width: 128, value: ofItem((l) => (blocked.has(l.row.id) ? 'Blocked' : null), null) },
     { id: 'priority', title: 'Priority', width: 120, order: names(workflow.priorities), value: ofItem((l) => l.row.priority, null) },
     // The tag facet of the page needs a column; it is hidden until a person shows it.
     {

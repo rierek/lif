@@ -49,6 +49,8 @@ type ItemRoadmapProps = {
   filter: Pick<ColumnFilter, 'rows' | 'columns'>;
   /** "Hide progress" of the Progress head. */
   onHideProgress: () => void;
+  /** Told when the menu of a column head opens and when it closes: the page keeps the head while one is open. */
+  onHeadMenuChange?: (open: boolean) => void;
 };
 
 /**
@@ -56,7 +58,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress, onHeadMenuChange }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -119,6 +121,7 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
         name: headName(label, filtered, sorted),
         sorted,
         filtered,
+        onOpenChange: onHeadMenuChange,
         entries: () => ({
           sort: { view, id, onView: (next) => onChange({ ...state, sort: next.sort }) },
           filter: filters ? { ...filter, state, id, onChange } : undefined

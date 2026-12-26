@@ -112,6 +112,8 @@ test.describe('the toolbar convention', () => {
       await closeColumns(page);
       await count.focus();
       await page.keyboard.press('Enter');
+      // The opened menu puts the focus on its first entry: only then it stays where the test puts it.
+      await expect(page.getByRole('menuitemcheckbox').first()).toBeFocused();
       await back.focus();
       await page.keyboard.press('Enter');
       await expect(page.getByRole('menu')).toHaveCount(1);

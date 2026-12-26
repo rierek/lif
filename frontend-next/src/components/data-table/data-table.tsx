@@ -11,7 +11,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
-import { ColumnMenu, headName, SortArrow } from "@/components/column-menu/column-menu"
+import { ColumnMenu, HeadGlyph, headName } from "@/components/column-menu/column-menu"
 import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/column-menu-popup"
 import { useColumnHeads } from "@/components/column-menu/use-column-heads"
 import { Announce } from "@/components/ui/announce"
@@ -128,6 +128,8 @@ export interface DataTableProps<T> {
   empty: ReactNode
   /** While `rows` is empty the head row stays and `empty` follows the table: a filter set in a column head can be undone there. */
   keepHead?: boolean
+  /** Told when the menu of a column head opens and when it closes: a host keeps the head while one is open (`keepHead`). */
+  onHeadMenuChange?: (open: boolean) => void
   labels?: Partial<DataTableLabels>
   className?: string
   /**
@@ -216,7 +218,9 @@ function HeaderMenu<T>({
   labels,
   onView,
   view,
+  onOpenChange,
 }: {
+  onOpenChange: ((open: boolean) => void) | undefined
   column: Column<T>
   sort: { rank: number | null; desc: boolean | null }
   filter: ColumnFilter | undefined
@@ -239,17 +243,11 @@ function HeaderMenu<T>({
       filtered={!glyph && filtered}
       sorted={glyph ? null : sorted}
       entries={() => ({ sort: { view, id: column.id, onView }, filter, move, hide })}
+      onOpenChange={onOpenChange}
       className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-full justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
     >
       {glyph ? (
-        <>
-          <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
-            {sorted ? <SortArrow desc={sorted.desc} /> : column.headGlyph}
-            {/* Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column. */}
-            {filtered && <span data-filtered className="absolute -top-0.5 -right-1 size-1.5 shrink-0 rounded-full bg-brand" />}
-          </span>
-          {sorted && sorted.rank !== null && <span aria-hidden data-rank={sorted.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
-        </>
+        <HeadGlyph glyph={column.headGlyph} filtered={filtered} sorted={sorted} />
       ) : (
         <span className="truncate">{column.title}</span>
       )}
@@ -498,6 +496,7 @@ export function DataTable<T>({
   state = "ready",
   empty,
   keepHead = false,
+  onHeadMenuChange,
   labels: custom,
   className,
   virtual,
@@ -808,6 +807,7 @@ export function DataTable<T>({
                         labels={labels}
                         view={view}
                         onView={onViewChange}
+                        onOpenChange={onHeadMenuChange}
                       />
                     </th>
                   )

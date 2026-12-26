@@ -159,7 +159,7 @@ const WIDTH = {
   id: 'block shrink-0 w-24 truncate [&[role=columnheader]]:overflow-visible @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
   status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only md:@min-2xl:@max-3xl:[[role=treegrid]_&]:w-10',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
-  flag: 'flex shrink-0 items-center w-24 text-xs text-text-muted @max-3xl:w-4 md:@min-2xl:@max-3xl:[[role=treegrid]_&]:w-10',
+  flag: 'flex shrink-0 items-center w-28 text-xs text-text-muted @max-3xl:w-4 md:@min-2xl:@max-3xl:[[role=treegrid]_&]:w-10',
   meter: 'flex shrink-0 items-center w-16',
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
@@ -174,7 +174,7 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 6rem (one glyph under a word header with its ⌄; in a narrow tree with a header row both take 2.5rem from 42rem on, room for the glyph and ⌄ of the head), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
+   * its name), `flag` 7rem (one glyph under a word header with its marks; in a narrow tree with a header row both take 2.5rem from 42rem on, room for the glyph and ⌄ of the head), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */

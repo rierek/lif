@@ -38,10 +38,18 @@ function moduleOf<M>(load: () => Promise<M>) {
  * ArrowDown on the first and ArrowUp on the last. Press, drag and release picks the item under the pointer: only `Menu.Trigger`
  * can arm that in Base UI 1.9, so a mouse press held for 200 ms or more clicks the regular menu item (not a checkbox or radio item, as in Base UI) its mouseup lands on.
  */
-export function useMenuTrigger<M>(load: () => Promise<M>) {
+export function useMenuTrigger<M>(load: () => Promise<M>, onOpenChange?: (open: boolean) => void) {
   const ref = useRef<HTMLButtonElement>(null)
   const id = useId()
   const [open, setOpen] = useState(false)
+  // Told when the menu opens and when it closes or goes with its button, by the latest callback.
+  const report = useRef(onOpenChange)
+  report.current = onOpenChange
+  useEffect(() => {
+    if (!open) return
+    report.current?.(true)
+    return () => report.current?.(false)
+  }, [open])
   const [highlight, setHighlight] = useState<Highlight>(null)
   const [mod, setMod] = useState(() => moduleOf(load).value)
   // A mouse press has opened the menu: the click that follows it must not toggle again.

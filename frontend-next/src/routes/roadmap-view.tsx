@@ -1,7 +1,8 @@
 import { Check } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered } from '@/components/find/facet-state';
+import { focusMain } from '@/lib/use-return-focus';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
 import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
@@ -93,6 +94,7 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const archived = useItemSearch(archivedFilter, fetchEveryItemId);
   const asked = archived.key === searchKey(archivedFilter);
   const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
+  const [headOpen, setHeadOpen] = useState(false);
 
   return (
     <>
@@ -138,8 +140,12 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
       ) : (
         <>
           {/* With a filter the head row stays when nothing matches: a filter set in a column head can be undone there. */}
-          {(notice === null || Object.keys(state.facets).length > 0) && (
+          {(notice === null || headOpen || Object.keys(state.facets).length > 0) && (
             <ItemRoadmap
+              onHeadMenuChange={(open) => {
+                setHeadOpen(open);
+                if (!open && notice === 'matches' && Object.keys(state.facets).length === 0) focusMain();
+              }}
               state={state}
               onChange={change}
               filter={filter}

@@ -1,4 +1,6 @@
 import { CircleDot } from 'lucide-react';
+import { isFiltered } from '@/components/find/facet-state';
+import { focusMain } from '@/lib/use-return-focus';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Column, RowAction } from '@/components/data-table/data-table-model';
@@ -151,6 +153,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
     heads.filter.columns.some((column) => column.id === id && column.facet) ? { ...heads.filter, id, state, onChange: onStateChange } : undefined;
 
   const sections = state.sort.length === 0 && !filtered;
+  const [headOpen, setHeadOpen] = useState(false);
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
@@ -232,8 +235,15 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : `Select all ${line.status.name}`)}
         checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
         checkVisibility="when-needed"
-        empty={empty}
-        keepHead={Object.keys(state.facets).length > 0}
+        // A cleared filter leaves no rows until the server has answered: the head also stays while its menu is open, with nothing
+        // below it while there is no search or filter to report on.
+        empty={headOpen && !isFiltered(state) ? null : empty}
+        keepHead={headOpen || Object.keys(state.facets).length > 0}
+        onHeadMenuChange={(open) => {
+          setHeadOpen(open);
+          // The table gives way once the menu has closed over no rows: the focus goes to what stands in its place.
+          if (!open && rows.length === 0 && Object.keys(state.facets).length === 0) focusMain();
+        }}
       />
     </Stack>
   );

@@ -100,3 +100,48 @@ test('the heads read in full, and the title column cannot be hidden', async ({ p
   await openColumns(page);
   await expect(page.getByRole('menuitemcheckbox', { name: 'Title' })).toBeDisabled();
 });
+
+test('the head menu stays open while "All" goes off and on again, in List and Archive', async ({ page, lif, app }) => {
+  await lif.graphql(`mutation { archiveItem(id: "${await lif.create('demo-old', { status: 'completed' })}") }`);
+  const all = page.getByRole('menuitemcheckbox', { name: 'All', exact: true });
+  // The last one has no rows to come back to: a search that matches nothing.
+  for (const [url, row] of [['/items', 'demo-alpha'], ['/archive', 'demo-old'], ['/items?q=zzzz&x.status=todo', null]] as const) {
+    await app.goto(url);
+    await head(page, 'Status').click();
+    await page.getByRole('menuitem', { name: /^Filter/ }).click();
+    if (row) {
+      await expect(all).toBeChecked();
+      await all.click();
+    }
+    await expect(all).not.toBeChecked();
+    await all.click();
+    await expect(all).toBeChecked();
+    if (row) await expect(page.getByText(row, { exact: true })).toBeAttached();
+    else await expect(page.getByTestId('found-nothing')).toBeAttached();
+    await expect(all).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    if (row) await expect(head(page, 'Status')).toBeFocused();
+    else await expect(page.getByRole('searchbox')).toBeFocused();
+  }
+});
+
+test('Type and Blocked stay readable with the filter dot, the arrow and the sort number, and no mark leaves a narrow head', async ({ page, app }) => {
+  const cut = () =>
+    page
+      .locator(':is(th, [role="columnheader"]) *')
+      .evaluateAll((all) => all.filter((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX !== 'visible').map((el) => el.textContent));
+  const roadmap = '/items?view=roadmap&sort=status&sort=blocked&f.status=todo&f.status=in-progress&blocked=1';
+  for (const [url, names] of [['/items?sort=type&sort=blocked&f.type=task&blocked=1', ['Type', 'Blocked']], [roadmap, ['Status', 'Blocked']]] as const) {
+    await app.goto(url);
+    for (const name of names) await expect(head(page, name)).toHaveAccessibleName(new RegExp(`sorted ascending.*filtered|filtered.*sorted`));
+    expect(await cut()).toEqual([]);
+  }
+  // Narrow: the arrow stands in the place of the glyph, and each head keeps to itself.
+  await page.setViewportSize({ width: 820, height: 900 });
+  for (const name of ['Status', 'Blocked']) {
+    await expect.poll(() => head(page, name).evaluate((button) => button.scrollWidth - button.clientWidth)).toBeLessThanOrEqual(0);
+    await expect(head(page, name).locator('svg:visible')).toHaveCount(1);
+  }
+});

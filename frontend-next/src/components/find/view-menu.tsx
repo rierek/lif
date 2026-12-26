@@ -1,5 +1,4 @@
 import { ChevronDown, Flag, ListTodo, SquareKanban, Waves, type LucideIcon } from 'lucide-react';
-import { useEffect } from 'react';
 import { useMenuTrigger } from '@/components/data-table/menu-trigger';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
@@ -60,12 +59,7 @@ export interface ViewMenuProps {
 
 /** The button of the shown view, "Board ⌄": the views, the columns of the view and its options in one menu. */
 export function ViewMenu({ view, columns, options, count = false, onOpenChange }: ViewMenuProps) {
-  const { mod, props, popup } = useMenuTrigger(loadPopup);
-  useEffect(() => {
-    if (!popup.open) return;
-    onOpenChange?.(true);
-    return () => onOpenChange?.(false);
-  }, [popup.open]);
+  const { mod, props, popup } = useMenuTrigger(loadPopup, onOpenChange);
   const current = !count && view ? VIEWS[view.value] : undefined;
   return (
     <>

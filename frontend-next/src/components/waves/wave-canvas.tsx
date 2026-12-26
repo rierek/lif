@@ -214,7 +214,8 @@ export function WaveCanvas({ ref, board, title, height, openId, from, matched, c
         if (document.activeElement === document.body || cardOf(document.activeElement) === focused) focusCard(next);
       });
     }
-    reveal(openId ?? (focused ? next : null));
+    // The card the person is on, also beside an open drawer: after drawing from the open card it is the one that waits.
+    reveal((focused ? next : null) ?? openId);
   });
 
   const cut = useMemo(() => cutEdges(shown), [shown]);

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
-import { checkPage, discardUnsaved, hasUnsaved, reloadSignedOut, usePageStatus } from '@/lib/page-check';
+import { discardUnsaved, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
 const HINT_KEY = 'lif.install-hint';
 /** How often a signed-out page looks whether the typed text is gone. */
@@ -33,9 +33,8 @@ export function PageNotices({ phone }: { phone: boolean }) {
   const [hint, setHint] = useState(wantsInstallHint);
 
   useEffect(() => {
-    // A page the browser brought back from its memory missed what happened meanwhile.
     const back = (event: PageTransitionEvent) => {
-      if (event.persisted) void checkPage();
+      if (event.persisted) pageBack();
     };
     addEventListener('pageshow', back);
     return () => removeEventListener('pageshow', back);

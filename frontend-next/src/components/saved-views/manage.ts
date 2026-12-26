@@ -17,6 +17,35 @@ export const find = (id: string) => currentViews().find((v) => v.id === id);
 export const focusEntry = (id: string, control: 'a' | 'button') =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"] ${control}`)?.focus());
 
+/** Puts the focus on the title button, once it is drawn. */
+export const focusTitle = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('main [data-opener]')?.focus());
+
+/** After a save or Discard the focus is on the list again: the row with the cursor, else the search, else the title. */
+export const focusList = () =>
+  requestAnimationFrame(() =>
+    (document.querySelector<HTMLElement>('main :is([role=grid], [role=treegrid]) [tabindex="0"]') ?? document.querySelector<HTMLElement>('main button[aria-label="Search this list"]') ?? document.querySelector<HTMLElement>('main [data-opener]'))?.focus()
+  );
+
+/** Gives `view` a new name; `at` is its place when the box opened. Resolves to why the name is refused, or to nothing once it is saved. */
+export async function renameView(view: SavedView, name: string, at?: number): Promise<string | undefined> {
+  // The same name writes nothing.
+  if (name === view.name) return;
+  const refused = nameProblem(
+    name,
+    currentViews().filter((v) => v.id !== view.id)
+  );
+  if (refused) return refused;
+  try {
+    // Into its view; one deleted elsewhere comes back under the new name, which is what "Save once more" promises.
+    await writeViews((set) => {
+      const now = set.views.findIndex((v) => v.id === view.id);
+      return { views: placed(set.views, { ...(set.views[now] ?? view), name }, now < 0 ? (at ?? set.views.length) : now), home: set.home };
+    });
+  } catch (error) {
+    return refusal(error);
+  }
+}
+
 /** What a refused move, home page or delete says. */
 const notDone = (error: unknown, name: string, what: string) =>
   say((error as Error).name === 'ConflictError' ? `The views changed elsewhere and were loaded again. “${name}” was not ${what}.` : refusal(error));
@@ -91,9 +120,10 @@ async function restore(router: AnyRouter, view: SavedView, at: number, home: boo
     const id = find(view.id) ? newViewId(currentViews()) : view.id;
     await writeViews((set) => ({ views: placed(set.views, { ...view, id }, at), home: home ? id : set.home }), true);
     say(`Restored “${view.name}”.`);
-    // To the entry only where the press on Undo lost the focus; with `u` it stays where the person is.
+    // To the entry, or where none is drawn (a phone, a closed sidebar) to the title, and only where the press on Undo lost the
+    // focus; with `u` it stays where the person is.
     requestAnimationFrame(() => {
-      if (focusLost()) focusEntry(id, 'a');
+      if (focusLost()) (document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"] a`) ?? document.querySelector<HTMLElement>('main [data-opener]'))?.focus();
     });
     const search = router.state.location.search as Parameters<typeof readPage>[0];
     if (left !== null && readPage(search).saved === null && queryOf(search) === left) openAs(router, id);

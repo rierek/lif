@@ -36,12 +36,12 @@ flowchart LR
   Badge -->|"appearance=outline"| ItemRow
   ItemSideSheet["ItemSideSheet (Organism)"]
   Badge -->|"appearance=outline"| ItemSideSheet
-  SavedViewBar["SavedViewBar (Molecule)"]
-  Badge -->|"appearance=outline"| SavedViewBar
   TagList["TagList (Molecule)"]
   Badge -->|"appearance=pill"| TagList
   TagPicker["TagPicker (Molecule)"]
   Badge -->|"appearance=pill"| TagPicker
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  Badge -->|"appearance=solid, tone=warning"| ViewTitleMenu
   WaveLegend["WaveLegend (Molecule)"]
   Badge -->|"appearance=outline"| WaveLegend
   classDef self stroke-width:3px
@@ -69,6 +69,20 @@ Every configured status, type and priority by name, as the table and the item me
 #### Preview
 
 <Canvas of={Stories.varAllWorkflowNames} />
+
+#### Decisions & Information
+
+None recorded.
+
+### Solid
+
+#### Purpose
+
+A filled label; `tone="warning"` is the amber "Changed" of a view (not red: red means error).
+
+#### Preview
+
+<Canvas of={Stories.varSolid} />
 
 #### Decisions & Information
 

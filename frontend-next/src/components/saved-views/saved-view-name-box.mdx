@@ -30,10 +30,12 @@ flowchart LR
   Text -->|"variant=body, variant=meta, tone=danger"| SavedViewNameBox
   TextField["TextField (Atom)"]
   TextField -->|"autoFocus=true"| SavedViewNameBox
-  SavedViewActions["SavedViewActions (Organism)"]
-  SavedViewNameBox -->|"label=Name of the new view"| SavedViewActions
+  SavedViewActions["SavedViewActions (Molecule)"]
+  SavedViewNameBox -->|"label=Name of the new view, action=Save new view"| SavedViewActions
   SavedViewRename["SavedViewRename (Molecule)"]
   SavedViewNameBox --> SavedViewRename
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  SavedViewNameBox --> ViewTitleMenu
   classDef self stroke-width:3px
 ```
 
@@ -47,7 +49,7 @@ flowchart LR
 
 ### Information
 
-It loads with the first press of "Save view" or "Save as new view".
+It loads with the first press of "Save as new view…" or "Rename…".
 
 ## Variants
 

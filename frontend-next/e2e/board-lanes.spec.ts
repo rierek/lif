@@ -156,7 +156,7 @@ test('a saved view of the board opens as saved, and "Changed" appears only after
   await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'By epic' }).click();
   await expect(laneNames(page)).toHaveText([/^Summer fair/]);
   await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
-  const changed = page.getByRole('main').getByText('Changed', { exact: true });
+  const changed = page.locator('main h1').getByText('Changed', { exact: true });
   await expect(changed).toHaveCount(0);
   await openColumns(page);
   await page.getByRole('menuitemcheckbox', { name: 'draft' }).click();

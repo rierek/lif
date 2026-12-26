@@ -9,7 +9,7 @@ import { useFindPending } from '@/lib/use-find';
  * What the table shows when a search or filter finds no item: the headline, a sentence that names what was asked and how many items were
  * searched, and the way out. Without an open saved view one button takes the narrowing away: Clear search while there is search text,
  * else Clear all (the toolbar's reset). With one it names the view, and offers "Edit filter" (or Clear search for a view that only
- * searches) and, while the list differs from it, "Discard". While the server has not answered it shows nothing: "nothing" is not known yet.
+ * searches) and, while the list differs from it, "Discard changes". While the server has not answered it shows nothing: "nothing" is not known yet.
  */
 interface FoundNothingProps {
   /** The view that found nothing: its search text and what else narrows it. */
@@ -49,7 +49,7 @@ export function FoundNothing({ state, total, onChange, onSearchArchive }: FoundN
           <>
             {changed && (
               <Button appearance="outline" onClick={() => open(view)}>
-                Discard
+                Discard changes
               </Button>
             )}
             {onlySearch && !changed ? (

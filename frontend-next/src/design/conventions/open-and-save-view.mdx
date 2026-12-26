@@ -18,10 +18,10 @@ The saved views of a project (`views.yml`): the section in the sidebar (`src/com
 
 1. The sidebar opens and manages views; the title line saves them. A saved view never changes by filtering alone.
 2. Opening a view shows its saved list without an open item, with the view in the address. One entry is current: the open view, else "Items".
-3. A list that differs from the open view says "Changed" beside its name, with "Save" (framed), "Save as new view" and "Discard" (quiet). The open item and the width of the window are no difference.
-4. Without an open view, a list that differs from the plain list offers "Save view".
-5. "Save" acts at once and offers Undo; a new view asks for its name in the title line. A refused name stays in the box with the reason under it.
-6. Managing sits behind the three dots of an entry: Rename, Move up, Move down, the home page, Delete. Delete acts at once with Undo, no question.
+3. The name of the page is a button with its menu. A list that differs from the open view shows "Changed" in it (filled amber), and the menu offers "Save", "Save as new view…" and "Discard changes". The open item and the width of the window are no difference.
+4. Without an open view the menu only has "Save as new view…"; on the plain list it is off and says why.
+5. "Save" acts at once and offers Undo; a new view asks for its name in place of the title ("Save new view"). A refused name stays in the box with the reason under it.
+6. Managing sits behind the three dots of an entry: Rename, Move up, Move down, the home page, Delete. The menu at the title has "Rename…", the home page and Delete of the open view. Delete acts at once with Undo, no question.
 7. What changes elsewhere is read again when the window gets the focus or the connection returns. The list stays; a message says what happened to the open view.
 8. A write that meets a change from elsewhere writes nothing, reads the views again and says what was not done. A name being typed stays.
 9. The number beside a view counts what its saved search and filters find; a view without them shows none.
@@ -29,12 +29,12 @@ The saved views of a project (`views.yml`): the section in the sidebar (`src/com
 ## Exceptions
 
 - A sidebar closed to icons opens views and does not manage them.
-- While the connection is away or the server refuses writes, saving and managing are off with the reason; opening, filtering and "Discard" work.
+- While the connection is away or the server refuses writes, saving and managing are off with the reason; opening, filtering and "Discard changes" work.
 - A status, type or priority the project no longer has is taken out of the opened view and named; a tag no item carries stays.
 
 ## Proof
 
-The specs `e2e/saved-views.spec.ts` (open, save, Discard, refusals, conflicts, phone), `e2e/saved-views-manage.spec.ts` (menu, rename, move, delete, home page) and `e2e/saved-views-counts.spec.ts` (the numbers) check this against the real server.
+The specs `e2e/saved-views.spec.ts` (open, title menu, save, discard, refusals, conflicts, phone), `e2e/saved-views-manage.spec.ts` (menu, rename, move, delete, home page) and `e2e/saved-views-counts.spec.ts` (the numbers) check this against the real server.
 
 A view in the sidebar and a changed list in the title line:
 
@@ -47,6 +47,7 @@ A view in the sidebar and a changed list in the title line:
 - `SavedViewSection`: `Organisms/SavedViewSection`
 - `SavedViewList` and `SavedViewRow`: `Molecules/SavedViewList`, `Molecules/SavedViewRow`
 - `SavedViewMenu` (its entries: `SavedViewMenuItems`) and `SavedViewRename`: `Molecules/SavedViewMenu`
-- `SavedViewHeader`, `SavedViewActions`, `SavedViewBar`, `SavedViewNameBox`: `Organisms/SavedViewHeader`, `Organisms/SavedViewActions`
+- `SavedViewHeader`: `Organisms/SavedViewHeader`; `SavedViewActions` and `SavedViewNameBox`: `Molecules/SavedViewActions`
+- `ViewTitleMenu` (its entries: `ViewTitleMenuItems`): `Molecules/ViewTitleMenu`
 - `SavedViewsSheet`: `Organisms/SavedViewsSheet`
 - `Toast`, `ToastRegion`: one message at a time

@@ -29,7 +29,7 @@ export const varCollapsed: Story = { args: { collapsed: true } };
 export const stateNoViews: Story = {
   beforeEach: () => resetViews([]),
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByText('No views yet. Filter the list and choose “Save view”.')).toBeVisible();
+    await expect(await within(canvasElement).findByText('No views yet. Filter the list and choose “Save as new view…”.')).toBeVisible();
   }
 };
 

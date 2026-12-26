@@ -10,7 +10,7 @@ const meta = {
   args: { icon: Settings, label: 'Settings', appearance: 'ghost', size: 'default', onClick: fn() },
   argTypes: {
     icon: { control: false },
-    appearance: { control: 'radio', options: ['ghost', 'outline', 'primary', 'link', 'danger'] },
+    appearance: { control: 'select', options: ['ghost', 'outline', 'primary', 'link', 'danger', 'title'] },
     size: { control: 'radio', options: ['default', 'small'] }
   }
 } satisfies Meta<typeof Button>;
@@ -54,6 +54,9 @@ export const Appearance: Story = {
       <Button appearance="outline">Outline</Button>
       <Button appearance="primary">Primary</Button>
       <Button appearance="link">Show more</Button>
+      <h2 className="text-heading text-text">
+        <Button appearance="title">A heading that opens a menu</Button>
+      </h2>
       <Button appearance="danger" icon={Trash2}>
         Delete
       </Button>

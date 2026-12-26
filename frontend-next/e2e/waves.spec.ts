@@ -252,7 +252,8 @@ test.describe('waves on a desktop', () => {
     await app.goto(waves(ids.fair, '&redundant=1'));
     await expect(card(page, ids.invite)).toBeVisible();
     const entry = page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Fair waves' });
-    await page.getByRole('main').getByRole('button', { name: 'Save view', exact: true }).click();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
     const name = page.getByRole('textbox', { name: 'Name of the new view' });
     await name.fill('Fair waves');
     await name.press('Enter');

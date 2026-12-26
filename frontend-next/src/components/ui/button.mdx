@@ -136,8 +136,6 @@ flowchart LR
   Button -->|"appearance=danger"| RemoveDeviceDialog
   RoadmapView["RoadmapView (Page)"]
   Button -->|"appearance=outline"| RoadmapView
-  SavedViewBar["SavedViewBar (Molecule)"]
-  Button -->|"appearance=outline"| SavedViewBar
   SavedViewHeader["SavedViewHeader (Organism)"]
   Button -->|"appearance=outline, aria-haspopup=dialog"| SavedViewHeader
   SavedViewList["SavedViewList (Molecule)"]
@@ -168,6 +166,8 @@ flowchart LR
   Button --> ValueMenu
   ViewMenu["ViewMenu (Molecule)"]
   Button --> ViewMenu
+  ViewTitleMenu["ViewTitleMenu (Molecule)"]
+  Button -->|"appearance=title"| ViewTitleMenu
   WriteNotice["WriteNotice (Molecule)"]
   Button -->|"appearance=outline"| WriteNotice
   classDef self stroke-width:3px
@@ -208,7 +208,7 @@ None recorded.
 
 #### Purpose
 
-The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour).
+The looks: ghost (quiet, the default), outline (framed), primary (filled in the brand colour, the one filled look: the main action of a dialog), link (text only), danger (destructive, framed in the danger colour), title (a heading that is a button, in the type of its heading; its content may wrap).
 
 #### Preview
 

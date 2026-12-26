@@ -99,8 +99,11 @@ test.describe('typed text stays', () => {
       await page.setViewportSize(size);
       await expect(app.edit.title()).toHaveValue('Typed before the window turned');
       const width = page.getByRole('button', { name: /^(Expand|Collapse)$/ });
-      await width.click();
-      await width.click();
+      // Only the docked sheet of a desk changes its width; the edge sheet of a narrower window has no Expand.
+      if (size.width >= SIZES.desktop.width) {
+        await width.click();
+        await width.click();
+      } else await expect(width).toHaveCount(0);
       await expect(app.edit.title()).toHaveValue('Typed before the window turned');
       await expect(question(page)).toBeHidden();
     }

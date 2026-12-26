@@ -19,16 +19,14 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     stop = undefined;
   };
   // Loaded before it takes the place: what says that it failed stays on screen until the part is there.
-  const again = () =>
-    load().then(
-      (Loaded) => {
-        unwatch();
-        failed = false;
-        Part = Loaded;
-        swaps.forEach((swap) => swap());
-      },
-      (error: unknown) => console.error(error)
-    );
+  const place = () =>
+    load().then((Loaded) => {
+      unwatch();
+      failed = false;
+      Part = Loaded;
+      swaps.forEach((swap) => swap());
+    });
+  const again = () => place().catch((error: unknown) => console.error(error));
   const make = (): ComponentType<P> =>
     lazy(() =>
       load().then(
@@ -51,6 +49,11 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     return () => void swaps.delete(swap);
   };
   const LazyPart = (props: P) => createElement(useSyncExternalStore(subscribe, () => Part) as ComponentType<P>, props);
+  /**
+   * Loads the code and puts the part in place: its first mount then draws at once, without a fallback. A failure is the caller's.
+   * Not named `preload`: the router calls that on a route component and takes its failure for a broken page.
+   */
+  LazyPart.place = place;
   /** After a failure the next mount loads anew (`React.lazy` would keep the failure); `true` when there was one. */
   LazyPart.retry = () => {
     if (!failed) return false;

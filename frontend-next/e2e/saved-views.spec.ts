@@ -718,7 +718,7 @@ test.describe('title menu', () => {
       // A short name is one line: the button does not squeeze its own text.
       const text = titleButton(page).locator('[data-view-name]');
       expect(await height(text)).toBeLessThan(40);
-      await text.hover({ trial: false });
+      await text.hover();
       await expect(text).toHaveAttribute('title', '');
       await expect(line(page)).toHaveCount(2 + views_.length);
       for (const [i, button_] of [name, ...views_, 'New item'].entries()) await expect(line(page).nth(i)).toHaveAccessibleName(button_);
@@ -802,6 +802,15 @@ test.describe('title menu', () => {
       await expect(page.getByRole('grid', { name: 'Items' }).locator(':focus')).toHaveCount(1);
     });
   }
+
+  test('after "Discard changes" on the Board the focus is on a card', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [{ id: 'board', name: 'Board', query: 'view=board' }]);
+    await app.goto('/items?view=board&q=Sv&saved=board');
+    await expect(changed(page)).toBeVisible();
+    await pick(page, 'Discard changes');
+    await expect(changed(page)).toBeHidden();
+    await expect(page.locator('[data-board] [data-board-target]:focus')).toHaveCount(1);
+  });
 
   test('the title stays until the name box is there, and stays when its code does not arrive', async ({ page, lif, app }) => {
     writeViews(lif.lifPath, [DOING]);

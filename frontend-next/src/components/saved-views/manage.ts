@@ -7,6 +7,7 @@ import { connection } from '@/lib/client';
 import { focusLost } from '@/lib/focus-back';
 import { nameProblem, newViewId } from '@/lib/saved-view-write';
 import { placed, queryOf, type SavedView } from '@/lib/saved-views';
+import { focusList as focusShown } from '@/lib/use-return-focus';
 import { readPage, withPage } from '@/lib/view-url';
 import { currentState, currentViews, publish, say } from './store';
 import { OFF, refusal, writeViews } from './write';
@@ -20,11 +21,14 @@ export const focusEntry = (id: string, control: 'a' | 'button') =>
 /** Puts the focus on the title button, once it is drawn. */
 export const focusTitle = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('main [data-opener]')?.focus());
 
-/** After a save or Discard the focus is on the list again: the row with the cursor, else the search, else the title. */
+/** After a save or Discard the focus is on the list again: the row or card with the cursor, else the search, else the title. */
 export const focusList = () =>
-  requestAnimationFrame(() =>
-    (document.querySelector<HTMLElement>('main :is([role=grid], [role=treegrid]) [tabindex="0"]') ?? document.querySelector<HTMLElement>('main button[aria-label="Search this list"]') ?? document.querySelector<HTMLElement>('main [data-opener]'))?.focus()
-  );
+  requestAnimationFrame(() => {
+    // The Roadmap is a tree, which the shared helper does not know; it knows the table, the Board and the Waves.
+    const row = document.querySelector<HTMLElement>('main [role=treegrid] [tabindex="0"]');
+    if (row) row.focus();
+    else if (!focusShown(null)) document.querySelector<HTMLElement>('main [data-opener]')?.focus();
+  });
 
 /** Gives `view` a new name; `at` is its place when the box opened. Resolves to why the name is refused, or to nothing once it is saved. */
 export async function renameView(view: SavedView, name: string, at?: number): Promise<string | undefined> {

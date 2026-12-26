@@ -65,7 +65,7 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	}
 
 	if err := watcher.Add(itemsDir); err != nil {
-		watcher.Close()
+		closeWatcher(watcher)
 		c.mu.Lock()
 		delete(c.worktreeWatchers, worktreePath)
 		c.mu.Unlock()
@@ -353,7 +353,7 @@ func (c *Core) UnwatchAllWorktrees() {
 
 // worktreeWatchLoop processes filesystem events from a worktree with debouncing.
 func (c *Core) worktreeWatchLoop(wt *worktreeWatcher, watcher *fsnotify.Watcher) {
-	defer watcher.Close()
+	defer closeWatcher(watcher)
 
 	var debounceTimer *time.Timer
 	var pendingMu sync.Mutex

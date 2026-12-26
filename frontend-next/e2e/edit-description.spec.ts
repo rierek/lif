@@ -408,3 +408,18 @@ test('with the keyboard up the slash list stays above it, and Enter picks no ent
   await page.keyboard.press('Enter');
   await expect.poll(() => editorText(app)).toMatch(/line 39\n\/\n$/);
 });
+
+test('a pan that takes the whole keyboard inset still keeps the slash list out of what is panned off', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  // Low, so that a list over the caret would reach into the top that is panned off.
+  await page.setViewportSize({ width: SIZES.phone.width, height: 450 });
+  await openItem(lif, app, 'Panned all the way', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, '\n');
+  // No higher than the pan: the foot of the window stays free.
+  const seen = await keyboard(150);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard-inset'))).toBe('0px');
+  await page.keyboard.type('/');
+  await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toBeVisible();
+  await expect.poll(async () => (await page.locator('.cm-tooltip-autocomplete').boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+});

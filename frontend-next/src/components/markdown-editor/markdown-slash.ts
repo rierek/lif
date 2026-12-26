@@ -412,7 +412,8 @@ function visibleSpace(view: EditorView) {
   const space = { top: 0, left: 0, bottom: root.clientHeight, right: root.clientWidth }
   // The height the keyboard covers, set on <html> by the page (`lib/keyboard-inset`).
   const inset = parseFloat(root.style.getPropertyValue("--keyboard-inset"))
-  if (!inset) return space
+  // 0 is a keyboard too: a pan that takes the whole of it leaves nothing covered at the foot, but the top is off the screen.
+  if (Number.isNaN(inset)) return space
   space.top = window.visualViewport?.offsetTop ?? 0
   space.bottom -= inset
   for (let box = view.dom.parentElement; box; box = box.parentElement) {

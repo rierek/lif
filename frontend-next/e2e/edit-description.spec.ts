@@ -308,6 +308,15 @@ test('a remote image waits for its button, in the editor as in the read view', a
   await expect.poll(() => asked.length).toBeGreaterThan(0);
 });
 
+test('"Copy code" stands above the code, not on it', async ({ page, lif, app }) => {
+  await openItem(lif, app, 'Holds code', { body: `\`\`\`\n${'a long line of code '.repeat(6)}\n\`\`\`` });
+  const button = app.items.drawer().getByRole('button', { name: 'Copy code' });
+  const code = app.items.drawer().locator('pre code');
+  await expect(button).toBeVisible();
+  const [above, below] = [(await button.boundingBox())!, (await code.boundingBox())!];
+  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+});
+
 test('with the on-screen keyboard up, Save, the line of the caret and the button of a dialog stay above it', async ({ page, lif, app }) => {
   // iOS and Android shrink the visual viewport only: the test says how high it is.
   await page.addInitScript(() => {

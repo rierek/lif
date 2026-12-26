@@ -903,7 +903,8 @@ function block(node: SyntaxNode, ctx: Context, tight: boolean): ReactNode {
       }
       return (
         <div key={node.from} className="relative">
-          <pre tabIndex={0} className={markdownClasses.codeBlock}>
+          {/* The room above the first line is the button's, so it never covers code. */}
+          <pre tabIndex={0} className={cn(markdownClasses.codeBlock, "pt-10")}>
             <code className={language ? `language-${language}` : undefined}>{code}</code>
           </pre>
           <CopyCodeButton code={code} labels={ctx.labels} />

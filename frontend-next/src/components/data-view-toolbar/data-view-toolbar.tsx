@@ -254,6 +254,14 @@ export function DataViewToolbar<T>({
     </span>
   )
 
+  const slots = groups?.filter((group) => group) ?? []
+  const divided = (group: ReactNode, i: number) => (
+    <Fragment key={i}>
+      <Divider />
+      {group}
+    </Fragment>
+  )
+
   return (
     <div ref={root} className={cn("@container relative z-20 flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
       <div className="relative has-data-[slot=row-cover]:*:first:invisible">
@@ -282,12 +290,9 @@ export function DataViewToolbar<T>({
           {menu}
         </div>
         {extra}
-        {groups?.filter((group) => group).map((group, i) => (
-            <Fragment key={i}>
-              <Divider />
-              {group}
-            </Fragment>
-          ))}
+        {slots.slice(0, -2).map(divided)}
+        {/* The last two wrap together: Help never stands alone on a line. */}
+        {slots.length > 0 && <div className="flex items-center gap-x-2 max-[28rem]:gap-x-1">{slots.slice(-2).map(divided)}</div>}
         {after}
       </div>
       {cover}
@@ -398,7 +403,7 @@ function CompactSearch({ value, onChange, labels, end }: { value: string; onChan
             if (value !== "") onChange("")
             else close()
           }}
-          className="min-h-(--control-height) w-40 min-w-0 bg-transparent pr-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-none @max-md:flex-1"
+          className="min-h-(--control-height) w-40 min-w-0 @max-3xl:w-24 bg-transparent pr-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-none @max-md:flex-1"
         />
       )}
       {open && end}

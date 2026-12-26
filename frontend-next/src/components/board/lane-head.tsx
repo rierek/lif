@@ -72,8 +72,8 @@ export const LaneHead = memo(function LaneHead({ heading: { label, item, priorit
           {total ? <ProgressBar done={done!} total={total} label={`${label}: ${done} of ${total} done`} /> : null}
         </span>
         {/* Its width is there before the numbers, so the menu does not move when they come. */}
-        {/* Narrow, the room of seven figures (`110/220`): a late fraction does not push the menu. */}
-        <span className={cn('flex shrink-0', narrow ? 'min-w-12 justify-end' : 'w-20')}>
+        {/* Narrow, the room of five figures: a late fraction does not push the menu. More would cut the title of the lane. */}
+        <span className={cn('flex shrink-0', narrow ? 'min-w-10 justify-end' : 'w-20')}>
           <Text variant="meta" nowrap>
             {total === 0 ? '–' : total !== undefined && `${done}/${total}${narrow ? '' : ' done'}`}
           </Text>

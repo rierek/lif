@@ -424,9 +424,9 @@ test('on a phone a message at the bottom leaves the end of a column in reach', a
   await strip.getByRole('button', { name: 'completed 30' }).click();
   await page.locator('[data-board-item][aria-posinset="1"] [data-board-target]').focus();
   await page.keyboard.press('Control+k');
-  await page.getByRole('option', { name: /^Set priority/ }).click();
-  await page.getByRole('option', { name: /^high/ }).click();
-  await expect(page.locator('#messages').getByRole('button', { name: 'Undo' })).toBeVisible();
+  // The tallest message: a long title, and two ways below it.
+  await page.getByRole('option', { name: /^Archive$/ }).click();
+  await expect(page.locator('#messages').getByRole('button', { name: 'Open archive' })).toBeVisible();
   // Asked of the page, not of a trial press: that one would scroll the button clear by itself. Every corner of its box counts.
   for (const name of [/^Show all in the list/, /^Archive all/]) {
     await expect
@@ -439,5 +439,27 @@ test('on a phone a message at the bottom leaves the end of a column in reach', a
         });
       }, { message: String(name) })
       .toBe(true);
+  }
+});
+
+test('on a phone the menu of the shown status is in reach on the first load, also with counts of three figures', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone only');
+  writeFiles(lif, ['draft', 'todo', 'in-progress'].flatMap((status) => Array.from({ length: 101 }, (_, i) => ({ slug: `${status}-${i}`, title: `Card ${i}`, status }))));
+  await lif.waitCount(303);
+  for (const width of [360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await app.goto('/items?view=board');
+    await expect(page.getByRole('button', { name: 'More statuses' })).toBeVisible();
+    // How many of its pixels across take a press.
+    await expect
+      .poll(
+        () =>
+          page.locator('[data-column-head="in-progress"]').evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            return Array.from({ length: Math.floor(box.width) }, (_, x) => button.contains(document.elementFromPoint(box.left + x + 0.5, box.top + box.height / 2))).filter(Boolean).length;
+          }),
+        { message: `${width}` }
+      )
+      .toBeGreaterThanOrEqual(44);
   }
 });

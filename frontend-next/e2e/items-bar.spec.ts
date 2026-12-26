@@ -86,3 +86,25 @@ test.describe('the bar and the table', () => {
     await expect(page.getByRole('columnheader', { name: 'Priority' })).toBeHidden();
   });
 });
+
+test('with the search open the bar stays in one row beside a docked sidebar, and Help never stands alone', async ({ page, lif }, info) => {
+  test.skip(info.project.name !== 'desk', 'On a phone the open search takes a row of its own.');
+  await lif.create('Alpha', { status: 'todo' });
+  for (const width of [820, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const path of ['items?q=Alpha', 'items?view=roadmap&q=Alpha', 'items?view=waves&q=Alpha', 'archive?q=Alpha', 'items?view=board&q=Alpha']) {
+      await page.goto(`${lif.baseURL}/${path}`);
+      const bar = page.locator('[data-slot="data-view-toolbar"]');
+      const middle = async (name: string | RegExp) => {
+        const box = (await bar.getByRole('button', { name }).first().boundingBox())!;
+        return box.y + box.height / 2;
+      };
+      await expect(bar.getByRole('searchbox')).toBeVisible();
+      const help = await middle(/^Help/);
+      // The view button of the Archive is "Columns". The Board has a button more: there "Group by" wraps along with Help.
+      const beside = await middle(path.startsWith('archive') ? /^Columns/ : path.includes('board') ? /^Group/ : /^View:/);
+      expect(Math.abs(help - beside), `${width} ${path}`).toBeLessThan(6);
+      if (!path.includes('board')) expect(Math.abs(help - (await middle('Filter'))), `${width} ${path}`).toBeLessThan(6);
+    }
+  }
+});

@@ -48,7 +48,8 @@ test.describe('the drawer while the server is away', () => {
     await expect(retry).toBeFocused();
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => document.getElementById('root')!.contains(document.activeElement))).toBe(false);
+      // Messages and notices stay in reach, they stand over the sheet: a part that failed with the server says so there.
+      expect(await page.evaluate(() => document.getElementById('root')!.contains(document.activeElement) && !document.activeElement!.closest('#messages, #notices'))).toBe(false);
     }
     await retry.focus();
     await page.keyboard.press('Escape');

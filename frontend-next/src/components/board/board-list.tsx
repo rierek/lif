@@ -111,13 +111,16 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const at = Math.max(0, columns.findIndex((column) => column.status.name === picked));
   const status = columns[at]?.status.name ?? '';
   const [strip, setStrip] = useState<HTMLDivElement | null>(null);
+  // Whether statuses of the strip lie outside to the right, and whether they ever did.
+  const [stripGoesOn, setStripGoesOn] = useState(false);
+  const [wentOn, setWentOn] = useState(false);
+  if (stripGoesOn && !wentOn) setWentOn(true);
   useLayoutEffect(() => {
     const pressed = strip?.querySelector('[aria-pressed="true"]');
     // The status first, then its menu beside it.
     for (const part of [pressed, pressed?.nextElementSibling]) part?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [strip, status]);
-  // Whether statuses of the strip lie outside to the right.
-  const [stripGoesOn, setStripGoesOn] = useState(false);
+    // Once more when "More statuses" comes up: it takes its room from the strip. Not later, which would pull a scrolled strip back.
+  }, [strip, status, wentOn]);
   const readStrip = () => setStripGoesOn(!!strip && strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 1);
   useLayoutEffect(readStrip);
   // Back to a board that was left: the same status at the same place.

@@ -62,12 +62,12 @@ export const stateLaneFolded: Story = {
   }
 };
 
-/** Narrow, beside a drawer: the numbers come later than the head, up to seven figures of them, and the menu stays where it is. */
+/** Narrow, beside a drawer: the numbers come later than the head, up to five figures of them, and the menu stays where it is. */
 export const stateNumbersLate: Story = {
   render: (args) => (
     <div className="w-100">
       <LaneHead {...args} width={400} heading={{ ...args.heading, done: undefined, total: undefined }} />
-      <LaneHead {...args} width={400} heading={{ ...args.heading, done: 110, total: 220 }} />
+      <LaneHead {...args} width={400} heading={{ ...args.heading, done: 12, total: 25 }} />
     </div>
   ),
   play: async ({ canvasElement }) => {

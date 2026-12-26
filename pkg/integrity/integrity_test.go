@@ -250,6 +250,15 @@ func TestFindingsCarryFieldAndValue(t *testing.T) {
 	}
 }
 
+// A skipped verification is about the repository, so it names no config file.
+func TestSkippedCommitVerificationNamesNoFile(t *testing.T) {
+	cfg := load(t, "lif:\n    require_fields_on:\n        completed: [commit]\n")
+	core := store(t, cfg, map[string]string{"c--c.md": "---\ntitle: C\nstatus: completed\ntype: task\ncommit: deadbeef\n---\n"})
+	if f := found(t, Check(core, cfg, t.TempDir()), CommitUnverified); f.File != "" {
+		t.Errorf("file = %q, want none", f.File)
+	}
+}
+
 // via is the path in order, which the sorted itemIds do not give, and items
 // names what is archived too.
 func TestCycleAndRedundantEdgeInPathOrder(t *testing.T) {

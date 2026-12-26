@@ -37,7 +37,8 @@ export function GroupLabel({ children, count, expanded, ...data }: GroupLabelPro
           size="small"
           aria-expanded={expanded}
           tabIndex={-1}
-          className="-my-1 -ml-2 gap-1 aria-expanded:[&_svg]:rotate-90"
+          // Only the chevron (the button's own icon) turns, not a glyph in the name. No ground of its own: the row highlights.
+          className="-my-1 -ml-2 gap-1 hover:bg-transparent hover:text-text-muted aria-expanded:[&>svg]:rotate-90"
         >
           {label}
         </Button>

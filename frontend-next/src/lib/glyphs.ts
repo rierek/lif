@@ -26,7 +26,10 @@ export const STATUS_GLYPHS = {
   ]),
   empty: status('empty', [['circle', { cx: 8, cy: 8, r: 6, ...line, key: 'ring' }]]),
   dashed: status('dashed', [['circle', { cx: 8, cy: 8, r: 6, strokeDasharray: '2.4 2.4', ...line, key: 'ring' }]]),
-  dot: status('dot', [['circle', { cx: 8, cy: 8, r: 3, ...fill, key: 'dot' }]]),
+  'three-quarter': status('three-quarter', [
+    ['circle', { cx: 8, cy: 8, r: 6, ...line, key: 'ring' }],
+    ['path', { d: 'M8 4a4 4 0 1 1-4 4h4z', ...fill, key: 'three-quarter' }]
+  ]),
   ring: status('ring', [['circle', { cx: 8, cy: 8, r: 5.25, strokeWidth: 3, key: 'ring' }]]),
   check: status('check', [
     ['circle', { cx: 8, cy: 8, r: 6.5, ...fill, key: 'disc' }],
@@ -39,11 +42,11 @@ export const STATUS_GLYPHS = {
 } satisfies Record<string, LucideIcon>;
 
 // The shape ladder of the statuses that are not archived, in config order. The last shape repeats for more statuses.
-const LADDER = [STATUS_GLYPHS.half, STATUS_GLYPHS.empty, STATUS_GLYPHS.dashed, STATUS_GLYPHS.dot, STATUS_GLYPHS.ring];
+const LADDER = [STATUS_GLYPHS.half, STATUS_GLYPHS.empty, STATUS_GLYPHS.dashed, STATUS_GLYPHS['three-quarter'], STATUS_GLYPHS.ring];
 
 /**
  * The shape of a status from traits, never from names: the first archive status is a check, further archive statuses
- * a cross, the others follow the config order along the ladder half, empty, dashed, dot, ring; an unknown status is empty.
+ * a cross, the others follow the config order along the ladder half, empty, dashed, three-quarter, ring; an unknown status is empty.
  */
 // ponytail: custom workflows get unambiguous but arbitrary shapes, and the fifth status on repeats the ring.
 // Upgrade path: a `glyph` config field per status (sibling of beans-q9j0).

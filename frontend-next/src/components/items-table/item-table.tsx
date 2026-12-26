@@ -1,4 +1,7 @@
 import { CircleDot } from 'lucide-react';
+import { isFiltered } from '@/components/find/facet-state';
+import { focusLost } from '@/lib/focus-back';
+import { focusMain } from '@/lib/use-return-focus';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import type { Column, RowAction } from '@/components/data-table/data-table-model';
@@ -71,6 +74,10 @@ export interface TableHeads {
   /** The order of the columns as the view holds it; empty: the default order. */
   order: readonly string[];
   onOrder: (order: readonly string[]) => void;
+  /** "Search titles…" in the menu of the Title head: the search field takes the focus and looks in titles alone (`false`: it could not). */
+  onSearchTitles?: () => boolean;
+  /** Why "Search titles…" is off (the bulk bar lies over the search field). */
+  searchTitlesOff?: string;
 }
 
 /**
@@ -151,8 +158,10 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   };
   const columnFilter = (id: string) =>
     heads.filter.columns.some((column) => column.id === id && column.facet) ? { ...heads.filter, id, state, onChange: onStateChange } : undefined;
+  const columnActions = (id: string) => (id === 'title' && heads.onSearchTitles ? [{ label: 'Search titles…', off: heads.searchTitlesOff, focus: heads.onSearchTitles }] : undefined);
 
   const sections = state.sort.length === 0 && !filtered;
+  const [headOpen, setHeadOpen] = useState(false);
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
@@ -210,6 +219,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
           ) : undefined
         }
         columnFilter={columnFilter}
+        columnActions={columnActions}
         onMoveColumn={moveColumnBy}
         viewState={state}
         onViewStateChange={onStateChange}
@@ -239,7 +249,16 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : `Select all ${line.status.name}`)}
         checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
         checkVisibility="when-needed"
-        empty={empty}
+        // A cleared filter leaves no rows until the server has answered: the head also stays while its menu is open, with nothing
+        // below it while there is no search or filter to report on.
+        empty={headOpen && !isFiltered(state) ? null : empty}
+        keepHead={headOpen || Object.keys(state.facets).length > 0}
+        onHeadMenuChange={(open) => {
+          setHeadOpen(open);
+          // The table gives way once the menu has closed over no rows: the focus goes to what stands in its place.
+          // An entry that moved the focus itself ("Search titles…") keeps it: only a lost focus moves.
+          if (!open && rows.length === 0 && Object.keys(state.facets).length === 0) requestAnimationFrame(() => focusLost() && focusMain());
+        }}
       />
     </Stack>
   );

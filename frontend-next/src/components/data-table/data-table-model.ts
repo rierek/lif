@@ -22,6 +22,8 @@ export interface Column<T> {
   headGlyph?: ReactNode
   /** Hidden in the initial view; see `initialView`. */
   hidden?: boolean
+  /** Never offered for hiding: its head menu has no "Hide column" (the title, without which a row has no name). */
+  keep?: boolean
   /** The cell content; without it the value is the text. */
   cell?: (row: T) => ReactNode
   /** The glyph of the column's row in a filter menu. */

@@ -40,16 +40,20 @@ flowchart LR
   DropdownMenu -->|"label=Filter"| ColumnMenuPopup
   FindingRow["FindingRow (Molecule)"]
   DropdownMenu --> FindingRow
-  GroupMenu["GroupMenu (Molecule)"]
-  DropdownMenu --> GroupMenu
+  GroupMenuPopup["GroupMenuPopup (Molecule)"]
+  DropdownMenu --> GroupMenuPopup
   ItemMenu["ItemMenu (Molecule)"]
   DropdownMenu --> ItemMenu
   SavedViewMenuItems["SavedViewMenuItems (Molecule)"]
   DropdownMenu --> SavedViewMenuItems
+  SearchPlacesPopup["SearchPlacesPopup (Molecule)"]
+  DropdownMenu -->|"label=Search in"| SearchPlacesPopup
   ValueMenu["ValueMenu (Molecule)"]
   DropdownMenu --> ValueMenu
   ViewMenuPopup["ViewMenuPopup (Molecule)"]
   DropdownMenu -->|"label=Columns"| ViewMenuPopup
+  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]
+  DropdownMenu --> ViewTitleMenuItems
   classDef self stroke-width:3px
 ```
 

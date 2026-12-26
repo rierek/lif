@@ -1,8 +1,9 @@
 import { Check, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ItemActions } from '@/components/item/item-menu';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { isFiltered } from '@/components/find/facet-state';
+import { focusMain } from '@/lib/use-return-focus';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
 import { ItemRoadmap } from '@/components/roadmap/item-roadmap';
@@ -139,7 +140,9 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
   const archivedFilter = useMemo(() => (noLines ? { type: [names.line] } : undefined), [noLines, names.line]);
   const archived = useItemSearch(archivedFilter, fetchEveryItemId);
   const asked = archived.key === searchKey(archivedFilter);
-  const notice = rows.length > 0 ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
+  const [headOpen, setHeadOpen] = useState(false);
+  // While a head menu is open the head stays: a cleared filter must not turn into the "done" note before its rows are there.
+  const notice = rows.length > 0 || (headOpen && !filtering && model.rows.length > 0) ? null : model.rows.length === 0 ? 'project' : hideDone && !filtering ? 'done' : 'matches';
 
   return (
     <>
@@ -182,24 +185,32 @@ export default function RoadmapView({ state, onChange: change, found, settings, 
             </Button>
           }
         />
-      ) : notice === 'matches' ? (
-        <FoundNothing state={state} total={count.total} onChange={change} />
       ) : (
-        <ItemRoadmap
-          state={state}
-          onChange={change}
-          filter={filter}
-          onHideProgress={() => setSettings({ progress: false })}
-          rows={rows}
-          progress={progress}
-          figures={figures}
-          selected={itemId}
-          locked={filtering}
-          onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
-          onOpenItem={onOpen}
-          menu={menu}
-          onEscape={escape}
-        />
+        <>
+          {/* With a filter the head row stays when nothing matches: a filter set in a column head can be undone there. */}
+          {(notice === null || headOpen || Object.keys(state.facets).length > 0) && (
+            <ItemRoadmap
+              onHeadMenuChange={(open) => {
+                setHeadOpen(open);
+                if (!open && rows.length === 0 && Object.keys(state.facets).length === 0) focusMain();
+              }}
+              state={state}
+              onChange={change}
+              filter={filter}
+              onHideProgress={() => setSettings({ progress: false })}
+              rows={rows}
+              progress={progress}
+              figures={figures}
+              selected={itemId}
+              locked={filtering}
+              onToggle={(row: RoadmapRow, open: boolean) => folds.setOpen(row.key, open)}
+              onOpenItem={onOpen}
+              menu={menu}
+              onEscape={escape}
+            />
+          )}
+          {notice === 'matches' && <FoundNothing state={state} total={count.total} onChange={change} />}
+        </>
       )}
     </>
   );

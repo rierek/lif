@@ -200,7 +200,11 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       onOpen={onOpen}
       onShowAll={onShowAll}
       onMoveColumn={moveStatus}
-      onHideColumn={(status) => onSettings({ hiddenColumns: [...hiddenColumns, status] })}
+      onHideColumn={(status) => {
+        onSettings({ hiddenColumns: [...hiddenColumns, status] });
+        // The column held every card the board shows: the board gives way to a note, and the page takes the focus.
+        if (board.rows.every((row) => row.status === status)) focusMain();
+      }}
       onEscape={escape}
     />
     {cards.said && (

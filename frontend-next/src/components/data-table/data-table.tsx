@@ -11,7 +11,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
-import { ColumnMenu, headName, SortArrow } from "@/components/column-menu/column-menu"
+import { ColumnMenu, HeadMark, headName } from "@/components/column-menu/column-menu"
 import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/column-menu-popup"
 import type { MenuHeading } from "./data-table-menus"
 import { useColumnHeads } from "@/components/column-menu/use-column-heads"
@@ -100,6 +100,8 @@ export interface DataTableProps<T> {
   checkable?: (row: T) => boolean
   /** lif: the "Filter" of a column head, from the host's fields; without it the head has none. */
   columnFilter?: (id: string) => ColumnFilter | undefined
+  /** lif (beans-6j62): entries of its own in the menu of a column. */
+  columnActions?: (id: string) => ColumnEntries["actions"]
   /** lif: "Move left" (-1) and "Move right" (1) of a column head: the host orders `columns`. Without it there is no move. */
   onMoveColumn?: (id: string, step: 1 | -1) => void
   /** The accessible name of a row's checkbox (default: the row key). */
@@ -129,6 +131,10 @@ export interface DataTableProps<T> {
   state?: "loading" | "error" | "ready"
   /** The content when `rows` is empty, with the first step. It replaces the toolbar and the table. */
   empty: ReactNode
+  /** While `rows` is empty the head row stays and `empty` follows the table: a filter set in a column head can be undone there. */
+  keepHead?: boolean
+  /** Told when the menu of a column head opens and when it closes: a host keeps the head while one is open (`keepHead`). */
+  onHeadMenuChange?: (open: boolean) => void
   labels?: Partial<DataTableLabels>
   className?: string
   /**
@@ -212,17 +218,21 @@ function HeaderMenu<T>({
   column,
   sort,
   filter,
+  actions,
   move,
   hide,
   labels,
   onView,
   view,
+  onOpenChange,
 }: {
+  onOpenChange: ((open: boolean) => void) | undefined
   column: Column<T>
   sort: { rank: number | null; desc: boolean | null }
   filter: ColumnFilter | undefined
+  actions: ColumnEntries["actions"]
   move: ColumnEntries["move"]
-  hide: NonNullable<ColumnEntries["hide"]>
+  hide: ColumnEntries["hide"]
   labels: DataTableLabels
   view: TableView
   onView: (view: TableView) => void
@@ -239,18 +249,12 @@ function HeaderMenu<T>({
       chevron={!glyph}
       filtered={!glyph && filtered}
       sorted={glyph ? null : sorted}
-      entries={() => ({ sort: { view, id: column.id, onView }, filter, move, hide })}
-      className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-full justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
+      entries={() => ({ actions, sort: { view, id: column.id, onView }, filter, move, hide })}
+      onOpenChange={onOpenChange}
+      className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-[calc(100%+0.75rem)] justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
     >
       {glyph ? (
-        <>
-          <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
-            {sorted ? <SortArrow desc={sorted.desc} /> : column.headGlyph}
-            {/* Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column. */}
-            {filtered && <span data-filtered className="absolute -top-0.5 -right-1 size-1.5 shrink-0 rounded-full bg-brand" />}
-          </span>
-          {sorted && sorted.rank !== null && <span aria-hidden data-rank={sorted.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
-        </>
+        <HeadMark glyph={column.headGlyph} filtered={filtered} sorted={sorted} />
       ) : (
         <span className="truncate">{column.title}</span>
       )}
@@ -502,6 +506,8 @@ export function DataTable<T>({
   toolbarRow = true,
   state = "ready",
   empty,
+  keepHead = false,
+  onHeadMenuChange,
   labels: custom,
   className,
   virtual,
@@ -512,6 +518,7 @@ export function DataTable<T>({
   onCheckedChange,
   checkable,
   columnFilter,
+  columnActions,
   onMoveColumn,
   checkLabel,
   rowLabel,
@@ -556,8 +563,9 @@ export function DataTable<T>({
     headRef,
     columnIds,
     (id) => columns.find((column) => column.id === id)!.title,
-    (id, step) => onMoveColumn?.(id, step),
-    (id) => onViewChange(withHidden(view, id, true)),
+    onMoveColumn,
+    // A host with a filter of its own (`columnFilter`) shows it outside the column, so hiding the column keeps it.
+    (id) => onViewChange(columnFilter ? { ...view, hidden: [...view.hidden, id] } : withHidden(view, id, true)),
   )
   // The sticky header sits above the first row inside the scroll area: the virtual list starts below it. Only a virtual table measures it.
   const [headHeight, setHeadHeight] = useState(0)
@@ -713,7 +721,7 @@ export function DataTable<T>({
       </div>
     )
   }
-  if (rows.length === 0) return <div className={className}>{empty}</div>
+  if (rows.length === 0 && !keepHead) return <div className={className}>{empty}</div>
 
   const stopKey = [focusKey, selected].find((k) => k != null && sorted.some((r) => r.id === k)) ?? sorted[0]?.id
   // A virtual table may hold its tab stop outside the window: the first row in view then takes it, so Tab still reaches the rows
@@ -752,7 +760,7 @@ export function DataTable<T>({
         </div>
       </div>
       )}
-      {matched.length === 0 ? (
+      {matched.length === 0 && rows.length > 0 ? (
         <div className="grid justify-items-start gap-2 rounded-md border border-border px-4 py-6 text-sm text-text">
           {labels.noResults}
           <button type="button" onClick={reset} className={BUTTON}>
@@ -806,11 +814,13 @@ export function DataTable<T>({
                         column={column}
                         sort={{ desc, rank: at >= 0 && view.sort.length > 1 ? at + 1 : null }}
                         filter={columnFilter?.(column.id)}
+                        actions={columnActions?.(column.id)}
                         move={onMoveColumn && { left: shownAt > 0 ? () => heads.move(column.id, -1) : undefined, right: shownAt < columnIds.length - 1 ? () => heads.move(column.id, 1) : undefined }}
-                        hide={{ run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
+                        hide={column.keep ? undefined : { run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
                         labels={labels}
                         view={view}
                         onView={onViewChange}
+                        onOpenChange={onHeadMenuChange}
                       />
                     </th>
                   )
@@ -865,6 +875,7 @@ export function DataTable<T>({
           </table>
         </div>
       )}
+      {rows.length === 0 && empty}
     </div>
   )
 }

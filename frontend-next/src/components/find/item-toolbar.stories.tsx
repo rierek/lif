@@ -84,6 +84,33 @@ const SCOPES = [
   { value: 'demo-e002', label: 'Items page' }
 ];
 
+/** A search in the usual places: the field says them behind the text. */
+const searching = (searchIn: DataViewState['searchIn']): DataViewState => ({ ...EMPTY_STATE, search: 'search', searchIn });
+const placesSay = (words: string): Story['play'] => async ({ canvasElement }) => {
+  await expect(within(canvasElement).getByRole('button', { name: words })).toBeVisible();
+};
+
+export const varSearchUsual: Story = { args: { start: searching([]) }, play: placesSay('Search in title, description') };
+
+export const varSearchTitle: Story = { args: { start: searching(['title']) }, play: placesSay('Search in title') };
+
+export const varSearchDescription: Story = { args: { start: searching(['body']) }, play: placesSay('Search in description') };
+
+export const varSearchFields: Story = { args: { start: searching(['meta']) }, play: placesSay('Search in fields') };
+
+export const varSearchEverywhere: Story = { args: { start: searching(['title', 'body', 'meta']) }, play: placesSay('Search everywhere') };
+
+/** At 390 px the open field takes the whole row. */
+export const varSearchPhone: Story = {
+  args: { start: searching(['title']) },
+  globals: { viewport: { value: 'phone' } },
+  play: async ({ canvasElement }) => {
+    const bar = canvasElement.querySelector('[data-slot=data-view-toolbar]')!.getBoundingClientRect();
+    const field = canvasElement.querySelector('[data-slot=search]')!.getBoundingClientRect();
+    await expect(field.width).toBeGreaterThan(bar.width - 2);
+  }
+};
+
 /** A filter, a scope and Ready are set: the chips stand below the bar, Ready is pressed, the Filter button counts the filter and the scope. */
 export const stateFiltered: Story = {
   args: { start: FILTERED, scopeLabel: 'Items page', scopes: SCOPES },

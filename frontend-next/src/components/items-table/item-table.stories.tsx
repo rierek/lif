@@ -128,11 +128,11 @@ export const varMovedTitle: Story = {
   }
 };
 
-/** Title hidden: the group heads still name their status, across the row. */
+/** Title hidden by an address or a view saved before it always showed: the group heads still name their status, across the row. */
 export const varHiddenTitle: Story = {
+  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'title'] }} onStateChange={fn()} heads={{ filter, order: [], onOrder: fn() }} />,
   play: async ({ canvasElement }) => {
     await headOf(canvasElement);
-    await pick(canvasElement, /^Title, column menu/, 'Hide column');
     await expect(titles(canvasElement)).not.toContain('title');
     await expect((await headOf(canvasElement)).closest('td')).toHaveAttribute('colspan', String(titles(canvasElement).length + 1));
   }

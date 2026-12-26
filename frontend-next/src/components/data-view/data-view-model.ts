@@ -1,4 +1,5 @@
 import type { Column, TableView } from "@/components/data-table/data-table"
+import type { SearchPlace } from "@/lib/search-places"
 
 /** At most this many sort keys, as in the table. */
 export const MAX_SORT = 3
@@ -20,6 +21,8 @@ export interface FacetChoice {
 export interface DataViewState {
   mode: Mode
   search: string
+  /** lif (beans-6j62): where `search` looks, as `searchChoice` writes it; empty: the usual places. */
+  searchIn: SearchPlace[]
   /** Field (column) id to its choice. A field without an entry does not filter. An entry holds at least one value. */
   facets: Record<string, FacetChoice>
   /** Only rows that are ready to work on. The host applies it to `rows`; `DataView` only holds it. */
@@ -35,6 +38,7 @@ export interface DataViewState {
 export const EMPTY_STATE: DataViewState = {
   mode: "table",
   search: "",
+  searchIn: [],
   facets: {},
   ready: false,
   sort: [],

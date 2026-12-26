@@ -32,7 +32,11 @@ const close = async () => {
   await userEvent.keyboard('{Escape}');
   await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
 };
-const open = async (canvasElement: HTMLElement, name: string) => userEvent.click(within(canvasElement).getByRole('button', { name }));
+/** Opens the menu and waits for its popup, whose code loads with the first use. */
+const open = async (canvasElement: HTMLElement, name: string) => {
+  await userEvent.click(within(canvasElement).getByRole('button', { name }));
+  await screen.findByRole('menu', {}, { timeout: 10000 });
+};
 
 /** Not grouped: "Group: None", the values of "Group by" and no lanes. */
 export const Default: Story = {
@@ -65,7 +69,7 @@ export const varLongName: Story = {
   }
 };
 
-/** On a phone the icon carries the name. */
+/** On a phone the icon carries the name; the chevron says it opens a menu. */
 export const varPhone: Story = {
   args: { phone: true },
   globals: { viewport: { value: 'phone' } },

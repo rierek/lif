@@ -37,7 +37,7 @@ export interface PopupProps {
   /** What the menu acts on, a line above the entries and then the menu's name; with `always` also on a plain press. */
   heading?: MenuHeading
   className?: string
-  /** The element that gets focus on close (Base UI `finalFocus`). By default the trigger. */
+  /** Where the focus goes when the menu closes; the trigger by default. `false`: an entry moves it itself. */
   finalFocus?: Menu.Popup.Props["finalFocus"]
   children: ReactNode
 }

@@ -1,4 +1,4 @@
-import { Archive, ArchiveX, Inbox, Rows3 } from 'lucide-react';
+import { Archive, ArchiveX, Ban, CircleDot, Inbox, Rows3 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { headName } from '@/components/column-menu/column-menu';
 import type { ColumnFilter } from '@/components/column-menu/column-menu-popup';
@@ -19,10 +19,10 @@ import { useWorkflow } from '@/lib/workflow';
 
 /** The columns that sort, and whether their values filter too. */
 const COLUMNS = [
-  { id: 'title', label: 'Title', width: 'fill', filters: false },
-  { id: 'id', label: 'Id', width: 'id', filters: false },
-  { id: 'status', label: 'Status', width: 'status', filters: true },
-  { id: 'blocked', label: 'Blocked', width: 'flag', filters: true }
+  { id: 'title', label: 'Title', width: 'fill', filters: false, glyph: undefined },
+  { id: 'id', label: 'ID', width: 'id', filters: false, glyph: undefined },
+  { id: 'status', label: 'Status', width: 'status', filters: true, glyph: CircleDot },
+  { id: 'blocked', label: 'Blocked', width: 'flag', filters: true, glyph: Ban }
 ] as const;
 
 type ItemRoadmapProps = {
@@ -52,6 +52,8 @@ type ItemRoadmapProps = {
   onHideProgress: () => void;
   /** The menu of an item row; a row without one has an empty menu cell. */
   menu?: (row: RoadmapRow) => ItemActions | undefined;
+  /** Told when the menu of a column head opens and when it closes: the page keeps the head while one is open. */
+  onHeadMenuChange?: (open: boolean) => void;
 };
 
 /**
@@ -59,7 +61,7 @@ type ItemRoadmapProps = {
  * columns (TreeGrid). One row holds the cursor and is the tab stop; the keys of `use-tree-keys.ts` move and fold it, Enter or a
  * click opens a leaf or folds a container.
  */
-export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress, menu }: ItemRoadmapProps) {
+export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggle, onOpenItem, onEscape, state, onChange, filter, onHideProgress, onHeadMenuChange, menu }: ItemRoadmapProps) {
   const workflow = useWorkflow();
   const colouredTypeIcons = useColouredTypeIcons();
   const [cursor, setCursor] = useState<string | null>(null);
@@ -105,22 +107,24 @@ export function ItemRoadmap({ rows, progress, figures, selected, locked, onToggl
     box,
     [...COLUMNS.map(({ id }) => id as string), ...(progress ? ['progress'] : [])],
     (id) => id,
-    () => {},
+    undefined,
     onHideProgress
   );
   const view = toTableView(state);
-  const head = ({ id, label, width, filters }: (typeof COLUMNS)[number]): TreeGridColumn => {
+  const head = ({ id, label, width, filters, glyph }: (typeof COLUMNS)[number]): TreeGridColumn => {
     const at = view.sort.findIndex((key) => key.id === id);
     const sorted = at < 0 ? null : { desc: view.sort[at]!.desc, rank: view.sort.length > 1 ? at + 1 : null };
     const filtered = filters && state.facets[id] !== undefined;
     return {
       label,
       width,
+      glyph,
       menu: {
         id,
         name: headName(label, filtered, sorted),
         sorted,
         filtered,
+        onOpenChange: onHeadMenuChange,
         entries: () => ({
           sort: { view, id, onView: (next) => onChange({ ...state, sort: next.sort }) },
           filter: filters ? { ...filter, state, id, onChange } : undefined

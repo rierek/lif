@@ -33,7 +33,7 @@ test.describe('phone', () => {
     page.on('request', (request) => chunks.push(request.url()));
     await app.goto('/items?view=board');
     const strip = page.getByRole('group', { name: 'Status' });
-    await expect(strip.getByRole('button')).toHaveText([/^draft 0/, /^todo 1/, /^in-progress 1/, /^completed 0/, /^scrapped 0/]);
+    await expect(strip.locator('button[aria-pressed]')).toHaveText([/^draft 0/, /^todo 1/, /^in-progress 1/, /^completed 0/, /^scrapped 0/]);
     await expect(page.getByRole('button', { name: /^Book the hall, / })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Print the poster, / })).toHaveCount(0);
     await strip.getByRole('button', { name: 'todo 1' }).click();
@@ -82,14 +82,14 @@ test.describe('phone', () => {
     await strip.getByRole('button', { name: 'todo 30' }).click();
     await expect(first).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    await strip.getByRole('button', { name: /^completed/ }).click();
+    await strip.getByRole('button', { name: /^completed \d/ }).click();
     await expect(first).toBeInViewport();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const left = await page.evaluate(() => window.scrollY);
     await page.getByRole('button', { name: 'Show all in the list' }).click();
     await expect(page.getByRole('button', { name: /^View: List/ })).toBeVisible();
     await page.goBack();
-    await expect(strip.getByRole('button', { name: /^completed/ })).toBeFocused();
+    await expect(strip.getByRole('button', { name: /^completed \d/ })).toBeFocused();
     expect(Math.abs((await page.evaluate(() => window.scrollY)) - left)).toBeLessThan(3);
   });
 

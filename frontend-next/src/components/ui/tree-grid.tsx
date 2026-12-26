@@ -1,6 +1,9 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
-import { ColumnMenu, type ColumnMenuProps } from '@/components/column-menu/column-menu';
+import { ColumnMenu, HeadMark, type ColumnMenuProps } from '@/components/column-menu/column-menu';
+import { cn } from '@/lib/utils';
+import type { Glyph } from '@/lib/glyphs';
 import { GridCell } from './grid-row';
+import { Icon } from './icon';
 
 /** One column of the header row: its name and the width of the cells under it. */
 export interface TreeGridColumn {
@@ -8,12 +11,14 @@ export interface TreeGridColumn {
   /** The name is for assistive technology only (a column that shares the visible header before it). */
   hidden?: boolean;
   width: 'fill' | 'id' | 'status' | 'flag' | 'bar' | 'percent' | 'count';
+  /** Stands for the name where a narrow window cuts a `status` or `flag` column to one glyph, before the ⌄ of its menu. */
+  glyph?: Glyph;
   /** The column has a menu: its name is the button, with ⌄. `id` marks the button (`data-column-head`). Not on a phone, which has no header row. */
-  menu?: Pick<ColumnMenuProps, 'name' | 'filtered' | 'sorted' | 'entries'> & { id: string };
+  menu?: Pick<ColumnMenuProps, 'name' | 'filtered' | 'sorted' | 'entries' | 'onOpenChange'> & { id: string };
 }
 
 /** A column header: its name, as the button of the column menu where there is one. */
-function Head({ label, hidden, width, menu }: TreeGridColumn) {
+function Head({ label, hidden, width, menu, glyph }: TreeGridColumn) {
   // A narrow status or flag cell is one glyph wide: its word would be cut, so only a screen reader hears it.
   const word = <span className={hidden ? 'sr-only' : width === 'status' || width === 'flag' ? 'truncate @max-3xl:sr-only' : 'truncate'}>{label}</span>;
   if (!menu) {
@@ -29,7 +34,24 @@ function Head({ label, hidden, width, menu }: TreeGridColumn) {
     <GridCell width={width} header sort={sorted && (sorted.rank ?? 1) === 1 ? (sorted.desc ? 'descending' : 'ascending') : undefined}>
       {/* A phone hides the header row from sight; a button there would take a focus nobody sees. */}
       <span className="md:hidden">{label}</span>
-      <ColumnMenu {...button} data-column-head={id} className="-mx-1 h-6 max-w-full justify-start px-1 tracking-wide uppercase hover:text-text max-md:hidden">
+      <ColumnMenu
+        {...button}
+        data-column-head={id}
+        title={glyph && label}
+        // In a narrow tree the marks go on the glyph, as in the narrow List (the button's own stay for the wide one). A tree too
+        // narrow for glyph and ⌄ keeps the glyph alone, in a 24 px target over its 16 px cell.
+        className={cn(
+          glyph && '@max-2xl:w-6 @max-2xl:max-w-none @max-2xl:justify-center @max-2xl:[&>[data-mark]]:hidden @max-3xl:[&>[data-mark]_[data-filtered]]:hidden @max-3xl:[&>[data-rank]]:hidden',
+          glyph && sorted && '@max-3xl:[&>[data-mark]]:hidden',
+          // The button reaches 4 px into the gap on both sides, and its parts stand close: "Blocked" with its marks fits its 5rem.
+          '-mx-1 h-6 max-w-[calc(100%+0.5rem)] justify-start gap-0.5 px-1 tracking-wide uppercase hover:text-text max-md:hidden'
+        )}
+      >
+        {glyph && (
+          <span className="inline-flex items-center gap-0.5 @3xl:hidden">
+            <HeadMark glyph={<Icon glyph={glyph} size="small" />} filtered={button.filtered ?? false} sorted={sorted ?? null} />
+          </span>
+        )}
         {word}
       </ColumnMenu>
     </GridCell>

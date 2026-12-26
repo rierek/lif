@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react"
 import { reportLoaded, reportLoadFailed } from "@/components/ui/load-failed"
 import { takeMenuAt, type MenuAt } from "@/lib/menu-at"
 
@@ -40,10 +40,18 @@ function moduleOf<M>(load: () => Promise<M>) {
  * ArrowDown on the first and ArrowUp on the last. Press, drag and release picks the item under the pointer: only `Menu.Trigger`
  * can arm that in Base UI 1.9, so a mouse press held for 200 ms or more clicks the regular menu item (not a checkbox or radio item, as in Base UI) its mouseup lands on.
  */
-export function useMenuTrigger<M>(load?: () => Promise<M>) {
+export function useMenuTrigger<M>(load?: () => Promise<M>, onOpenChange?: (open: boolean) => void) {
   const ref = useRef<HTMLButtonElement>(null)
   const id = useId()
   const [open, setOpen] = useState(false)
+  // Told when the menu opens and when it closes or goes with its button, by the latest callback.
+  const report = useRef(onOpenChange)
+  report.current = onOpenChange
+  useEffect(() => {
+    if (!open) return
+    report.current?.(true)
+    return () => report.current?.(false)
+  }, [open])
   const [highlight, setHighlight] = useState<Highlight>(null)
   const [at, setAt] = useState<MenuAt>()
   const [mod, setMod] = useState(() => load && moduleOf(load).value)
@@ -127,4 +135,22 @@ export function useMenuTrigger<M>(load?: () => Promise<M>) {
     },
   }
   return { mod, props, popup: { id: `${id}-menu`, open, onOpenChange: setOpen, trigger: ref, highlight, at } }
+}
+
+/**
+ * For a menu with entries that put the focus somewhere themselves: until it has closed the menu holds the focus and takes it back to
+ * its trigger. `onFocusEntry` keeps the move of the picked entry, `finalFocus` (of `MenuPopup`) then runs it. A move that returns
+ * `false` moved nothing: the trigger takes the focus.
+ */
+export function useEntryFocus(trigger: RefObject<HTMLButtonElement | null>) {
+  const entry = useRef<() => boolean>(undefined)
+  const finalFocus = () => {
+    const move = entry.current
+    if (!move) return trigger.current
+    entry.current = undefined
+    // Asked while React takes the menu out, when it drops events, a click among them: the move runs right after.
+    queueMicrotask(() => move() || trigger.current?.focus())
+    return false
+  }
+  return { finalFocus, onFocusEntry: (move: () => boolean) => void (entry.current = move) }
 }

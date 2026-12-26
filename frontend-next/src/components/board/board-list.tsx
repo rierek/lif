@@ -112,7 +112,9 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const status = columns[at]?.status.name ?? '';
   const [strip, setStrip] = useState<HTMLDivElement | null>(null);
   useLayoutEffect(() => {
-    strip?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const pressed = strip?.querySelector('[aria-pressed="true"]');
+    // The status first, then its menu beside it.
+    for (const part of [pressed, pressed?.nextElementSibling]) part?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [strip, status]);
   // Whether statuses of the strip lie outside to the right.
   const [stripGoesOn, setStripGoesOn] = useState(false);
@@ -168,21 +170,23 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
                 // Picked from the stuck strip: the new status starts at its first card.
                 if (box && box.getBoundingClientRect().top < 0) box.scrollIntoView();
               }}
+              action={
+                columns[at] && (
+                  <ColumnMenu
+                    name={columnName(status, columns[at].count)}
+                    data-column-head={status}
+                    entries={() =>
+                      columnEntries({ columns, at, move: heads.move, hide: (name) => setPicked(heads.hide(name)!), onShowAll: leave })
+                    }
+                    className="size-(--control-height) justify-center rounded-none px-0"
+                  />
+                )
+              }
             />
           </div>
         </div>
         {stripGoesOn && (
           <Button icon={ChevronRight} label="More statuses" tabIndex={-1} onClick={() => strip!.scrollBy({ left: strip!.clientWidth / 2 })} />
-        )}
-        {columns[at] && (
-          <ColumnMenu
-            name={columnName(status, columns[at].count)}
-            data-column-head={status}
-            entries={() =>
-              columnEntries({ columns, at, move: heads.move, hide: (name) => setPicked(heads.hide(name)!), onShowAll: leave })
-            }
-            className="size-(--control-height) justify-center px-0"
-          />
         )}
       </div>
       {empty && (

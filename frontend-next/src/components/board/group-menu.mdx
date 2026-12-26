@@ -26,8 +26,8 @@ flowchart LR
   GroupMenu["GroupMenu (Molecule)"]:::self
   Button["Button (Atom)"]
   Button --> GroupMenu
-  DropdownMenu["DropdownMenu (Molecule)"]
-  DropdownMenu --> GroupMenu
+  GroupMenuPopup["GroupMenuPopup (Molecule)"]
+  GroupMenuPopup --> GroupMenu
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| GroupMenu
   Items["Items (Page)"]
@@ -83,7 +83,7 @@ A window below 48rem.
 
 #### Decisions & Information
 
-The icon alone, named by the text.
+The icon and a chevron, named by the text.
 
 ## States
 

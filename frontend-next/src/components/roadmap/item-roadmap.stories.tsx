@@ -86,7 +86,7 @@ export const varHeadMenus: Story = {
     const canvas = within(canvasElement);
     const names = () => canvas.getAllByRole('button', { name: /, column menu/ }).map((head) => head.getAttribute('data-column-head'));
     await expect(names()).toEqual(['title', 'id', 'status', 'blocked', 'progress']);
-    for (const head of canvas.getAllByRole('button', { name: /, column menu/ })) await expect(head.querySelector('svg')).toBeVisible();
+    for (const head of canvas.getAllByRole('button', { name: /, column menu/ })) await expect(head.querySelector('svg.lucide-chevron-down')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Title, column menu' }));
     await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Descending' }, { timeout: 10000 }));
     await userEvent.keyboard('{Escape}');

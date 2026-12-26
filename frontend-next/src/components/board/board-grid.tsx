@@ -509,6 +509,8 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
                   <ColumnMenu
                     name={columnName(status.name, count)}
                     data-column-head={status.name}
+                    // A long name is cut: the tooltip has it whole. An unknown status keeps the tooltip that says so.
+                    title={status.known ? status.name : undefined}
                     tabIndex={status.name === headTab ? 0 : -1}
                     onFocus={() => setHeadStop(status.name)}
                     entries={() =>

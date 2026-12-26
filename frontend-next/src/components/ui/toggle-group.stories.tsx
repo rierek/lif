@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { List, ListTree } from 'lucide-react';
+import { ChevronDown, List, ListTree } from 'lucide-react';
 import { useState } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
+import { Button } from './button';
 import { ToggleGroup } from './toggle-group';
 
 const meta = {
@@ -87,6 +88,18 @@ export const varMultiple: Story = {
     // A pressed text option turns bold and keeps its width.
     await expect(getComputedStyle(blocked).fontWeight).toBe('600');
     await expect(blocked.getBoundingClientRect().width).toBe(width);
+  }
+};
+
+/** The pressed option carries a control of its own, on its ground: it follows the choice. */
+export const varAction: Story = {
+  args: { action: <Button size="small" icon={ChevronDown} label="Theme menu" /> },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const menu = () => canvas.getByRole('button', { name: 'Theme menu' }).parentElement!.previousElementSibling;
+    await expect(menu()).toHaveAccessibleName('Light');
+    await userEvent.click(canvas.getByRole('button', { name: 'Dark' }));
+    await expect(menu()).toHaveAccessibleName('Dark');
   }
 };
 

@@ -7,6 +7,7 @@ import { connection } from '@/lib/client';
 import { focusLost } from '@/lib/focus-back';
 import { nameProblem, newViewId } from '@/lib/saved-view-write';
 import { placed, queryOf, type SavedView } from '@/lib/saved-views';
+import { focusList as focusShown } from '@/lib/use-return-focus';
 import { readPage, withPage } from '@/lib/view-url';
 import { currentState, currentViews, publish, say } from './store';
 import { OFF, refusal, writeViews } from './write';
@@ -16,6 +17,38 @@ export const find = (id: string) => currentViews().find((v) => v.id === id);
 /** Puts the focus on the link or the dots of an entry, once it is drawn. */
 export const focusEntry = (id: string, control: 'a' | 'button') =>
   requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"] ${control}`)?.focus());
+
+/** Puts the focus on the title button, once it is drawn. */
+export const focusTitle = () => requestAnimationFrame(() => document.querySelector<HTMLElement>('main [data-opener]')?.focus());
+
+/** After a save or Discard the focus is on the list again: the row or card with the cursor, else the search, else the title. */
+export const focusList = () =>
+  requestAnimationFrame(() => {
+    // The Roadmap is a tree, which the shared helper does not know; it knows the table, the Board and the Waves.
+    const row = document.querySelector<HTMLElement>('main [role=treegrid] [tabindex="0"]');
+    if (row) row.focus();
+    else if (!focusShown(null)) document.querySelector<HTMLElement>('main [data-opener]')?.focus();
+  });
+
+/** Gives `view` a new name; `at` is its place when the box opened. Resolves to why the name is refused, or to nothing once it is saved. */
+export async function renameView(view: SavedView, name: string, at?: number): Promise<string | undefined> {
+  // The same name writes nothing.
+  if (name === view.name) return;
+  const refused = nameProblem(
+    name,
+    currentViews().filter((v) => v.id !== view.id)
+  );
+  if (refused) return refused;
+  try {
+    // Into its view; one deleted elsewhere comes back under the new name, which is what "Save once more" promises.
+    await writeViews((set) => {
+      const now = set.views.findIndex((v) => v.id === view.id);
+      return { views: placed(set.views, { ...(set.views[now] ?? view), name }, now < 0 ? (at ?? set.views.length) : now), home: set.home };
+    });
+  } catch (error) {
+    return refusal(error);
+  }
+}
 
 /** What a refused move, home page or delete says. */
 const notDone = (error: unknown, name: string, what: string) =>
@@ -91,9 +124,10 @@ async function restore(router: AnyRouter, view: SavedView, at: number, home: boo
     const id = find(view.id) ? newViewId(currentViews()) : view.id;
     await writeViews((set) => ({ views: placed(set.views, { ...view, id }, at), home: home ? id : set.home }), true);
     say(`Restored “${view.name}”.`);
-    // To the entry only where the press on Undo lost the focus; with `u` it stays where the person is.
+    // To the entry, or where none is drawn (a phone, a closed sidebar) to the title, and only where the press on Undo lost the
+    // focus; with `u` it stays where the person is.
     requestAnimationFrame(() => {
-      if (focusLost()) focusEntry(id, 'a');
+      if (focusLost()) (document.querySelector<HTMLElement>(`[data-view="${CSS.escape(id)}"] a`) ?? document.querySelector<HTMLElement>('main [data-opener]'))?.focus();
     });
     const search = router.state.location.search as Parameters<typeof readPage>[0];
     if (left !== null && readPage(search).saved === null && queryOf(search) === left) openAs(router, id);

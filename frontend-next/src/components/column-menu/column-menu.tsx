@@ -37,11 +37,33 @@ export type ColumnMenuProps = Omit<ComponentProps<'button'>, 'aria-label' | 'chi
   chevron?: boolean;
   /** The entries of the menu, asked for while it is open. */
   entries: () => ColumnEntries;
+  /** Told when the menu opens and when it closes. */
+  onOpenChange?: (open: boolean) => void;
 };
 
+const Rank = ({ rank }: { rank: number | null }) =>
+  // Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name.
+  rank !== null && <span aria-hidden data-rank={rank} className="tabular-nums after:content-[attr(data-rank)]" />;
+
+/**
+ * The mark of a head, on its ⌄ or on the glyph of a head that is only one: the arrow of a sort takes its place and the dot of a filter
+ * sits on it, neither takes width. Only the place among several sort keys stands beside it.
+ */
+export function HeadMark({ glyph, filtered, sorted }: { glyph: ReactNode; filtered: boolean; sorted: HeadSort | null }) {
+  return (
+    <>
+      <span aria-hidden data-mark className="relative inline-flex h-4 shrink-0 items-center">
+        {sorted ? <SortArrow desc={sorted.desc} /> : glyph}
+        {filtered && <span data-filtered className="absolute -top-0.5 -right-1 size-1.5 shrink-0 rounded-full bg-brand" />}
+      </span>
+      {sorted && <Rank rank={sorted.rank} />}
+    </>
+  );
+}
+
 /** The head of a column as a button: its name, then ⌄. It opens the menu of the column. */
-export function ColumnMenu({ name, children, filtered = false, sorted, chevron = true, entries, className, ...props }: ColumnMenuProps) {
-  const { mod, props: trigger, popup } = useMenuTrigger(loadPopup);
+export function ColumnMenu({ name, children, filtered = false, sorted, chevron = true, entries, className, onOpenChange, ...props }: ColumnMenuProps) {
+  const { mod, props: trigger, popup } = useMenuTrigger(loadPopup, onOpenChange);
   return (
     <>
       <Button
@@ -59,16 +81,7 @@ export function ColumnMenu({ name, children, filtered = false, sorted, chevron =
         className={cn('min-w-0 gap-1 rounded-sm data-popup-open:bg-inset', className)}
       >
         {children}
-        {filtered && <span aria-hidden data-filtered className="size-1.5 shrink-0 rounded-full bg-brand" />}
-        {sorted ? (
-          <>
-            <SortArrow desc={sorted.desc} />
-            {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
-            {sorted.rank !== null && <span aria-hidden data-rank={sorted.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
-          </>
-        ) : (
-          chevron && <ChevronDown aria-hidden className="size-3 shrink-0 text-text-dim" />
-        )}
+        {(chevron || sorted || filtered) && <HeadMark glyph={chevron && <ChevronDown aria-hidden className="size-3 shrink-0 text-text-dim" />} filtered={filtered} sorted={sorted ?? null} />}
       </Button>
       {mod && <mod.ColumnMenuPopup popup={popup} entries={entries} />}
     </>

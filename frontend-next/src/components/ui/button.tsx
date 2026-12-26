@@ -15,7 +15,9 @@ const buttonVariants = cva(
         // The one filled button: the main action of a dialog (owner pick, beans-o0w9).
         primary: 'border border-primary bg-primary py-1 text-primary-foreground hover:opacity-90',
         link: 'text-text-muted underline-offset-2 hover:underline',
-        danger: 'border border-status-danger py-1 text-status-danger hover:bg-status-danger-soft'
+        danger: 'border border-status-danger py-1 text-status-danger hover:bg-status-danger-soft',
+        // A heading that is a button (the title of a view): the type of its heading, the text starting where a plain title starts.
+        title: 'text-text hover:bg-inset'
       },
       // `small` is a 24 px box whose hit area grows to the row height (44 px under a coarse pointer), never past the row.
       size: { default: '', small: 'relative after:absolute after:-inset-y-[calc((var(--row-height)-1.5rem)/2)]' }
@@ -28,6 +30,7 @@ const buttonVariants = cva(
       // The hit area is counted from inside the frame: a framed small button adds its border.
       { appearance: ['outline', 'primary', 'danger'], size: 'small', class: 'after:-inset-y-[calc((var(--row-height)-1.5rem)/2+1px)]' },
       { appearance: ['outline', 'primary', 'danger'], variant: 'icon', size: 'small', class: 'after:-inset-x-[calc(0.625rem+1px)]' },
+      { appearance: 'title', class: '-mx-1.5 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-x-2 gap-y-1 px-1.5 align-top text-left text-[length:inherit] leading-[inherit]' },
       // A link is text: no box of its own, the height of its line, wrapped lines flush left.
       { appearance: 'link', class: 'h-auto min-h-0 justify-start px-0 text-left' },
       // A link action on its own: underlined, so it reads as one, with a hit area of the control height (44 px under a coarse pointer).
@@ -59,8 +62,8 @@ type Content =
     };
 
 export type ButtonProps = Content & {
-  /** The look: `ghost` (quiet, the default), `outline` (framed), `primary` (filled in the brand colour: the main action of a dialog), `link` (text only), `danger` (destructive, framed in the danger colour). */
-  appearance?: 'ghost' | 'outline' | 'primary' | 'link' | 'danger';
+  /** The look: `ghost` (quiet, the default), `outline` (framed), `primary` (filled in the brand colour: the main action of a dialog), `link` (text only), `danger` (destructive, framed in the danger colour), `title` (inside a heading, in its type). */
+  appearance?: 'ghost' | 'outline' | 'primary' | 'link' | 'danger' | 'title';
   /** `default` is `--control-height`; `small` is a 24 px box for rows, with the hit area of the row. */
   size?: 'default' | 'small';
   /** Classes of a composer that owns the look around it (ReadyToggle); not for one-off styling. */

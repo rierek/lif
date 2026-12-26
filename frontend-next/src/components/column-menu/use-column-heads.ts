@@ -9,7 +9,7 @@ export function useColumnHeads(
   box: RefObject<HTMLElement | null>,
   ids: readonly string[],
   titleOf: (id: string) => string,
-  onMove: (id: string, step: 1 | -1) => void,
+  onMove: ((id: string, step: 1 | -1) => void) | undefined,
   onHide: (id: string) => void
 ) {
   const [said, setSaid] = useState('');
@@ -32,7 +32,7 @@ export function useColumnHeads(
     move: (id: string, step: 1 | -1) => {
       next.current = id;
       setSaid(`${titleOf(id)} is now column ${ids.indexOf(id) + step + 1} of ${ids.length}.`);
-      onMove(id, step);
+      onMove?.(id, step);
     },
     /** Returns the column that takes the place. */
     hide: (id: string) => {

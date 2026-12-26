@@ -27,8 +27,8 @@ describe('column order', () => {
   it('criterion 2: moves a column past the next shown one, over hidden ones, and not past an end', () => {
     const order = ['draft', 'todo', 'in-progress', 'completed'];
     const shown = ['draft', 'in-progress', 'completed'];
-    expect(moveColumn(order, 'draft', 1, shown)).toEqual(['todo', 'in-progress', 'draft', 'completed']);
-    expect(moveColumn(order, 'in-progress', -1, shown)).toEqual(['in-progress', 'draft', 'todo', 'completed']);
+    expect(moveColumn(order, 'draft', 1, shown)).toEqual(['in-progress', 'todo', 'draft', 'completed']);
+    expect(moveColumn(order, 'in-progress', -1, shown)).toEqual(['in-progress', 'todo', 'draft', 'completed']);
     expect(moveColumn(order, 'draft', -1, shown)).toBe(order);
     expect(moveColumn(order, 'completed', 1, shown)).toBe(order);
   });

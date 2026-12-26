@@ -156,7 +156,7 @@ test('a saved view of the board opens as saved, and "Changed" appears only after
   await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'By epic' }).click();
   await expect(laneNames(page)).toHaveText([/^Summer fair/]);
   await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
-  const changed = page.getByRole('main').getByText('Changed', { exact: true });
+  const changed = page.locator('main h1').getByText('Changed', { exact: true });
   await expect(changed).toHaveCount(0);
   await openColumns(page);
   await page.getByRole('menuitemcheckbox', { name: 'draft' }).click();
@@ -176,6 +176,8 @@ test('a picked lane stays picked without a card in a shown column, opens, and a 
   await page.keyboard.press('Escape');
   await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'true');
   await expect(board(page).getByRole('list', { name: /in “Winter market”/ })).toHaveCount(1);
+  // The closed menu gives the focus back to its button: the head takes it after that.
+  await expect(page.getByRole('button', { name: /^Group: / })).toBeFocused();
 
   // The second keydown of a key held down is a repeat: it folds and unfolds nothing.
   await head(page, 'Winter market').focus();
@@ -262,7 +264,7 @@ test('beside an open drawer at 1024 a lane head keeps its title', async ({ page,
 test('phone: a grouped board shows one section per lane of the picked status', async ({ page, app }) => {
   await app.goto('/items?view=board&group=epic');
   await expect(page.getByRole('heading', { name: /^Summer fair/ })).toBeVisible();
-  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^completed/ }).click();
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^completed \d/ }).click();
   await expect(page.getByRole('heading', { name: /^Old fair/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'completed in “Old fair”, 5 cards' }).getByRole('listitem')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Group: Epic', exact: true })).toBeVisible();

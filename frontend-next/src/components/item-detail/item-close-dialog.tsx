@@ -55,7 +55,7 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
   const [error, setError] = useState<string | null>(null);
   const cancel = useRef<HTMLButtonElement>(null);
   const dirty = [summary, commit, reason].some((text) => text.trim() !== '');
-  useUnsaved(dirty);
+  useUnsaved(dirty, true);
   const copy = useFormCopy<CloseCopy>(copyId, true, dirty, () => ({ title: row?.title ?? id, baseEtag: openedOn ?? '', summary, commit, reason }));
   const blank = kind === 'scrap' && reason.trim() === '';
   const workflow = useWorkflow();

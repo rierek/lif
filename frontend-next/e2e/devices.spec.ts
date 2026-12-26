@@ -503,7 +503,7 @@ test.describe('signed out', () => {
   });
 
   for (const [dialog, field] of [['Complete', 'Summary'], ['Scrap', 'Reason']] as const) {
-    test(`text in the ${dialog} dialog stays; Sign in works from there`, async ({ server, lif, browser }) => {
+    test(`text in the ${dialog} dialog has a copy: the page reloads by itself and the dialog comes back`, async ({ server, lif, browser }) => {
       await lif.create('To close');
       const phone = await server.phone(browser);
       const app = new App(phone, server.app);
@@ -511,18 +511,11 @@ test.describe('signed out', () => {
       await app.items.menuEntry(dialog).click();
       await phone.getByRole('textbox', { name: field }).fill('What was done');
       await removePhone(server);
-      const notice = phone.getByRole('alert').filter({ hasText: TEXT });
-      await expect(notice).toBeVisible();
-      await expect(phone.getByRole('textbox', { name: field })).toHaveValue('What was done');
-      await notice.getByRole('button', { name: 'Sign in' }).click();
-      const question = phone.getByRole('alert').filter({ hasText: 'Discard the text that cannot be kept and sign in?' });
-      await expect(phone.getByText(TEXT)).toHaveCount(0);
-      await expect(question.getByRole('button', { name: 'Keep editing' })).toBeFocused();
-      await question.getByRole('button', { name: 'Keep editing' }).click();
-      await expect(notice.getByRole('button', { name: 'Sign in' })).toBeFocused();
-      await notice.getByRole('button', { name: 'Sign in' }).click();
-      await question.getByRole('button', { name: 'Discard' }).click();
       await expect(signInPage(phone)).toBeVisible();
+      await expect(phone.getByText(KEPT_LINE)).toBeVisible();
+      const { code } = await (await server.call('POST', '/api/pairing-code')).json();
+      await signIn(phone, code);
+      await expect(phone.getByRole('textbox', { name: field })).toHaveValue('What was done');
     });
   }
 

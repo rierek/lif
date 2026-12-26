@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { Row } from '@/lib/live-store';
+import { EMPTY_STATE } from '@/components/data-view/data-view';
+import { findColumns } from '@/components/find/find-columns';
 import { buildModel, flatten } from '@/lib/roadmap';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useFold } from '@/lib/use-fold';
@@ -13,13 +15,17 @@ import { ItemRoadmap } from './item-roadmap';
 
 const workflow = buildWorkflow(sampleWorkflow);
 
-/** Folds rows and keeps the open item, as the roadmap page does. */
-function Stateful({ source, progress, counted, onOpenItem }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void }) {
+/** The values the head filters offer, as the page hands them over. */
+const filter = { rows: items, columns: findColumns(workflow, []) };
+
+/** Folds rows and keeps the open item and the view, as the roadmap page does. */
+function Stateful({ source, progress, counted, onOpenItem, onHideProgress }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void; onHideProgress: () => void }) {
+  const [state, setState] = useState(EMPTY_STATE);
   const model = useMemo(() => buildModel(source, workflow), [source]);
   // The feature with tasks under it starts open too, so the stories have leaves to open.
   const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
   const [selected, setSelected] = useState<string | null>(null);
-  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: [] }, folds.expanded), [model, folds.expanded]);
+  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: state.sort }, folds.expanded), [model, state.sort, folds.expanded]);
   return (
     <ItemRoadmap
       rows={rows}
@@ -33,6 +39,10 @@ function Stateful({ source, progress, counted, onOpenItem }: { source: readonly 
         onOpenItem(id);
       }}
       onEscape={() => false}
+      state={state}
+      onChange={setState}
+      filter={filter}
+      onHideProgress={onHideProgress}
     />
   );
 }
@@ -41,10 +51,10 @@ const meta = {
   title: 'Organisms/ItemRoadmap',
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
-  args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn() },
+  args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), state: EMPTY_STATE, onChange: fn(), filter, onHideProgress: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
-    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} />;
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} onHideProgress={args.onHideProgress} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -69,6 +79,26 @@ const manyOdd = [
   ...items,
   ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
+
+/** The heads of the sorting columns and of Progress are the buttons of their menus, with ⌄; Progress only hides. */
+export const varHeadMenus: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const names = () => canvas.getAllByRole('button', { name: /, column menu/ }).map((head) => head.getAttribute('data-column-head'));
+    await expect(names()).toEqual(['title', 'id', 'status', 'blocked', 'progress']);
+    for (const head of canvas.getAllByRole('button', { name: /, column menu/ })) await expect(head.querySelector('svg')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Title, column menu' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Descending' }, { timeout: 10000 }));
+    await userEvent.keyboard('{Escape}');
+    await expect(await canvas.findByRole('button', { name: 'Title, column menu, sorted descending' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Progress, column menu' }));
+    await expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Hide progress']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide progress' }));
+    await expect(args.onHideProgress).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+};
 
 /** Progress off in the view button: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
 export const varNoProgress: Story = {

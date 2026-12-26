@@ -11,20 +11,23 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
+import { ColumnMenu, headName, SortArrow } from "@/components/column-menu/column-menu"
+import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/column-menu-popup"
+import { useColumnHeads } from "@/components/column-menu/use-column-heads"
+import { Announce } from "@/components/ui/announce"
 import { arrowKey } from "@/lib/single-keys"
 import { cn } from "@/lib/utils"
 
 import {
   cleared,
   compareValues,
-  facets as computeFacets,
   filterRows,
   moveIndex,
   type Column,
-  type Facet,
   type RowAction,
   type TableView,
 } from "./data-table-model"
+import { withHidden } from "./data-table-view-edits"
 import { useMenuTrigger } from "./menu-trigger"
 
 export { cleared, facets, filterRows, initialView } from "./data-table-model"
@@ -39,19 +42,6 @@ export interface DataTableLabels {
   columns: string
   /** The name of a column header button; `filtered` is true while the column has a filter. */
   columnMenu: (title: string, filtered: boolean, sort: { desc: boolean; rank: number | null } | null) => string
-  sort: string
-  sortAscending: string
-  sortDescending: string
-  /** Add the column as a further sort key. */
-  sortThen: string
-  sortClear: string
-  /** Why no further key is taken. */
-  sortFull: string
-  /** The title of the filter group of a column. */
-  filter: (title: string) => string
-  /** The facet value `""`. */
-  noValue: string
-  hideColumn: string
   /** Clears the search and the filters. */
   reset: string
   /** The name of the button that opens the actions of a row. */
@@ -64,17 +54,11 @@ export interface DataTableLabels {
   checkAll?: string
 }
 
-/** The texts of the table itself. The header menus have the rest (`MENU_LABELS`), so they load with the menus. */
-export type MenuLabelKey = "sort" | "sortAscending" | "sortDescending" | "sortThen" | "sortClear" | "sortFull" | "filter" | "noValue" | "hideColumn"
-/** The labels passed on to the menus: the table's own texts and what the host changed. */
-export type TableLabels = Omit<DataTableLabels, MenuLabelKey> & Partial<DataTableLabels>
-
-const DEFAULT_LABELS: Omit<DataTableLabels, MenuLabelKey> = {
+const DEFAULT_LABELS: DataTableLabels = {
   search: "Search",
   hits: (count) => `${count} ${count === 1 ? "row" : "rows"}`,
   columns: "Columns",
-  columnMenu: (title, filtered, sort) =>
-    `${title}, column menu${sort ? `, sorted ${sort.desc ? "descending" : "ascending"}${sort.rank === null ? "" : `, key ${sort.rank}`}` : ""}${filtered ? ", filtered" : ""}`,
+  columnMenu: headName,
   reset: "Reset filters",
   rowActions: "Row actions",
   loading: "Loading",
@@ -109,8 +93,12 @@ export interface DataTableProps<T> {
    */
   checked?: ReadonlySet<string>
   onCheckedChange?: (checked: ReadonlySet<string>) => void
-  /** Which rows have a checkbox (default all rows but heading rows). */
+  /** Which rows have a checkbox (default all rows but heading rows). lif: a heading row it accepts keeps its box cell. */
   checkable?: (row: T) => boolean
+  /** lif: the "Filter" of a column head, from the host's fields; without it the head has none. */
+  columnFilter?: (id: string) => ColumnFilter | undefined
+  /** lif: "Move left" (-1) and "Move right" (1) of a column head: the host orders `columns`. Without it there is no move. */
+  onMoveColumn?: (id: string, step: 1 | -1) => void
   /** The accessible name of a row's checkbox (default: the row key). */
   checkLabel?: (row: T) => string
   /** lif: the accessible name of a row that has to say more than its cells (a fold state), for the row that takes the focus. */
@@ -206,16 +194,6 @@ interface RowCheck {
 const HEAD_FIXED = "overflow-hidden"
 const HEAD = "sticky top-0 z-10 border-b border-border bg-canvas px-3 py-2 text-left text-xs font-semibold text-text-muted"
 
-const Svg = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <svg viewBox="0 0 16 16" aria-hidden className={cn("size-3.5 shrink-0 fill-none stroke-current stroke-2", className)}>
-    {children}
-  </svg>
-)
-const Arrow = ({ desc }: { desc: boolean }) => (
-  <Svg className="size-3">
-    <path d={desc ? "M8 3v10M4 9l4 4 4-4" : "M8 13V3M4 7l4-4 4 4"} />
-  </Svg>
-)
 const Kebab = () => (
   <svg viewBox="0 0 16 16" aria-hidden className="size-4 fill-current">
     <circle cx="8" cy="3" r="1.4" />
@@ -226,56 +204,54 @@ const Kebab = () => (
 
 const loadTableMenus = () => import("./data-table-menus")
 
-/** The menu of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
+/** The head of one column: its name as the button of the column menu (sort, the host's filter, move, hide). */
 function HeaderMenu<T>({
   column,
-  facet,
-  chosen,
   sort,
-  canHide,
+  filter,
+  move,
+  hide,
   labels,
   onView,
   view,
 }: {
   column: Column<T>
-  facet: Facet | undefined
-  chosen: readonly string[]
   sort: { rank: number | null; desc: boolean | null }
-  canHide: boolean
-  labels: TableLabels
+  filter: ColumnFilter | undefined
+  move: ColumnEntries["move"]
+  hide: NonNullable<ColumnEntries["hide"]>
+  labels: DataTableLabels
   view: TableView
   onView: (view: TableView) => void
 }) {
-  const { mod, props, popup } = useMenuTrigger(loadTableMenus)
   const glyph = column.headGlyph !== undefined
-  const arrow = sort.desc !== null && <Arrow desc={sort.desc} />
-  // Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column.
-  const dot = chosen.length > 0 && <span aria-hidden data-filtered className={cn("size-1.5 shrink-0 rounded-full bg-brand", glyph && "absolute -top-0.5 -right-1")} />
+  const filtered = !!filter && filter.state.facets[filter.id] !== undefined
+  const sorted = sort.desc === null ? null : { desc: sort.desc, rank: sort.rank }
   return (
-    <>
-      <button
-        {...props}
-        aria-label={labels.columnMenu(column.title, chosen.length > 0, sort.desc === null ? null : { desc: sort.desc, rank: sort.rank })}
-        title={column.headGlyph === undefined ? undefined : column.title}
-        className={cn("-mx-1.5 -my-0.5 inline-flex min-h-5 max-w-full min-w-0 cursor-pointer items-center gap-1 rounded-sm px-1.5 py-0.5 text-left hover:bg-inset data-popup-open:bg-inset pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5", FOCUS)}
-      >
-        {glyph ? (
+    <ColumnMenu
+      name={labels.columnMenu(column.title, filtered, sorted)}
+      data-column-head={column.id}
+      title={glyph ? column.title : undefined}
+      // A head that is only a glyph shows no ⌄; the arrow of a sort takes the place of the glyph.
+      chevron={!glyph}
+      filtered={!glyph && filtered}
+      sorted={glyph ? null : sorted}
+      entries={() => ({ sort: { view, id: column.id, onView }, filter, move, hide })}
+      className={cn("-mx-1.5 -my-0.5 h-auto min-h-5 max-w-full justify-start px-1.5 py-0.5 text-left font-semibold pointer-coarse:-my-2 pointer-coarse:min-h-(--control-height) pointer-coarse:min-w-(--control-height)", glyph && "max-w-none gap-0.5")}
+    >
+      {glyph ? (
+        <>
           <span aria-hidden className="relative inline-flex h-4 shrink-0 items-center">
-            {arrow || column.headGlyph}
-            {dot}
+            {sorted ? <SortArrow desc={sorted.desc} /> : column.headGlyph}
+            {/* Over a head glyph the dot takes no width: beside it, with a sort key, it does not fit a 40 px column. */}
+            {filtered && <span data-filtered className="absolute -top-0.5 -right-1 size-1.5 shrink-0 rounded-full bg-brand" />}
           </span>
-        ) : (
-          <>
-            <span className="truncate">{column.title}</span>
-            {dot}
-            {arrow}
-          </>
-        )}
-        {/* Generated content: the rank is in the button name, not in its visible text, which axe `label-content-name-mismatch` compares with the name. */}
-        {sort.rank !== null && <span aria-hidden data-rank={sort.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
-      </button>
-      {mod && <mod.HeaderPopup popup={popup} column={column} facet={facet} chosen={chosen} sort={sort} canHide={canHide} labels={labels} view={view} onView={onView} />}
-    </>
+          {sorted && sorted.rank !== null && <span aria-hidden data-rank={sorted.rank} className="tabular-nums after:content-[attr(data-rank)]" />}
+        </>
+      ) : (
+        <span className="truncate">{column.title}</span>
+      )}
+    </ColumnMenu>
   )
 }
 
@@ -376,7 +352,7 @@ function BodyRow<T>({
   /** The content of a heading row (`heading`), and the number of columns it spans. */
   heading: ReactNode | undefined
   span: number
-  labels: TableLabels
+  labels: DataTableLabels
   /** The fixed row height of a virtual table; the cells then keep to one line. */
   height: number | undefined
   /** Scroll the page to the row when it becomes the selected one. A virtual table scrolls its own window instead. */
@@ -445,34 +421,35 @@ function BodyRow<T>({
       onDoubleClick={() => onOpen?.(data)}
       className={cn("group/row cursor-pointer outline-offset-[-2px] focus-visible:outline-2 focus-visible:outline-focus-ring", selected ? "bg-brand-soft" : check?.checked ? "bg-inset" : check && !surface ? "hover:bg-group" : "hover:bg-inset", surface && !check?.checked && SURFACE[surface])}
     >
+      {check && (
+        <td className="select-none border-b border-border p-0 align-top" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+          {check.able && (
+            // The label is the cell: the whole cell takes the tap, not only the 16 px box; under a coarse pointer it is 44 by 44 px.
+            <label className="block cursor-pointer px-3 py-2 pointer-coarse:p-3.5">
+              <input
+                ref={(el) => {
+                  box.current = el
+                  if (el) el.indeterminate = check.mixed
+                }}
+                type="checkbox"
+                aria-label={check.label}
+                tabIndex={tabIndex}
+                checked={check.checked}
+                // Shift is on the click that changes the box, also from the keyboard (Shift+Space on the box).
+                onChange={(e) => check.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
+                className={cn(CHECKBOX, "mt-0.5 block pointer-coarse:mt-0", check.quiet && QUIET_ROW)}
+              />
+            </label>
+          )}
+        </td>
+      )}
       {heading !== undefined ? (
-        <td colSpan={span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
+        // lif: the heading starts behind the box column of a row that has a box.
+        <td colSpan={check ? span - 1 : span} className={cn("border-b border-border px-3 py-2 align-top", height !== undefined && "overflow-hidden text-ellipsis")}>
           {heading}
         </td>
       ) : (
         <>
-        {check && (
-          <td className="select-none border-b border-border p-0 align-top" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-            {check.able && (
-              // The label is the cell: the whole cell takes the tap, not only the 16 px box; under a coarse pointer it is 44 by 44 px.
-              <label className="block cursor-pointer px-3 py-2 pointer-coarse:p-3.5">
-                <input
-                  ref={(el) => {
-                    box.current = el
-                    if (el) el.indeterminate = check.mixed
-                  }}
-                  type="checkbox"
-                  aria-label={check.label}
-                  tabIndex={tabIndex}
-                  checked={check.checked}
-                  // Shift is on the click that changes the box, also from the keyboard (Shift+Space on the box).
-                  onChange={(e) => check.toggle((e.nativeEvent as MouseEvent).shiftKey === true)}
-                  className={cn(CHECKBOX, "mt-0.5 block pointer-coarse:mt-0", check.quiet && QUIET_ROW)}
-                />
-              </label>
-            )}
-          </td>
-        )}
         {row.getVisibleCells().map((cell, index) => {
           const column = columns.get(cell.column.id)!
           return (
@@ -527,18 +504,19 @@ export function DataTable<T>({
   checked,
   onCheckedChange,
   checkable,
+  columnFilter,
+  onMoveColumn,
   checkLabel,
   rowLabel,
   checkMixed,
   checkInRange,
   checkVisibility = "always",
 }: DataTableProps<T>) {
-  const labels = useMemo<TableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
+  const labels = useMemo<DataTableLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const byId = useMemo(() => new Map(columns.map((c) => [c.id, c])), [columns])
   const visible = useMemo(() => columns.filter((c) => !view.hidden.includes(c.id)), [columns, view.hidden])
   const matched = useMemo(() => (narrowed ? rows : filterRows(rows, view, columns)), [narrowed, rows, view, columns])
-  const facets = useMemo(() => (narrowed ? [] : computeFacets(rows, view.filter, visible)), [narrowed, rows, view.filter, visible])
   const defs = useMemo<ColumnDef<Features, Rec<T>>[]>(
     () =>
       columns.map((c) => {
@@ -566,6 +544,14 @@ export function DataTable<T>({
   const sorted = table.getRowModel().rows
   const scrollRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLTableSectionElement>(null)
+  const columnIds = visible.map((column) => column.id)
+  const heads = useColumnHeads(
+    headRef,
+    columnIds,
+    (id) => columns.find((column) => column.id === id)!.title,
+    (id, step) => onMoveColumn?.(id, step),
+    (id) => onViewChange(withHidden(view, id, true)),
+  )
   // The sticky header sits above the first row inside the scroll area: the virtual list starts below it. Only a virtual table measures it.
   const [headHeight, setHeadHeight] = useState(0)
   useLayoutEffect(() => {
@@ -625,7 +611,8 @@ export function DataTable<T>({
   // Checkboxes. The set is the host's; a range and "all" are worked out on the sorted rows, so rows outside the virtual window count.
   const checking = onCheckedChange !== undefined
   const checkedKeys = checked ?? NONE
-  const ableRow = (row: Row<Features, Rec<T>>) => headingOf(row.original) === undefined && (checkable?.(row.original) ?? true)
+  // lif: a heading row has a box when `checkable` says so.
+  const ableRow = (row: Row<Features, Rec<T>>) => checkable?.(row.original) ?? headingOf(row.original) === undefined
   const checkAnchor = useRef<string | null>(null)
   const ableKeys = useMemo(() => (checking ? sorted.filter(ableRow).map((r) => r.id) : []), [checking, sorted, heading, checkable])
   const emit = (next: Set<string>) => onCheckedChange?.(next)
@@ -731,6 +718,7 @@ export function DataTable<T>({
   const actionsFor = (row: T) => rowActions?.(row)
   return (
     <div className={cn("grid gap-3", className)}>
+      <Announce>{heads.said}</Announce>
       {toolbarRow && (
       <div className="flex flex-wrap items-center gap-2">
         {!narrowed && (
@@ -804,14 +792,15 @@ export function DataTable<T>({
                   const column = byId.get(leaf.id)!
                   const at = view.sort.findIndex((k) => k.id === column.id)
                   const desc = at < 0 ? null : view.sort[at]!.desc
+                  const shownAt = columnIds.indexOf(column.id)
                   return (
                     <th key={column.id} scope="col" aria-sort={at === 0 ? (desc ? "descending" : "ascending") : undefined} className={cn(HEAD, virtual && HEAD_FIXED)}>
                       <HeaderMenu
                         column={column}
-                        facet={facets.find((f) => f.id === column.id)}
-                        chosen={narrowed ? [] : (view.filter[column.id] ?? [])}
                         sort={{ desc, rank: at >= 0 && view.sort.length > 1 ? at + 1 : null }}
-                        canHide={visible.length > 1}
+                        filter={columnFilter?.(column.id)}
+                        move={onMoveColumn && { left: shownAt > 0 ? () => heads.move(column.id, -1) : undefined, right: shownAt < columnIds.length - 1 ? () => heads.move(column.id, 1) : undefined }}
+                        hide={{ run: () => heads.hide(column.id), off: columnIds.length < 2 ? "The last column stays." : undefined }}
                         labels={labels}
                         view={view}
                         onView={onViewChange}

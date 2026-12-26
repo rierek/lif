@@ -19,8 +19,9 @@ import { flushSync } from 'react-dom';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
 import { columnRows, type BoardListProps } from '@/components/board/board-list';
-import { columnEntries, columnName, useColumnHeads } from '@/components/board/column-heads';
+import { columnEntries, columnName } from '@/components/board/column-entries';
 import { ColumnMenu } from '@/components/column-menu/column-menu';
+import { useColumnHeads } from '@/components/column-menu/use-column-heads';
 import { LaneHead } from '@/components/board/lane-head';
 import { StatusLabel } from '@/components/item/status-label';
 import { useRoomBelow } from '@/components/items-table/use-fill-height';
@@ -152,7 +153,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
   const lanes = held?.lanes ?? liveLanes;
   const boxRef = useRef<HTMLDivElement | null>(null);
   boxRef.current = box;
-  const columnMenus = useColumnHeads(boxRef, columns, onMoveColumn, onHideColumn);
+  const columnMenus = useColumnHeads(boxRef, columns.map(({ status }) => status.name), (name) => name, onMoveColumn, onHideColumn);
   // The column heads are one tab stop: the head the arrows were last on, else the first one.
   const [headStop, setHeadStop] = useState('');
   const headTab = columns.some(({ status }) => status.name === headStop) ? headStop : columns[0]?.status.name;

@@ -67,6 +67,34 @@ Loading, sections, narrowed, empty, a selected row. A stale connection lets the 
 
 ## Variants
 
+### MovedTitle
+
+#### Purpose
+
+Title moved left in its column menu.
+
+#### Preview
+
+<Canvas of={Stories.varMovedTitle} />
+
+#### Decisions & Information
+
+Every column can move; the order stands in the address (`colorder=<column>`).
+
+### HiddenTitle
+
+#### Purpose
+
+Title hidden.
+
+#### Preview
+
+<Canvas of={Stories.varHiddenTitle} />
+
+#### Decisions & Information
+
+The group heads stand across the row, so they depend on no column.
+
 ### Narrowed
 
 #### Purpose
@@ -110,6 +138,20 @@ An ID longer than its 130 px column truncates with an ellipsis; the full ID is t
 - The ID is `Text` with `truncate` (the roadmap row does the same in its GridCell `id`).
 
 ## States
+
+### GroupChecked
+
+#### Purpose
+
+A checked group.
+
+#### Preview
+
+<Canvas of={Stories.stateGroupChecked} />
+
+#### Decisions & Information
+
+The head keeps its box and starts behind the box column.
 
 ### Empty
 

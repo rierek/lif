@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
 import { FoundNothing } from '@/components/find/found-nothing';
 import type { DataViewState } from '@/components/data-view/data-view';
-import { ItemTable } from '@/components/items-table/item-table';
+import { ItemTable, type TableHeads } from '@/components/items-table/item-table';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Stack } from '@/components/ui/stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
@@ -48,13 +48,15 @@ interface ArchiveViewProps {
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). The palette hears nothing of them. */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
 }
 
 /**
  * The Archive view: the archived items in the table of List, without status sections, the last changed first while no sort is set. It
  * holds its own store and `itemChanged(onlyArchived)` feed, which live as long as the view: the main feed carries no archived row.
  */
-export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount, checked, onCheckedChange }: ArchiveViewProps) {
+export default function ArchiveView({ state, onChange, found, itemId, held, onOpen, verbs, onCount, checked, onCheckedChange, heads }: ArchiveViewProps) {
   const [store] = useState(() => createLiveStore());
   useEffect(() => startLiveStore(store, true), [store]);
   const { rows: all } = useSyncExternalStore(store.subscribe, store.getSnapshot);
@@ -131,6 +133,7 @@ export default function ArchiveView({ state, onChange, found, itemId, held, onOp
         onOpen={onOpen}
         checked={checked}
         onCheckedChange={onCheckedChange}
+        heads={heads}
       />
     </Stack>
   );

@@ -158,7 +158,7 @@ const WIDTH = {
   id: 'block shrink-0 w-24 truncate @max-2xl:[[role=treegrid]_&]:hidden @max-sm:hidden',
   status: 'flex shrink-0 items-center gap-2 w-28 text-xs text-text-muted group-data-[tone]/row:text-current @max-3xl:w-4 @max-3xl:[&_[data-slot=status-name]]:sr-only',
   // One glyph under a word header ("Blocked"): the header sets the width; narrow, it shrinks to the glyph.
-  flag: 'flex shrink-0 items-center w-18 text-xs text-text-muted @max-3xl:w-4',
+  flag: 'flex shrink-0 items-center w-20 text-xs text-text-muted @max-3xl:w-4',
   meter: 'flex shrink-0 items-center w-16',
   bar: 'flex shrink-0 items-center w-35 @max-2xl:w-16 @max-md:hidden',
   percent: 'flex shrink-0 items-center justify-end w-10 text-xs tabular-nums text-text-muted group-data-[tone]/row:text-current @max-xl:hidden',
@@ -173,11 +173,13 @@ const WIDTH = {
 type GridCellProps = {
   /**
    * The width: `toggle` and `menu` a 24 px box, `glyph` 1rem (an icon), `fill` the rest of the row, `id` 6rem (a longer ID truncates), `status` 7rem (a glyph and
-   * its name), `flag` 4.5rem (one glyph under a word header), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
+   * its name), `flag` 5rem (one glyph under a word header with its ⌄), `chips` its content, `wrap` the rest of the row on as many lines as it needs, `lead` a title that shares a `GridCellGroup`, `meter` 4rem, `bar` 8.75rem, `percent` 2.5rem, `count` 4rem, `mini` and `sum` the shorter bar and count of a list row.
    */
   width: keyof typeof WIDTH;
   /** A column header (`columnheader`) in the header row of a grid, not a cell (`gridcell`). */
   header?: boolean;
+  /** The order of a sorted column header (`aria-sort`). */
+  sort?: 'ascending' | 'descending';
   /** The cell holds controls (a menu): a click in it does not open the row. */
   ownsClicks?: boolean;
   /** The tooltip, for a cell that truncates. */
@@ -194,14 +196,14 @@ type GridCellProps = {
 } & Data;
 
 /** One cell of a GridRow, by width. */
-function GridCell({ width, header, ownsClicks, title, href, spoken, children, ...data }: GridCellProps) {
+function GridCell({ width, header, sort, ownsClicks, title, href, spoken, children, ...data }: GridCellProps) {
   // The row opens on a plain click, which bubbles up from the link; the browser's own clicks stay out of the row.
   const follow = (event: MouseEvent) => {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) event.stopPropagation();
     else event.preventDefault();
   };
   return (
-    <span {...data} role={header ? 'columnheader' : 'gridcell'} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
+    <span {...data} role={header ? 'columnheader' : 'gridcell'} aria-sort={sort} title={title} className={WIDTH[width]} onClick={ownsClicks ? (event) => event.stopPropagation() : undefined}>
       {spoken && <span className="sr-only">{spoken} </span>}
       {href ? (
         <a href={href} tabIndex={-1} onClick={follow} className="hover:underline">

@@ -1,4 +1,5 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { ColumnMenu, type ColumnMenuProps } from '@/components/column-menu/column-menu';
 import { GridCell } from './grid-row';
 
 /** One column of the header row: its name and the width of the cells under it. */
@@ -7,6 +8,32 @@ export interface TreeGridColumn {
   /** The name is for assistive technology only (a column that shares the visible header before it). */
   hidden?: boolean;
   width: 'fill' | 'id' | 'status' | 'flag' | 'bar' | 'percent' | 'count';
+  /** The column has a menu: its name is the button, with ⌄. `id` marks the button (`data-column-head`). Not on a phone, which has no header row. */
+  menu?: Pick<ColumnMenuProps, 'name' | 'filtered' | 'sorted' | 'entries'> & { id: string };
+}
+
+/** A column header: its name, as the button of the column menu where there is one. */
+function Head({ label, hidden, width, menu }: TreeGridColumn) {
+  // A narrow status or flag cell is one glyph wide: its word would be cut, so only a screen reader hears it.
+  const word = <span className={hidden ? 'sr-only' : width === 'status' || width === 'flag' ? 'truncate @max-3xl:sr-only' : 'truncate'}>{label}</span>;
+  if (!menu) {
+    return (
+      <GridCell width={width} header>
+        {word}
+      </GridCell>
+    );
+  }
+  const { id, ...button } = menu;
+  const { sorted } = button;
+  return (
+    <GridCell width={width} header sort={sorted && (sorted.rank ?? 1) === 1 ? (sorted.desc ? 'descending' : 'ascending') : undefined}>
+      {/* A phone hides the header row from sight; a button there would take a focus nobody sees. */}
+      <span className="md:hidden">{label}</span>
+      <ColumnMenu {...button} data-column-head={id} className="-mx-1 h-6 max-w-full justify-start px-1 tracking-wide uppercase hover:text-text max-md:hidden">
+        {word}
+      </ColumnMenu>
+    </GridCell>
+  );
 }
 
 type TreeGridProps = {
@@ -20,6 +47,8 @@ type TreeGridProps = {
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void;
   /** What a list without columns belongs to, as `data-of`. */
   of?: string;
+  /** The tree with its header row, for a caller that moves the focus among the heads. */
+  ref?: Ref<HTMLDivElement>;
 };
 
 /**
@@ -27,7 +56,7 @@ type TreeGridProps = {
  * id, the status name and the percentage of its cells give way to the title as it gets narrower, whatever the window. Without `columns`
  * it is a flat list of rows (`role="grid"`, no header row), such as the children of an item.
  */
-export function TreeGrid({ label, of, columns, children, onKeyDown }: TreeGridProps) {
+export function TreeGrid({ label, of, columns, children, onKeyDown, ref }: TreeGridProps) {
   if (!columns) {
     return (
       <div role="grid" aria-label={label} data-of={of} className="@container">
@@ -36,7 +65,7 @@ export function TreeGrid({ label, of, columns, children, onKeyDown }: TreeGridPr
     );
   }
   return (
-    <div role="treegrid" aria-label={label} className="@container">
+    <div ref={ref} role="treegrid" aria-label={label} className="@container">
       <div role="rowgroup" className="sticky top-0 z-[1] bg-canvas max-md:sr-only">
         <div role="row" className="flex h-8 items-center gap-2 border-b border-border pr-3 pl-2 text-xs font-medium tracking-wide text-text-faint uppercase @max-xs:gap-1 @max-xs:pr-1">
           <GridCell width="toggle" header>
@@ -46,10 +75,7 @@ export function TreeGrid({ label, of, columns, children, onKeyDown }: TreeGridPr
             <span className="sr-only">Type</span>
           </GridCell>
           {columns.map((column, index) => (
-            <GridCell key={index} width={column.width} header>
-              {/* A narrow status or flag cell is one glyph wide: its word would be cut, so only a screen reader hears it. */}
-              <span className={column.hidden ? 'sr-only' : column.width === 'status' || column.width === 'flag' ? 'truncate @max-3xl:sr-only' : 'truncate'}>{column.label}</span>
-            </GridCell>
+            <Head key={index} {...column} />
           ))}
           <GridCell width="menu" header>
             <span className="sr-only">Actions</span>

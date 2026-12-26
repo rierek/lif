@@ -127,9 +127,9 @@ describe('view URL', () => {
   it('writes the page settings beside the data view and nothing for the defaults', () => {
     const list = { view: 'q=a&f.status=todo' };
     expect(withPage(list, readPage(list)).view).toBe('q=a&f.status=todo');
-    const roadmap = withPage(list, { view: 'roadmap', group: null, lanes: [], hiddenColumns: [], statusOrder: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    const roadmap = withPage(list, { view: 'roadmap', group: null, lanes: [], hiddenColumns: [], statusOrder: [], columnOrder: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
     expect(roadmap.view).toBe('q=a&f.status=todo&view=roadmap&hidedone=1&fold=0&progress=0&saved=v-1');
-    expect(readPage(roadmap)).toEqual({ view: 'roadmap', group: null, lanes: [], hiddenColumns: [], statusOrder: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
+    expect(readPage(roadmap)).toEqual({ view: 'roadmap', group: null, lanes: [], hiddenColumns: [], statusOrder: [], columnOrder: [], containers: false, hideDone: true, fold: false, progress: false, path: true, redundant: false, saved: 'v-1' });
     const board = withPage(list, { ...readPage(list), view: 'board', group: 'epic', lanes: ['e-2', 'none', 'e-2'], hiddenColumns: ['scrapped', 'draft', 'scrapped'], containers: true });
     expect(board.view).toBe('q=a&f.status=todo&view=board&group=epic&lane=e-2&lane=none&hidecol=draft&hidecol=scrapped&containers=1');
     expect(readPage(board)).toMatchObject({ view: 'board', group: 'epic', lanes: ['e-2', 'none'], hiddenColumns: ['draft', 'scrapped'], containers: true });
@@ -150,6 +150,9 @@ describe('view URL', () => {
     expect(sameList(board.view!, 'statusorder=todo&statusorder=draft&view=board')).toBe(true);
     expect(sameList(board.view!, 'view=board&statusorder=draft&statusorder=todo')).toBe(false);
     expect(sameList(board.view!, 'view=board')).toBe(false);
+    const list = withPage({}, { ...readPage({}), columnOrder: ['id', 'title'] });
+    expect(list.view).toBe('colorder=id&colorder=title');
+    expect(sameList(list.view!, 'colorder=title&colorder=id')).toBe(false);
   });
 
   // The queries of the starter views the server answers without a views.yml (pkg/views Starter, whose test pins the same strings).

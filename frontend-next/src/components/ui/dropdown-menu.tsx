@@ -169,7 +169,8 @@ function DropdownMenuCheckboxItem({
   checked,
   onCheckedChange,
   disabled,
-  description
+  description,
+  detail
 }: {
   children: string;
   checked: boolean;
@@ -178,6 +179,8 @@ function DropdownMenuCheckboxItem({
   disabled?: boolean;
   /** What the setting does, a line under its name; it is the description of the item. */
   description?: string;
+  /** A short note at the end of the row, such as a count; it is the description of the item. */
+  detail?: string;
 }) {
   const id = useId();
   return (
@@ -187,8 +190,8 @@ function DropdownMenuCheckboxItem({
       onCheckedChange={(next) => onCheckedChange(next)}
       disabled={disabled}
       closeOnClick={false}
-      aria-label={description === undefined ? undefined : children}
-      aria-describedby={description === undefined ? undefined : id}
+      aria-label={(description ?? detail) === undefined ? undefined : children}
+      aria-describedby={(description ?? detail) === undefined ? undefined : id}
       className={cn(MENU_ROW, description !== undefined && 'py-1')}
     >
       <span aria-hidden className={cn(CHECKBOX_BOX, checked && CHECKBOX_BOX_ON, disabled && 'border-border text-text-faint')}>
@@ -197,6 +200,11 @@ function DropdownMenuCheckboxItem({
       <ItemText off={disabled === true} reason={description} reasonId={id}>
         {children}
       </ItemText>
+      {detail !== undefined && (
+        <span id={id} className="ml-auto pl-4">
+          <Text variant="meta">{detail}</Text>
+        </span>
+      )}
     </Menu.CheckboxItem>
   );
 }

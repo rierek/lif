@@ -25,13 +25,17 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   ColumnMenu["ColumnMenu (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button --> ColumnMenu
+  Button -->|"size=small"| ColumnMenu
   ColumnMenuPopup["ColumnMenuPopup (Molecule)"]
   ColumnMenuPopup --> ColumnMenu
   BoardGrid["BoardGrid (Molecule)"]
   ColumnMenu --> BoardGrid
   BoardList["BoardList (Molecule)"]
   ColumnMenu --> BoardList
+  ItemRoadmap["ItemRoadmap (Organism)"]
+  ColumnMenu --> ItemRoadmap
+  TreeGrid["TreeGrid (Molecule)"]
+  ColumnMenu --> TreeGrid
   classDef self stroke-width:3px
 ```
 

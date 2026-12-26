@@ -37,7 +37,7 @@ flowchart LR
   BulkValueMenu["BulkValueMenu (Molecule)"]
   DropdownMenu --> BulkValueMenu
   ColumnMenuPopup["ColumnMenuPopup (Molecule)"]
-  DropdownMenu --> ColumnMenuPopup
+  DropdownMenu -->|"label=Filter"| ColumnMenuPopup
   FindingRow["FindingRow (Molecule)"]
   DropdownMenu --> FindingRow
   GroupMenu["GroupMenu (Molecule)"]

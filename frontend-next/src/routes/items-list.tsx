@@ -2,7 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { Suspense, useEffect, useMemo } from 'react';
 import { isFiltered } from '@/components/find/facet-state';
-import { ItemTable } from '@/components/items-table/item-table';
+import { ItemTable, type TableHeads } from '@/components/items-table/item-table';
 import type { DataViewState } from '@/components/data-view/data-view';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -40,10 +40,12 @@ interface ItemsListProps {
   /** The checked item IDs, and with `onCheckedChange` the boxes (none on a phone). */
   checked: ReadonlySet<string>;
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
 }
 
 /** The List view: the table of the found items, sorted, under the toolbar of the page; the columns are in its view button. */
-export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange }: ItemsListProps) {
+export default function ItemsList({ state, onChange, found, itemId, held, onOpen, verbs, onNewItem, checked, onCheckedChange, heads }: ItemsListProps) {
   const { rows: all } = useSnapshot();
   const workflow = useWorkflow();
   const connection = useConnectionState();
@@ -114,6 +116,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
       onOpen={onOpen}
       checked={checked}
       onCheckedChange={onCheckedChange}
+      heads={heads}
     />
   );
 }

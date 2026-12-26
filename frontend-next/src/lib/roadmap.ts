@@ -260,6 +260,8 @@ export interface RoadmapView {
   fold: boolean;
   /** The sort keys of the view; none is the roadmap's own order. */
   sort: readonly SortKey[];
+  /** The IDs the server judges blocked: what the sort key `blocked` sorts by. */
+  blocked?: ReadonlySet<string>;
 }
 
 export type NoteKind = 'empty' | 'done';
@@ -290,7 +292,7 @@ export function flatten(model: RoadmapModel, workflow: Workflow, view: RoadmapVi
   const natural = naturalOf(t);
   const order = (nodes: RoadmapNode[]): RoadmapNode[] => {
     const items = nodes.filter((n) => n.row);
-    const sorted = view.sort.length ? orderRows(items.map((n) => n.row!), view.sort, false, t.order).map((row) => items.find((n) => n.row === row)!) : [...items].sort(natural);
+    const sorted = view.sort.length ? orderRows(items.map((n) => n.row!), view.sort, false, { ...t.order, blocked: view.blocked }).map((row) => items.find((n) => n.row === row)!) : [...items].sort(natural);
     return [...sorted, ...nodes.filter((n) => !n.row)];
   };
   const memo = new Map<RoadmapNode, boolean>();

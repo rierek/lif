@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemRoadmap["ItemRoadmap (Organism)"]:::self
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> ItemRoadmap
   GridRow["GridRow (Molecule)"]
   GridRow -->|"tone=faint"| ItemRoadmap
   GroupLabel["GroupLabel (Molecule)"]
@@ -59,6 +61,20 @@ flowchart LR
 Rows of items, of groups, runs and leaf sets, and notes.
 
 ## Variants
+
+### HeadMenus
+
+#### Purpose
+
+The column heads as menus.
+
+#### Preview
+
+<Canvas of={Stories.varHeadMenus} />
+
+#### Decisions & Information
+
+Title, Id, Status and Blocked sort; Status and Blocked filter as the Filter button does; Progress only hides. No move: the tree column leads.
 
 ### Leaf sets
 

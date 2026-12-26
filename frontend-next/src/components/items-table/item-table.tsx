@@ -1,9 +1,10 @@
 import { CircleDot } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { RowAction } from '@/components/data-table/data-table-model';
+import type { Column, RowAction } from '@/components/data-table/data-table-model';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
+import { mergeOrder, moveColumn, writtenOrder } from '@/lib/column-order';
 import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useConnectionState } from '@/lib/use-items';
@@ -56,6 +57,17 @@ export interface ItemTableProps {
   checked?: ReadonlySet<string>;
   /** With this the rows have boxes: one per item, one per section for its items, and "Select all" for the whole result. */
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
+}
+
+/** What the column heads of the table take from the page: the values of their filters and the order of the columns. */
+export interface TableHeads {
+  /** The rows the toolbar counts and its fields: a head filters with the values of the Filter button. */
+  filter: { rows: readonly Row[]; columns: readonly Column<Row>[] };
+  /** The order of the columns as the view holds it; empty: the default order. */
+  order: readonly string[];
+  onOrder: (order: readonly string[]) => void;
 }
 
 /**
@@ -64,7 +76,7 @@ export interface ItemTableProps {
  * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange, heads }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
@@ -102,29 +114,40 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
       ), null),
       blocked: ofItem((l) => <BlockedGlyph id={l.row.id} />, null),
       priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
-      // A section line heads its status in the wide title column, whatever columns a person hides.
-      title: (line) =>
-        line.kind === 'section' ? (
-          <GroupLabel count={line.count} expanded={line.open} data-testid="section" data-status={line.status.name} data-count={line.count}>
-            <StatusLabel status={line.status.name} />
-          </GroupLabel>
-        ) : (
-          // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+      // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+      title: ofItem(
+        (l) => (
           <>
-            {tight && blockedHidden && <BlockedGlyph id={line.row.id} />}{' '}
-            <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
-              {line.row.title}
+            {tight && blockedHidden && <BlockedGlyph id={l.row.id} />}{' '}
+            <Text variant="body" title={l.row.title} data-testid="title" data-id={l.row.id}>
+              {l.row.title}
             </Text>
           </>
-        )
+        ),
+        null
+      )
     };
-    return itemTableColumns(workflow, blocked).map((column) => ({
+    const built = itemTableColumns(workflow, blocked);
+    const byId = new Map(built.map((column) => [column.id, column]));
+    const ordered = mergeOrder(
+      built.map((column) => column.id),
+      heads.order
+    ).flatMap((id) => byId.get(id) ?? []);
+    return ordered.map((column) => ({
       ...column,
       // Room for the status glyph alone, in the cells and in the head.
       ...(tight && column.id === 'status' && { width: 40, headGlyph: <Icon glyph={CircleDot} /> }),
       cell: cells[column.id]
     }));
-  }, [workflow, blocked, blockedHidden, tight]);
+  }, [workflow, blocked, blockedHidden, tight, heads.order.join('\n')]);
+
+  const moveColumnBy = (id: string, step: 1 | -1) => {
+    const defaults = itemTableColumns(workflow, blocked).map((column) => column.id);
+    const shown = columns.map((column) => column.id).filter((column) => !state.hidden.includes(column));
+    heads.onOrder(writtenOrder(moveColumn(mergeOrder(defaults, heads.order), id, step, shown), defaults));
+  };
+  const columnFilter = (id: string) =>
+    heads.filter.columns.some((column) => column.id === id && column.facet) ? { ...heads.filter, id, state, onChange: onStateChange } : undefined;
 
   const sections = state.sort.length === 0 && !filtered;
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
@@ -175,6 +198,16 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         // The focus sits on the row, so the heading row says its fold state and count itself (beans-dz5r).
         rowLabel={(line) => (line.kind === 'section' ? `${line.status.name}, ${line.count} ${line.count === 1 ? 'item' : 'items'}, ${line.open ? 'expanded' : 'collapsed'}` : undefined)}
         rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
+        // A section line heads its status across the row, behind its box, whatever columns a person moves or hides.
+        heading={(line) =>
+          line.kind === 'section' ? (
+            <GroupLabel count={line.count} expanded={line.open} data-testid="section" data-status={line.status.name} data-count={line.count}>
+              <StatusLabel status={line.status.name} />
+            </GroupLabel>
+          ) : undefined
+        }
+        columnFilter={columnFilter}
+        onMoveColumn={moveColumnBy}
         viewState={state}
         onViewStateChange={onStateChange}
         narrowed

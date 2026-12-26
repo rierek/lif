@@ -8,13 +8,20 @@ import { itemActions } from '@/lib/interactions';
 import { startBlockedStore } from '@/lib/blocked';
 import { startLiveStore } from '@/lib/live';
 import { reset } from '@/testing/fake-client';
-import { items } from '@/testing/items';
+import { buildWorkflow } from '@/lib/workflow';
+import { items, workflow } from '@/testing/items';
+import { findColumns } from '@/components/find/find-columns';
 import { ItemTable, type ItemTableProps } from './item-table';
 
-/** The page keeps the view state; the story keeps it here. */
-function Stateful(props: Omit<ItemTableProps, 'state' | 'onStateChange'>) {
+const wf = buildWorkflow(workflow);
+/** The values the head filters offer, as the page hands them over: the rows of the toolbar and its fields. */
+const filter = { rows: items, columns: findColumns(wf, ['web', 'design']) };
+
+/** The page keeps the view state and the order of the columns; the story keeps them here. */
+function Stateful(props: Omit<ItemTableProps, 'state' | 'onStateChange' | 'heads'>) {
   const [state, setState] = useState(EMPTY_STATE);
-  return <ItemTable {...props} state={state} onStateChange={setState} />;
+  const [order, setOrder] = useState<readonly string[]>([]);
+  return <ItemTable {...props} state={state} onStateChange={setState} heads={{ filter, order, onOrder: setOrder }} />;
 }
 
 // The sample status the fold stories use: the first one that holds items.
@@ -78,7 +85,7 @@ export const varNarrowed: Story = {
 
 /** A narrow list hides the Blocked column: the status cell carries the glyph, so a phone keeps the mark. */
 export const varBlockedColumnHidden: Story = {
-  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} />,
+  render: (args) => <ItemTable {...args} state={{ ...EMPTY_STATE, hidden: ['tags', 'blocked'] }} onStateChange={fn()} heads={{ filter, order: [], onOrder: fn() }} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.queryByRole('columnheader', { name: /Blocked/ })).toBeNull();
@@ -97,6 +104,49 @@ export const varLongId: Story = {
     await expect(cell.getBoundingClientRect().width).toBeLessThanOrEqual(130);
     await expect(id.getBoundingClientRect().right).toBeLessThanOrEqual(cell.getBoundingClientRect().right);
     await expect(cell.getBoundingClientRect().right).toBeLessThanOrEqual(cell.nextElementSibling!.getBoundingClientRect().left + 1);
+  }
+};
+
+/** The column titles as they stand, without the box and the actions. */
+const titles = (canvasElement: HTMLElement) =>
+  [...canvasElement.querySelectorAll('[data-column-head]')].map((head) => head.getAttribute('data-column-head'));
+/** Opens the menu of a column head and picks an entry. */
+const pick = async (canvasElement: HTMLElement, column: RegExp, entry: string) => {
+  await userEvent.click(within(canvasElement).getByRole('button', { name: column }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: entry }, { timeout: 10000 }));
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+};
+
+/** "Move left" in the head of Title: the column changes its place, the focus stays on its head and the place is said. */
+export const varMovedTitle: Story = {
+  play: async ({ canvasElement }) => {
+    await headOf(canvasElement);
+    await pick(canvasElement, /^Title, column menu/, 'Move left');
+    await expect(titles(canvasElement).slice(0, 2)).toEqual(['title', 'type']);
+    await waitFor(() => expect(within(canvasElement).getByRole('button', { name: /^Title, column menu/ })).toHaveFocus());
+    await expect(within(canvasElement).getByText(/^Title is now column 1 of \d+\.$/)).toBeInTheDocument();
+  }
+};
+
+/** Title hidden: the group heads still name their status, across the row. */
+export const varHiddenTitle: Story = {
+  play: async ({ canvasElement }) => {
+    await headOf(canvasElement);
+    await pick(canvasElement, /^Title, column menu/, 'Hide column');
+    await expect(titles(canvasElement)).not.toContain('title');
+    await expect((await headOf(canvasElement)).closest('td')).toHaveAttribute('colspan', String(titles(canvasElement).length + 1));
+  }
+};
+
+/** A group head with boxes: it keeps its box, which stands for its items, and starts behind the box column. */
+export const stateGroupChecked: Story = {
+  args: { checked: new Set(items.filter((row) => row.status === sampleStatus).map((row) => row.id)), onCheckedChange: fn() },
+  play: async ({ canvasElement }) => {
+    const head = await headOf(canvasElement);
+    const row = head.closest('tr')!;
+    await expect(within(row).getByRole('checkbox', { name: `Select all ${sampleStatus}` })).toBeChecked();
+    const [box, label] = [...row.querySelectorAll('td')];
+    await expect(label!.getBoundingClientRect().left).toBeCloseTo(box!.getBoundingClientRect().right, 0);
   }
 };
 

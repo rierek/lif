@@ -1,12 +1,11 @@
 import { Menu } from "@base-ui/react/menu"
-import { useId, useMemo, useRef, type ReactNode, type RefObject } from "react"
+import { useId, useRef, type ReactNode, type RefObject } from "react"
 
-import { MENU_HEADING, MENU_KEY, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
+import { MENU_KEY, MENU_ROW, MENU_SURFACE } from "@/components/ui/menu-surface"
 import { cn } from "@/lib/utils"
 
-import { MAX_SORT, type Column, type Facet, type RowAction, type TableView } from "./data-table-model"
-import { withFacet, withHidden, withSortOnly, withSortThen } from "./data-table-view-edits"
-import type { DataTableLabels, MenuLabelKey, TableLabels } from "./data-table"
+import type { Column, RowAction, TableView } from "./data-table-model"
+import { withHidden } from "./data-table-view-edits"
 import type { Highlight } from "./menu-trigger"
 
 // The popups of the table's menus. `data-table.tsx` imports this file on the first press or focus of a trigger,
@@ -14,7 +13,6 @@ import type { Highlight } from "./menu-trigger"
 
 const POPUP = cn("max-h-[min(28rem,70vh)] min-w-52 max-w-[min(24rem,var(--available-width))] overflow-auto wrap-anywhere", MENU_SURFACE)
 export const ITEM = MENU_ROW
-export const GROUP_LABEL = MENU_HEADING
 
 export const Check = () => (
   <svg viewBox="0 0 16 16" aria-hidden className="size-3.5 shrink-0 fill-none stroke-current stroke-2">
@@ -63,112 +61,6 @@ export function MenuPopup({ open, onOpenChange, trigger, highlight, align, child
         </Menu.Positioner>
       </Menu.Portal>
     </Menu.Root>
-  )
-}
-
-/** The texts only the header menus show; the table's own are `DEFAULT_LABELS` there. */
-const MENU_LABELS: Pick<DataTableLabels, MenuLabelKey> = {
-  sort: "Sort",
-  sortAscending: "Ascending",
-  sortDescending: "Descending",
-  sortThen: "Then sort by this column",
-  sortClear: "Remove sort",
-  sortFull: `At most ${MAX_SORT} sort keys.`,
-  filter: (title) => `Filter ${title}`,
-  noValue: "No value",
-  hideColumn: "Hide column",
-}
-
-/** The popup of one column header: sort, the facet filter with counts, hide. A pick of a filter value keeps the menu open. */
-export function HeaderPopup<T>({
-  popup,
-  column,
-  facet,
-  chosen,
-  sort,
-  canHide,
-  labels: given,
-  onView,
-  view,
-}: {
-  popup: Omit<PopupProps, "children" | "align">
-  column: Column<T>
-  facet: Facet | undefined
-  chosen: readonly string[]
-  sort: { rank: number | null; desc: boolean | null }
-  canHide: boolean
-  labels: TableLabels
-  view: TableView
-  onView: (view: TableView) => void
-}) {
-  const labels = useMemo<DataTableLabels>(() => ({ ...MENU_LABELS, ...given }) as DataTableLabels, [given])
-  // The radio shows a direction only when this column is the sole key; as one of several keys it has none, so a pick always applies.
-  const direction = view.sort.length === 1 && sort.desc !== null ? (sort.desc ? "desc" : "asc") : ""
-  const full = sort.desc === null && view.sort.length >= MAX_SORT
-  const fullId = useId()
-  return (
-    <MenuPopup {...popup} align="start">
-      <Menu.Group>
-        <Menu.GroupLabel className={GROUP_LABEL}>{labels.sort}</Menu.GroupLabel>
-        <Menu.RadioGroup value={direction} onValueChange={(v) => onView(withSortOnly(view, column.id, v === "desc"))}>
-          <Menu.RadioItem value="asc" className={ITEM}>
-            <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
-            {labels.sortAscending}
-          </Menu.RadioItem>
-          <Menu.RadioItem value="desc" className={ITEM}>
-            <span className="grid size-4 place-items-center"><Menu.RadioItemIndicator><Check /></Menu.RadioItemIndicator></span>
-            {labels.sortDescending}
-          </Menu.RadioItem>
-        </Menu.RadioGroup>
-        <Menu.Item
-          className={cn(ITEM, "pl-8", full && "py-1")}
-          disabled={full}
-          aria-label={full ? labels.sortThen : undefined}
-          aria-describedby={full ? fullId : undefined}
-          onClick={() => onView(withSortThen(view, column.id))}
-        >
-          {full ? (
-            <span className="grid">
-              {labels.sortThen}
-              <span id={fullId} className="text-xs text-text-muted">
-                {labels.sortFull}
-              </span>
-            </span>
-          ) : (
-            labels.sortThen
-          )}
-        </Menu.Item>
-        {sort.desc !== null && (
-          <Menu.Item className={cn(ITEM, "pl-8")} onClick={() => onView(withSortOnly(view, column.id, null))}>
-            {labels.sortClear}
-          </Menu.Item>
-        )}
-      </Menu.Group>
-      {facet && (
-        <>
-          <Menu.Separator className="my-1 h-px bg-border" />
-          <Menu.Group>
-            <Menu.GroupLabel className={GROUP_LABEL}>{labels.filter(column.title)}</Menu.GroupLabel>
-            {facet.options.map(([value, count]) => (
-              <Menu.CheckboxItem
-                key={value}
-                checked={chosen.includes(value)}
-                onCheckedChange={(on) => onView(withFacet(view, column.id, on ? [...chosen, value] : chosen.filter((c) => c !== value)))}
-                className={ITEM}
-              >
-                <span className="grid size-4 place-items-center"><Menu.CheckboxItemIndicator><Check /></Menu.CheckboxItemIndicator></span>
-                <span className="min-w-0 flex-1 truncate">{value === "" ? labels.noValue : value}</span>
-                <span className="pl-3 text-xs text-text-muted tabular-nums">{count}</span>
-              </Menu.CheckboxItem>
-            ))}
-          </Menu.Group>
-        </>
-      )}
-      <Menu.Separator className="my-1 h-px bg-border" />
-      <Menu.Item className={cn(ITEM, "pl-8")} disabled={!canHide} onClick={() => onView(withHidden(view, column.id, true))}>
-        {labels.hideColumn}
-      </Menu.Item>
-    </MenuPopup>
   )
 }
 

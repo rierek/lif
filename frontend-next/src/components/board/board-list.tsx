@@ -4,8 +4,9 @@ import { flushSync } from 'react-dom';
 import { ArchiveAll } from '@/components/board/archive-all';
 import { BoardCard } from '@/components/board/board-card';
 import { BoardFoot } from '@/components/board/board-foot';
-import { columnEntries, columnName, useColumnHeads } from '@/components/board/column-heads';
+import { columnEntries, columnName } from '@/components/board/column-entries';
 import { ColumnMenu } from '@/components/column-menu/column-menu';
+import { useColumnHeads } from '@/components/column-menu/use-column-heads';
 import { Announce } from '@/components/ui/announce';
 import { Button } from '@/components/ui/button';
 import { Section } from '@/components/ui/section';
@@ -135,7 +136,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
   const [box, setBox] = useState<HTMLDivElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   boxRef.current = box;
-  const heads = useColumnHeads(boxRef, columns, onMoveColumn, onHideColumn);
+  const heads = useColumnHeads(boxRef, columns.map(({ status }) => status.name), (name) => name, onMoveColumn, onHideColumn);
   const focus = useBoardFocus(box, shown.map((rows) => ({ head: null, open: true, cells: [rows.map((row) => row.id)] })), openId);
   // The current card and its neighbours stay drawn: Tab reaches them before the page has scrolled.
   const around = shown.flatMap((rows) => {
@@ -178,7 +179,7 @@ export function BoardList({ columns, lanes, parentOf, menu, openId, onOpen, onSh
             name={columnName(status, columns[at].count)}
             data-column-head={status}
             entries={() =>
-              columnEntries({ columns, at, move: heads.move, hide: (name) => setPicked(heads.hide(name)), onShowAll: leave })
+              columnEntries({ columns, at, move: heads.move, hide: (name) => setPicked(heads.hide(name)!), onShowAll: leave })
             }
             className="size-(--control-height) justify-center px-0"
           />

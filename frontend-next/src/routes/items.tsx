@@ -11,7 +11,7 @@ import type { BoardCount } from '@/routes/board-view';
 import type { RoadmapCount } from '@/routes/roadmap-view';
 import { tagOptions } from '@/components/find/facet-state';
 import { findColumns } from '@/components/find/find-columns';
-import { statusColumnsOf } from '@/lib/column-order';
+import { mergeOrder, statusColumnsOf } from '@/lib/column-order';
 import { toItemFilter } from '@/components/find/item-filter';
 import { ItemToolbar } from '@/components/find/item-toolbar';
 import { columnsOf, ViewMenu } from '@/components/find/view-menu';
@@ -213,16 +213,27 @@ export function ItemsPage() {
     (id, on) => setSettings({ hiddenColumns: on ? page.hiddenColumns.filter((each) => each !== id) : [...page.hiddenColumns, id] }),
     page.hiddenColumns.length > 0 || page.statusOrder.length > 0 ? () => setSettings({ hiddenColumns: [], statusOrder: [] }) : undefined
   );
-  // List and Archive: the columns of the table, some hidden by the width of the window until a person shows them.
+  // List and Archive: the columns of the table in the order of the view, some hidden by the width of the window until a person shows them.
   const base = viewBase(narrow).hidden;
-  const changed = state.hidden.length !== base.length || state.hidden.some((id) => !base.includes(id));
+  const changed = page.columnOrder.length > 0 || state.hidden.length !== base.length || state.hidden.some((id) => !base.includes(id));
+  // Order and choice in one step of the history.
+  const resetColumns = () =>
+    navigate({
+      to: '.',
+      search: (prev) => ({ ...withPage(viewToSearch({ ...state, hidden: [...base] }, narrow), { ...readPage(prev), columnOrder: [] }), item: prev.item }),
+      replace: true
+    });
   const tableChecks = columnsOf(
-    tableColumns,
+    mergeOrder(
+      tableColumns.map((column) => column.id),
+      page.columnOrder
+    ).flatMap((id) => tableColumns.find((column) => column.id === id) ?? []),
     (id) => !state.hidden.includes(id),
     () => undefined,
     (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
-    changed ? () => change({ ...state, hidden: [...base] }) : undefined
+    changed ? () => void resetColumns() : undefined
   );
+  const tableHeads = { filter: { rows: count.rows, columns }, order: page.columnOrder, onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }) };
   const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
   // "5 of 7 columns" stays while a person has hidden a column; on a phone the view button says it.
   const hid = list ? state.hidden.some((id) => !base.includes(id)) : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));
@@ -485,6 +496,7 @@ export function ItemsPage() {
                 onCount={setArchived}
                 checked={checked}
                 onCheckedChange={sheet.desk ? setChecked : undefined}
+                heads={tableHeads}
               />
             </Suspense>
           ) : waves ? (
@@ -539,6 +551,7 @@ export function ItemsPage() {
                 onOpen={sheet.open}
                 onClose={sheet.close}
                 onCount={setCounted}
+                filter={tableHeads.filter}
               />
             </Suspense>
           ) : (
@@ -553,6 +566,7 @@ export function ItemsPage() {
               onNewItem={() => newItem()}
               checked={checked}
               onCheckedChange={sheet.desk ? setChecked : undefined}
+              heads={tableHeads}
             />
           )}
           </>

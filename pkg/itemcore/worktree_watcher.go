@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/fsnotify/fsnotify"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -64,7 +65,7 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	}
 
 	if err := watcher.Add(itemsDir); err != nil {
-		watcher.Close()
+		closeWatcher(watcher)
 		c.mu.Lock()
 		delete(c.worktreeWatchers, worktreePath)
 		c.mu.Unlock()
@@ -352,7 +353,7 @@ func (c *Core) UnwatchAllWorktrees() {
 
 // worktreeWatchLoop processes filesystem events from a worktree with debouncing.
 func (c *Core) worktreeWatchLoop(wt *worktreeWatcher, watcher *fsnotify.Watcher) {
-	defer watcher.Close()
+	defer closeWatcher(watcher)
 
 	var debounceTimer *time.Timer
 	var pendingMu sync.Mutex
@@ -619,7 +620,11 @@ func (c *Core) findMainItemFile(id string) string {
 
 // loadItemFrom reads and parses an item file, calculating its relative path from the given root.
 func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
-	f, err := os.Open(path)
+	var f *os.File
+	err := fsretry.Do(func() (err error) {
+		f, err = os.Open(path)
+		return err
+	})
 	if errors.Is(err, fs.ErrNotExist) {
 		// Not a file that is gone: the entry stays, and reading it again fails.
 		if info, statErr := os.Lstat(path); statErr == nil && info.Mode()&fs.ModeSymlink != 0 {
@@ -641,11 +646,10 @@ func (c *Core) parseItemFile(r io.Reader, path, root string) (*item.Item, error)
 	}
 
 	// Set metadata from path (relative to the root, not the worktree)
-	relPath, err := filepath.Rel(root, path)
+	b.Path, err = itemPath(root, path)
 	if err != nil {
 		return nil, err
 	}
-	b.Path = relPath
 
 	// Extract ID and slug from filename
 	filename := filepath.Base(path)

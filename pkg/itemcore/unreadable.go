@@ -48,7 +48,7 @@ func (c *Core) noteReadLocked(path, worktreePath string, err error) {
 	if worktreePath != "" {
 		root, worktree = c.worktreeItemsDir(worktreePath), filepath.Base(worktreePath)
 	}
-	name, relErr := filepath.Rel(root, path)
+	name, relErr := itemPath(root, path)
 	if relErr != nil {
 		name = filepath.Base(path)
 	}

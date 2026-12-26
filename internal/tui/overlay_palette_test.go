@@ -11,6 +11,7 @@ package tui
 
 import (
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 	"os"
 	"path/filepath"
 	"slices"
@@ -567,7 +568,7 @@ func TestPaletteActionsIncludesRegisterProject(t *testing.T) {
 // opened from the Lobby itself, no live repo) -- no-op, never crash, no
 // toast, settings unchanged.
 func TestRegisterProjectNilClientNoOp(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // isolation: this path must never touch real config.yaml
+	testhome.Set(t, t.TempDir()) // isolation: this path must never touch real config.yaml
 	m := fixtureModel(t, fixtureBeans())
 	if m.store != nil {
 		t.Fatal("test setup invalid: fixtureModel's client is not nil")
@@ -594,7 +595,7 @@ func TestRegisterProjectNilClientNoOp(t *testing.T) {
 // dedup branch: a repo already in m.settings.Repos gets an "already
 // registered" toastInfo, no duplicate entry, no disk write.
 func TestRegisterProjectAlreadyRegisteredShowsInfoToastNoDuplicate(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // isolation: dedup branch must never reach SaveUserSettings
+	testhome.Set(t, t.TempDir()) // isolation: dedup branch must never reach SaveUserSettings
 	repoDir := "/tmp/bt-d3ps-already-registered"
 	m := fixtureModel(t, fixtureBeans())
 	m.store = &data.Store{RepoDir: repoDir}
@@ -627,7 +628,7 @@ func TestRegisterProjectAlreadyRegisteredShowsInfoToastNoDuplicate(t *testing.T)
 // config.SaveUserSettings, existing signature) AND to the in-model
 // m.settings.Repos, plus a "Registered: <slug>" toastInfo.
 func TestRegisterProjectSuccessSavesSettingsAndToasts(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	repoDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(repoDir, ".lif.yml"), []byte("lif:\n    prefix: lt-\n"), 0o644); err != nil {
 		t.Fatalf("write .lif.yml: %v", err)
@@ -691,7 +692,7 @@ func TestRegisterProjectSuccessSavesSettingsAndToasts(t *testing.T) {
 // action-ID case's own doc-stamp) -- exercised end-to-end via the nil-client
 // no-op shape (cheapest deterministic assertion: palette closes, no crash).
 func TestDispatchPaletteRegisterProjectRoutesToRegisterProject(t *testing.T) {
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 	m := fixtureModel(t, fixtureBeans())
 	m.paletteOpen = true
 

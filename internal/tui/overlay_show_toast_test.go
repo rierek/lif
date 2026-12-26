@@ -4,8 +4,7 @@ package tui
 // for the corner Toast (lifecycle, sticky, debounce, click, E3-conflict
 // carry-over). Mirrors devd overlay_show_toast_test.go's coverage shape
 // (~/dev/DeveloperDashboard/apps/cli-go/internal/tui/
-// overlay_show_toast_test.go), scoped to beans-tui's own model/toastTarget
-// shape (design decision a: toastTarget{view viewID} only).
+// overlay_show_toast_test.go), scoped to beans-tui's own model.
 //
 // showToast()'s non-sticky return is a tea.Tick-wrapped Cmd that blocks for
 // real (toastDuration(kind), 3-8s) if ever invoked -- NEVER call cmd()
@@ -29,7 +28,7 @@ import (
 // replaces the first toast outright and bumps the generation (seq).
 func TestShowToastSingleSlotReplacesPrevious(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, cmd1 := m.showToast(toastInfo, "first", "", nil, false)
+	m, cmd1 := m.showToast(toastInfo, "first", "", false)
 	if cmd1 == nil {
 		t.Fatal("first (non-sticky) showToast must return an auto-dismiss Cmd")
 	}
@@ -40,7 +39,7 @@ func TestShowToastSingleSlotReplacesPrevious(t *testing.T) {
 	// DebounceWindowUpdatesInPlace below covers the <300ms case).
 	m.toast.setAt = m.toast.setAt.Add(-2 * toastDebounceWindow)
 
-	m, cmd2 := m.showToast(toastWarn, "second", "", nil, false)
+	m, cmd2 := m.showToast(toastWarn, "second", "", false)
 	if cmd2 == nil {
 		t.Fatal("a toast outside the debounce window must return a new auto-dismiss Cmd")
 	}
@@ -58,13 +57,13 @@ func TestShowToastSingleSlotReplacesPrevious(t *testing.T) {
 // returning a second timer Cmd (one timer, not stacked).
 func TestShowToastDebounceWindowUpdatesInPlace(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, cmd1 := m.showToast(toastInfo, "first", "", nil, false)
+	m, cmd1 := m.showToast(toastInfo, "first", "", false)
 	if cmd1 == nil {
 		t.Fatal("setup: first showToast must return an auto-dismiss Cmd")
 	}
 	firstSeq := m.toast.seq
 
-	m, cmd2 := m.showToast(toastInfo, "second", "ctx", nil, false)
+	m, cmd2 := m.showToast(toastInfo, "second", "ctx", false)
 	if cmd2 != nil {
 		t.Fatal("within the debounce window, a second showToast must NOT return a new timer Cmd")
 	}
@@ -82,7 +81,7 @@ func TestShowToastDebounceWindowUpdatesInPlace(t *testing.T) {
 // (E3-I01 PFLICHT): sticky=true never returns an auto-dismiss Cmd.
 func TestStickyToastNoAutoDismiss(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, cmd := m.showToast(toastError, "conflict", "", nil, true)
+	m, cmd := m.showToast(toastError, "conflict", "", true)
 	if cmd != nil {
 		t.Fatal("sticky toast must not return an auto-dismiss Cmd")
 	}
@@ -95,7 +94,7 @@ func TestStickyToastNoAutoDismiss(t *testing.T) {
 // survives, non-sticky is cleared.
 func TestClearToastUnlessSticky(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, _ = m.showToast(toastError, "conflict", "", nil, true)
+	m, _ = m.showToast(toastError, "conflict", "", true)
 	m = m.clearToastUnlessSticky()
 	if m.toast == nil {
 		t.Fatal("a sticky toast must survive clearToastUnlessSticky")
@@ -114,7 +113,7 @@ func TestClearToastUnlessSticky(t *testing.T) {
 // hit-test): the box's right edge sits flush against m.width, y is 0.
 func TestToastGeometryTopRight(t *testing.T) {
 	m := model{width: 100, height: 24}
-	m, _ = m.showToast(toastInfo, "x", "", nil, false)
+	m, _ = m.showToast(toastInfo, "x", "", false)
 	x, y, w, _ := m.toastGeometry()
 	if y != 0 {
 		t.Errorf("y = %d, want 0 (top edge)", y)
@@ -131,7 +130,7 @@ func TestToastGeometryTopRight(t *testing.T) {
 // inside (including the corners) hits, a point far outside misses.
 func TestToastHitTest(t *testing.T) {
 	m := model{width: 100, height: 24}
-	m, _ = m.showToast(toastInfo, "x", "", nil, false)
+	m, _ = m.showToast(toastInfo, "x", "", false)
 	x, y, w, h := m.toastGeometry()
 
 	if !m.toastHit(x, y) {
@@ -157,7 +156,7 @@ func TestToastBoxGrowsForLongTitleAcrossAllSeverities(t *testing.T) {
 
 	for _, kind := range []toastKind{toastInfo, toastWarn, toastError} {
 		m := model{width: 120, height: 24}
-		m, _ = m.showToast(kind, longTitle, longContext, nil, false)
+		m, _ = m.showToast(kind, longTitle, longContext, false)
 
 		box := m.toastBox()
 		if strings.Contains(box, "…") {
@@ -190,7 +189,7 @@ func TestToastBoxGrowsForLongTitleAcrossAllSeverities(t *testing.T) {
 // terminal -- it wraps to more lines instead.
 func TestToastBoxWidthClampedToCapOnWideContent(t *testing.T) {
 	m := model{width: 200, height: 24}
-	m, _ = m.showToast(toastWarn, strings.Repeat("verylongword ", 20), "", nil, false)
+	m, _ = m.showToast(toastWarn, strings.Repeat("verylongword ", 20), "", false)
 	_, _, w, _ := m.toastGeometry()
 	if w > 70 {
 		t.Errorf("toastGeometry width = %d, want <= 70 (Cap, epic-E13-plan.md Item 1)", w)
@@ -202,31 +201,10 @@ func TestToastBoxWidthClampedToCapOnWideContent(t *testing.T) {
 // gets at least the old minimum width.
 func TestToastBoxWidthFloorOnNarrowTerminal(t *testing.T) {
 	m := model{width: 40, height: 24}
-	m, _ = m.showToast(toastInfo, "x", "", nil, false)
+	m, _ = m.showToast(toastInfo, "x", "", false)
 	_, _, w, _ := m.toastGeometry()
 	if w < 32 {
 		t.Errorf("toastGeometry width = %d, want >= 32 (floor, devd DD2-272 parity)", w)
-	}
-}
-
-// --- Click / dismiss ---
-
-// TestDismissToastJumpsToTarget guards dismissToast's target-adopt half: a
-// set target.view is applied to m.view before the toast is cleared.
-func TestDismissToastJumpsToTarget(t *testing.T) {
-	m := model{width: 90, height: 24, view: viewRoadmapRepo}
-	m, _ = m.showToast(toastInfo, "moved", "", &toastTarget{view: viewReady}, false)
-
-	tm, _ := m.dismissToast()
-	nm, ok := tm.(model)
-	if !ok {
-		t.Fatalf("dismissToast did not return a model, got %T", tm)
-	}
-	if nm.toast != nil {
-		t.Error("dismissToast must clear the toast")
-	}
-	if nm.view != viewReady {
-		t.Errorf("view = %v, want viewReady (target adopted)", nm.view)
 	}
 }
 
@@ -238,10 +216,10 @@ func TestDismissToastJumpsToTarget(t *testing.T) {
 // replaced; the current generation's own tick does.
 func TestToastExpiredMsgClearsOnlyMatchingGeneration(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, _ = m.showToast(toastInfo, "first", "", nil, false)
+	m, _ = m.showToast(toastInfo, "first", "", false)
 	staleSeq := m.toast.seq
 	m.toast.setAt = m.toast.setAt.Add(-2 * toastDebounceWindow)
-	m, _ = m.showToast(toastWarn, "second", "", nil, false)
+	m, _ = m.showToast(toastWarn, "second", "", false)
 
 	tm, _ := m.Update(toastExpiredMsg{seq: staleSeq})
 	nm := tm.(model)
@@ -267,7 +245,7 @@ func TestToastExpiredMsgClearsOnlyMatchingGeneration(t *testing.T) {
 // dismiss the wrong (new, unrelated) toast.
 func TestToastSeqStaysMonotonicAcrossReset(t *testing.T) {
 	m := model{width: 90, height: 24}
-	m, _ = m.showToast(toastInfo, "first", "", nil, false)
+	m, _ = m.showToast(toastInfo, "first", "", false)
 	staleSeq := m.toast.seq
 
 	// Simulate a toast-slot reset that is NOT a debounced update -- exactly
@@ -275,7 +253,7 @@ func TestToastSeqStaysMonotonicAcrossReset(t *testing.T) {
 	// = nil), independent of which one triggered it.
 	m.toast = nil
 
-	m, _ = m.showToast(toastWarn, "second", "", nil, false)
+	m, _ = m.showToast(toastWarn, "second", "", false)
 	if m.toast.seq == staleSeq {
 		t.Fatalf("second toast's seq (%d) collides with the pre-reset toast's seq (%d) -- want a NEW, never-reused generation", m.toast.seq, staleSeq)
 	}
@@ -376,10 +354,10 @@ func TestEscDismissesStickyToastOnlyWhenEscIsIdle(t *testing.T) {
 func TestStickyToastReplacingToastInWindowIgnoresOldTick(t *testing.T) {
 	clock, advance := fixedClock()
 	m := model{width: 90, height: 24, clock: clock}
-	m, _ = m.showToast(toastInfo, "first", "", nil, false)
+	m, _ = m.showToast(toastInfo, "first", "", false)
 	oldSeq := m.toast.seq
 	advance(toastDebounceWindow / 2)
-	m, cmd := m.showToast(toastError, "conflict", "", nil, true)
+	m, cmd := m.showToast(toastError, "conflict", "", true)
 	if cmd != nil {
 		t.Fatal("a sticky toast must start no timer")
 	}
@@ -394,9 +372,9 @@ func TestStickyToastReplacingToastInWindowIgnoresOldTick(t *testing.T) {
 func TestToastReplacingStickyInWindowExpires(t *testing.T) {
 	clock, advance := fixedClock()
 	m := model{width: 90, height: 24, clock: clock}
-	m, _ = m.showToast(toastError, "conflict", "", nil, true)
+	m, _ = m.showToast(toastError, "conflict", "", true)
 	advance(toastDebounceWindow / 2)
-	m, cmd := m.showToast(toastInfo, "saved", "", nil, false)
+	m, cmd := m.showToast(toastInfo, "saved", "", false)
 	if cmd == nil {
 		t.Fatal("a non-sticky toast replacing a sticky one must start a timer")
 	}
@@ -411,15 +389,15 @@ func TestToastReplacingStickyInWindowExpires(t *testing.T) {
 func TestToastDebounceFollowsModelClock(t *testing.T) {
 	clock, advance := fixedClock()
 	m := model{width: 90, height: 24, clock: clock}
-	m, _ = m.showToast(toastInfo, "a", "", nil, false)
+	m, _ = m.showToast(toastInfo, "a", "", false)
 	seq := m.toast.seq
 	advance(toastDebounceWindow - time.Millisecond)
-	m, cmd := m.showToast(toastInfo, "b", "", nil, false)
+	m, cmd := m.showToast(toastInfo, "b", "", false)
 	if cmd != nil || m.toast.seq != seq || m.toast.title != "b" {
 		t.Fatalf("inside the window: want in-place update without timer, got seq %d title %q cmd %v", m.toast.seq, m.toast.title, cmd != nil)
 	}
 	advance(toastDebounceWindow)
-	m, cmd = m.showToast(toastInfo, "c", "", nil, false)
+	m, cmd = m.showToast(toastInfo, "c", "", false)
 	if cmd == nil || m.toast.seq == seq {
 		t.Fatalf("outside the window: want a new generation with timer, got seq %d cmd %v", m.toast.seq, cmd != nil)
 	}
@@ -430,10 +408,10 @@ func TestToastDebounceFollowsModelClock(t *testing.T) {
 func TestToastWithOtherLifetimeInWindowStartsOwnTimer(t *testing.T) {
 	clock, advance := fixedClock()
 	m := model{width: 90, height: 24, clock: clock}
-	m, _ = m.showToast(toastInfo, "saved", "", nil, false)
+	m, _ = m.showToast(toastInfo, "saved", "", false)
 	infoSeq := m.toast.seq
 	advance(toastDebounceWindow / 2)
-	m, cmd := m.showToast(toastError, "failed", "", nil, false)
+	m, cmd := m.showToast(toastError, "failed", "", false)
 	if cmd == nil || m.toast.seq == infoSeq {
 		t.Fatalf("error toast replacing info in the window must start a new generation with a timer: seq %d (old %d) cmd %v", m.toast.seq, infoSeq, cmd != nil)
 	}

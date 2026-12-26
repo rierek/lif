@@ -327,7 +327,7 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 	for _, r := range m.settings.Repos {
 		if r == repoDir {
 			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastInfo, "already registered", "", nil, false)
+			m, toastCmd = m.showToast(toastInfo, "already registered", "", false)
 			return m, toastCmd
 		}
 	}
@@ -339,10 +339,10 @@ func (m model) registerProject() (tea.Model, tea.Cmd) {
 // repo to the live settings.
 func (m model) applyRepoRegistered(msg repoRegisteredMsg) (tea.Model, tea.Cmd) {
 	if msg.err != nil {
-		return m.showToast(toastError, msg.err.Error(), "", nil, false)
+		return m.showToast(toastError, msg.err.Error(), "", false)
 	}
 	m.settings.Repos = msg.repos
-	return m.showToast(toastInfo, "Registered: "+msg.slug, "", nil, false)
+	return m.showToast(toastInfo, "Registered: "+msg.slug, "", false)
 }
 
 // paletteChromeLines is what the Command-Center spends outside its command
@@ -375,7 +375,8 @@ func (m model) paletteBox() string {
 	if m.height > 0 {
 		labels := make([]string, len(items))
 		for i, it := range items {
-			labels[i] = it.label
+			// as the box wraps it, behind menuList's two-column marker
+			labels[i] = wrapText("  "+it.label, modalContentWidth(width))
 		}
 		lo, hi = rowWindow(labels, m.palList.cursor, max(m.height-paletteChromeLines(hint, width), pickerMinRows))
 	}

@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -162,7 +163,8 @@ branch refs/heads/beans/beans-good
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := parsePorcelain(tt.input, tt.worktreesDir, nil)
+			// Callers pass a native path; parsePorcelain converts git's slashes.
+			got := parsePorcelain(tt.input, filepath.FromSlash(tt.worktreesDir), nil)
 			if len(got) != tt.want {
 				t.Fatalf("got %d worktrees, want %d", len(got), tt.want)
 			}
@@ -677,7 +679,12 @@ func TestCreateRunsSetupCommand(t *testing.T) {
 	repoDir, _, wtRoot := initTestRepo(t)
 
 	// Use a setup command that creates a marker file
-	mgr := NewManager(repoDir, wtRoot, "", "touch .setup-done")
+	// The setup command runs in PowerShell on Windows.
+	setup := "touch .setup-done"
+	if runtime.GOOS == "windows" {
+		setup = "New-Item -ItemType File .setup-done"
+	}
+	mgr := NewManager(repoDir, wtRoot, "", setup)
 
 	// Track setup completion via callback
 	done := make(chan bool, 1)
@@ -1001,7 +1008,7 @@ detached
 		"lif/both":     true,
 		"beans/both":   true,
 	}
-	got := parsePorcelain(input, dir, func(branch string) bool { return exists[branch] })
+	got := parsePorcelain(input, filepath.FromSlash(dir), func(branch string) bool { return exists[branch] })
 	requireBranches(t, got, map[string]string{
 		"legacy":   "beans/legacy",
 		"current":  "lif/current",
@@ -1171,8 +1178,12 @@ func TestLegacyBranchWorktrees_oneGitCall(t *testing.T) {
 	}
 	binDir := t.TempDir()
 	logPath := filepath.Join(binDir, "calls.log")
-	script := "#!/bin/sh\necho \"$@\" >> " + logPath + "\nexec " + realGit + " \"$@\"\n"
-	if err := os.WriteFile(filepath.Join(binDir, "git"), []byte(script), 0o755); err != nil {
+	name, script := "git", "#!/bin/sh\necho \"$@\" >> "+logPath+"\nexec "+realGit+" \"$@\"\n"
+	if runtime.GOOS == "windows" {
+		// Windows runs no #! script; a git.cmd on PATH comes before git.exe.
+		name, script = "git.cmd", "@echo %*>> \""+logPath+"\"\r\n@\""+realGit+"\" %*\r\n"
+	}
+	if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))

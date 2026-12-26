@@ -1,6 +1,8 @@
 package theme
 
 import (
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -193,8 +195,29 @@ func TestPriorityColorMapping(t *testing.T) {
 	}
 }
 
+// TestCustomPriorityGlyph — a configured priority shows its symbol, without
+// one the fallback glyph; ASCII mode keeps only ASCII symbols.
+func TestCustomPriorityGlyph(t *testing.T) {
+	ui.SetPrioritySymbols(map[string]string{"urgent": "^", "star": "★", "someday": ""})
+	t.Cleanup(func() { ui.SetPrioritySymbols(nil) })
+
+	for _, c := range []struct{ ascii, priority, want string }{
+		{"", "urgent", "^"},
+		{"", "star", "★"},
+		{"", "someday", "·"},
+		{"1", "urgent", "^"},
+		{"1", "star", "."},
+		{"1", "someday", "."},
+	} {
+		t.Setenv("LIF_TUI_ASCII_ICONS", c.ascii)
+		if got := priorityIconGlyph(c.priority); got != c.want {
+			t.Errorf("priorityIconGlyph(%q), ascii=%q: %q, want %q", c.priority, c.ascii, got, c.want)
+		}
+	}
+}
+
 // TestThemeApplyLatteChangesBase — Apply puts a flavour's palette in force and
-// rebuilds the styles; the fixed Hint/Select stay.
+// rebuilds the styles.
 func TestThemeApplyLatteChangesBase(t *testing.T) {
 	t.Cleanup(func() { Apply(ui.DefaultTheme()) })
 	latte, ok := ui.ThemeByName("latte")
@@ -213,6 +236,27 @@ func TestThemeApplyLatteChangesBase(t *testing.T) {
 	}
 }
 
+// contrast is the WCAG 2 contrast ratio of two #rrggbb colours.
+func contrast(t *testing.T, a, b lipgloss.Color) float64 {
+	t.Helper()
+	lum := func(c lipgloss.Color) float64 {
+		n, err := strconv.ParseUint(strings.TrimPrefix(string(c), "#"), 16, 32)
+		if err != nil {
+			t.Fatalf("colour %q: %v", c, err)
+		}
+		lin := func(shift uint) float64 {
+			v := float64(n>>shift&0xff) / 255
+			if v <= 0.04045 {
+				return v / 12.92
+			}
+			return math.Pow((v+0.055)/1.055, 2.4)
+		}
+		return 0.2126*lin(16) + 0.7152*lin(8) + 0.0722*lin(0)
+	}
+	la, lb := lum(a), lum(b)
+	return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+}
+
 // TestHeaderInactiveStyleIsTeal guards B06 (EXPERIMENT, design-spec.md §15
 // PF-16, bean bt-ntoz/bt-czpf, 2026-07-16): the new HeaderInactive token --
 // used for the Accordion's CLOSED Section-Header title (accordion.go) --
@@ -229,18 +273,17 @@ func TestHeaderInactiveStyleIsTeal(t *testing.T) {
 	}
 }
 
-// TestBindingKeyDescStylesAreTealAndSubtext guards D06 (design-spec.md §15
-// PF-16, bean bt-ntoz/bt-d8kc): the Header/Footer keybinding-hint tokens --
-// key rendered Teal, description rendered Subtext -- and that BindingKey is
-// its OWN token, independent of the B06-EXPERIMENT HeaderInactive (which
-// happens to share the same Teal hex today but is a separate, still-pending
-// decision -- see this file's own TestHeaderInactiveStyleIsTeal and
-// theme.go's BindingKey doc comment).
-func TestBindingKeyDescStylesAreTealAndSubtext(t *testing.T) {
-	if got := BindingKey.GetForeground(); got != Teal {
-		t.Errorf("BindingKey.GetForeground() = %v, want Teal %v", got, Teal)
-	}
-	if got := BindingDesc.GetForeground(); got != Subtext {
-		t.Errorf("BindingDesc.GetForeground() = %v, want Subtext %v", got, Subtext)
+// TestTextRolesReadInEveryFlavour — key hints, their descriptions and hint
+// text keep 4.5:1 on the base of every flavour.
+func TestTextRolesReadInEveryFlavour(t *testing.T) {
+	t.Cleanup(func() { Apply(ui.DefaultTheme()) })
+	for name, flavour := range ui.Themes() {
+		Apply(flavour)
+		for role, style := range map[string]lipgloss.Style{"key": BindingKey, "description": BindingDesc, "hint": Muted} {
+			fg, ok := style.GetForeground().(lipgloss.Color)
+			if !ok || contrast(t, fg, Base) < 4.5 {
+				t.Errorf("%s: %s %v on base %v has contrast below 4.5:1", name, role, fg, Base)
+			}
+		}
 	}
 }

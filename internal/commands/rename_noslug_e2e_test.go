@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // A prefixed item renamed with --no-slug must keep resolving under its ID.
@@ -23,7 +25,7 @@ func TestRenameNoSlugKeepsPrefixedID(t *testing.T) {
 		t.Helper()
 		cmd := exec.Command(completionTestBinary, append([]string{"--lif-path", store}, args...)...)
 		cmd.Dir = dir
-		cmd.Env = append(cmd.Environ(), "HOME="+dir)
+		cmd.Env = append(cmd.Environ(), testhome.Env(dir)...)
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("lif %v: %v\n%s", args, err, out)

@@ -122,7 +122,7 @@ func TestCursorDownMovesOneBeanNotOneLine(t *testing.T) {
 	}
 	// ...including when the bean it leaves occupies several screen lines.
 	for i := range nodes {
-		if nodes[i].bean != nil && len(treeRowLines(nodes[i], "", 28)) > 1 {
+		if nodes[i].bean != nil && len(treeRowLines(nodes[i], "", 28, false)) > 1 {
 			m.cursorID = nodes[i].id
 			m = m.treeCursorMove(nodes, 1)
 			if i+1 < len(nodes) && m.cursorID != nodes[i+1].id {

@@ -19,9 +19,9 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 changes are the latest; the 0.15 changes are the next newest; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.24 changes are the latest, then come the 0.23, 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
 
-### lif-serve signs in each browser (0.23)
+### lif-serve signs in each browser (0.24)
 
 Only for a server that asks for the access token (`--require-token`, `--public-url`, `--host`).
 
@@ -35,7 +35,7 @@ Only for a server that asks for the access token (`--require-token`, `--public-u
 | no device list | a kept token (`--token-file`, `LIF_SERVE_TOKEN`) also keeps a list under `~/.lif/devices/`; without a writable home folder it stays in memory, and the log says so | Give the service a home folder, or sign in again after each restart. |
 | two servers on one store may have two tokens | each start signs the devices of the other token out | Start both with the same token file and the same remote flags. |
 
-### Requests lif-serve answers differently (0.23)
+### Requests lif-serve answers differently (0.24)
 
 These hold for every server, also on loopback without a token.
 
@@ -45,13 +45,23 @@ These hold for every server, also on loopback without a token.
 | a search text of any length, also in `lif list --search` | at most 1,024 bytes; a longer one is an error that names the limit | Shorten the text. |
 | a GraphQL subscription by `POST` answered with the first event | refused with an error | Use a WebSocket. |
 
-### itemChanged and archived items (0.23)
+### itemChanged and archived items (0.24)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | the `itemChanged` subscription delivered archived items in the snapshot and in its events | archived items stay out unless the subscription passes `includeArchived: true`; an item archived while the subscriber holds it arrives as `DELETED`, one restored from the archive as `CREATED` | A client that shows archived items subscribes with `itemChanged(includeArchived: true)`. |
 
-### Archive moves are checked (0.23)
+### Deletes go to the trash (0.24)
+
+If you use the command line: `lif delete` no longer removes the file for good, it moves the item with its attachments to the trash. `lif trash list` shows the trash, `lif trash restore <id>` brings an item back, and `lif trash empty` removes the items for good.
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `lif delete`, delete in the terminal UI and the mutation `deleteItem` removed the item file | the item moves to `.trash/` in the store, which Git ignores, and its ID stays taken | A script that wants the files gone also runs `lif trash empty -f <id>`. |
+| `pkg/itemcore`: `Core.Delete(id)` removed the file and left the links | `Core.Delete(id, ifMatch)` moves the item to the trash and removes the links to it | Pass `nil` to delete without an etag check, and drop a `RemoveLinksTo` call before it. `Core.PurgeTrashed(id)` removes the files. |
+| `itemgraph.RedundantEdges`, with the types `Edge` and `RedundantEdge` | the same names in `pkg/item` | Import `github.com/rierek/lif/pkg/item`. |
+
+### Archive moves are checked (0.24)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
@@ -68,11 +78,24 @@ New, not breaking: `UpdateItemInput.archived`, the field `Item.archived` and `it
 | --- | --- | --- |
 | removing a link whose target is a short ID of more than one item: `FILE_ERROR` | `VALIDATION_ERROR`, in the API and with `--json` | Match on the code, not the message; use the full ID. |
 
-### Go package `pkg/itemcore`: `WithExpectedETag` removed (0.23)
+### CLI, tasks and filters (0.23)
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. Only Go programs that import the package are affected. |
+| on Windows, task, hook and worktree setup commands ran in `sh`; the web terminal and the run command used `$SHELL` | all of them run in PowerShell | Rewrite `sh` steps and run commands for [PowerShell](../../reference/configuration/tasks/). |
+| a gate ran once per write | it can run up to 21 times when other writes change the item meanwhile | Make gate tasks [safe to repeat](../../reference/configuration/hooks/#stages-and-gates). |
+| `lif create ""` created an item named `Untitled` | it is refused | Leave the title out of [`lif create`](../../reference/commands/lif-create/) to get the default name. |
+| an invalid search query exited with 1 | it exits with 0 and searches the words as plain text | Do not use the exit code to detect a bad [search query](../../reference/search-syntax/#limits). |
+| the blocking filters saw `blocking` links only, also of finished blockers | they count links stored on either item and skip completed or scrapped blockers | Check scripts that use [`--has-blocking` or `--no-blocking`](../../reference/commands/lif-list/) and the [GraphQL filters](../../reference/graphql/). |
+
+### Go package `pkg/itemcore` (0.23)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `Core.Update` without If-Match wrote over a newer state of the item; `WithExpectedETag(etag)` added a check | `Core.Update` without If-Match checks the etag of the item it is given and returns `ETagMismatchError` for an outdated copy; the option is gone | Remove the option. On the error, read the item again and apply the change to it. A copy of a never-saved item (`WithPersist(false)`) that was read before its first update is not checked: the last write wins. Only Go programs that import the package are affected. |
+| `Core.Update` with If-Match compared only the If-Match value | the given item must also be of that state, else `ETagMismatchError` | Read the item again and apply the change to it. |
+| `Core.Search` returned an error for an invalid query | it searches the words of the text as plain text and returns no error | Do not use the error to detect an invalid query. |
+| `Core.Update` wrote to the `Path` and `Slug` of the given item | it overwrites both with those of the stored item | Move a file with `PlanRenameSlug` and `ApplyRename`, `Archive` or `Unarchive`. |
 
 ### lif-serve network defaults (0.15)
 

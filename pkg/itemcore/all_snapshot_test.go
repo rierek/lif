@@ -10,13 +10,14 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // benchCore builds a core holding n items without the *testing.T-bound
 // helpers, so both tests and benchmarks can use it.
 func benchCore(tb testing.TB, n int) *Core {
 	tb.Helper()
-	tb.Setenv("HOME", tb.TempDir()) // keep the persisted search index out of the real ~/.beans
+	testhome.Set(tb, tb.TempDir()) // keep the persisted search index out of the real ~/.beans
 	itemsDir := filepath.Join(tb.TempDir(), config.DefaultStoreDir)
 	if err := os.MkdirAll(itemsDir, 0755); err != nil {
 		tb.Fatalf("creating test .beans dir: %v", err)

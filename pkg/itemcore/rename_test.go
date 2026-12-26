@@ -10,7 +10,22 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
+
+// freePort returns a loopback port that nothing listened on a moment ago.
+// A prefix rebrand refuses while something answers on the configured server
+// port, so tests must not use the default 8080, where a developer's own
+// lif-serve or another program may listen.
+func freePort(t *testing.T) int {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return ln.Addr().(*net.TCPAddr).Port
+}
 
 // newTestCore builds a Core over a temp .beans dir with one item file.
 func newTestCore(t *testing.T, prefix string, files map[string]string) *Core {
@@ -31,6 +46,7 @@ func newTestCore(t *testing.T, prefix string, files map[string]string) *Core {
 	}
 	cfg := config.DefaultWithPrefix(prefix)
 	cfg.SetConfigDir(repo) // ensure Save/ConfigDir target repo root
+	cfg.Server.Port = freePort(t)
 	c := New(itemsDir, cfg)
 	if err := c.Load(); err != nil {
 		t.Fatal(err)
@@ -369,15 +385,15 @@ func TestNewItemPath(t *testing.T) {
 		},
 		{
 			name: "nested subdir preserved", oldPath: "epic-auth/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "slug", want: filepath.Join("epic-auth", "tp-zzzz--slug.md"),
+			newID: "tp-zzzz", newSlug: "slug", want: "epic-auth/tp-zzzz--slug.md",
 		},
 		{
 			name: "deeply nested subdir preserved", oldPath: "epic-auth/sub/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "newslug", want: filepath.Join("epic-auth", "sub", "tp-zzzz--newslug.md"),
+			newID: "tp-zzzz", newSlug: "newslug", want: "epic-auth/sub/tp-zzzz--newslug.md",
 		},
 		{
 			name: "nested subdir, slug cleared", oldPath: "epic-auth/tp-aaaa--slug.md",
-			newID: "tp-zzzz", newSlug: "", want: filepath.Join("epic-auth", "tp-zzzz--.md"),
+			newID: "tp-zzzz", newSlug: "", want: "epic-auth/tp-zzzz--.md",
 		},
 	}
 	for _, tt := range tests {
@@ -461,7 +477,7 @@ func TestRenameID_cascadesRefs_nestedSubdir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantPath := filepath.Join("epic-auth", "tp-zzzz--parent.md")
+	wantPath := "epic-auth/tp-zzzz--parent.md"
 	if len(plan.Changes) != 1 || plan.Changes[0].NewPath != wantPath {
 		t.Fatalf("Changes = %+v, want NewPath %q", plan.Changes, wantPath)
 	}
@@ -670,7 +686,7 @@ func TestRebrand_samePrefixRejected(t *testing.T) {
 // project-name resolution mirrors serve.go:115-117 (GetProjectName() first,
 // basename(ConfigDir()) only as fallback).
 func TestGuard_activeWorktreeRefusesRebrand(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the default worktree root lives under HOME
+	testhome.Set(t, t.TempDir()) // the default worktree root lives under HOME
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})
@@ -704,7 +720,7 @@ func TestGuard_activeWorktreeRefusesRebrand(t *testing.T) {
 // worktree marker there refuses the rebrand.
 func TestGuard_legacyWorktreeRootRefusesRebrand(t *testing.T) {
 	home := t.TempDir()
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})
@@ -731,7 +747,7 @@ func TestGuard_legacyWorktreeRootRefusesRebrand(t *testing.T) {
 // not false-positive: an existing (but empty, or marker-less) worktree
 // directory must not block a rebrand.
 func TestGuard_activeWorktreeAllowsRebrand_whenDirEmpty(t *testing.T) {
-	t.Setenv("HOME", t.TempDir()) // the default worktree root lives under HOME
+	testhome.Set(t, t.TempDir()) // the default worktree root lives under HOME
 	c := newTestCore(t, "tp-", map[string]string{
 		"tp-aaaa--a.md": "---\n# tp-aaaa\ntitle: A\nstatus: todo\ntype: task\n---\n",
 	})

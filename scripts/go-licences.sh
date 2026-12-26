@@ -22,10 +22,12 @@ github.com/mattn/go-localereader@v0.0.1 Unknown'
 # go-licenses classifies one licence file per directory, so a module with several needs a person to read each:
 # "module file...". Any other file fails. NOTICE, PATENTS and THIRD-PARTY-NOTICES are not licence files.
 #   roaring, vellum: Apache-2.0 (roaring's LICENSE adds BSD-3-Clause parts from Go).
+#   go-udiff: LICENSE-BSD (BSD-3-Clause, the code taken from Go) and LICENSE-MIT; both apply.
 #   golang-lru: simplelru/LICENSE_list is the BSD-3-Clause of Go's list.go.
 #   yaml.v2: LICENSE.libyaml is MIT.
 REVIEWED_FILES='github.com/RoaringBitmap/roaring/v2 LICENSE LICENSE-2.0.txt
 github.com/blevesearch/vellum LICENSE levenshtein/LICENSE
+github.com/aymanbagabas/go-udiff LICENSE-BSD LICENSE-MIT
 github.com/hashicorp/golang-lru/v2 LICENSE simplelru/LICENSE_list
 gopkg.in/yaml.v2 LICENSE LICENSE.libyaml'
 

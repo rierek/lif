@@ -59,7 +59,9 @@ Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Comm
 
 ## Extra keys
 
-Every other front matter key is kept and written after the fields above, in the order of the file; new keys follow, sorted by name. A write leaves the text of an extra key alone unless it changes the value: `ver: 1.10  # note` stays as it is, with its quotes, comments and line breaks, and so do the comment lines above the key. A value that Lif cannot copy on its own, such as an alias of an anchor under a key that is gone or a value in a front matter that is indented or on one line, is written out: the value stays, its text does not. A comment at the end of the front matter stays at the end. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
+Every other front matter key is kept and written after the fields above, in the order of the file; new keys follow, sorted by name. A write leaves the text of an extra key alone unless it changes the value: `ver: 1.10  # note` stays as it is, with its quotes, comments and line breaks, and so do the comment lines above the key. A value that Lif cannot copy on its own, such as an alias of an anchor under a key that is gone or a value in a front matter that is indented or on one line, is written out: the value stays, its text does not. A comment at the end of the front matter stays at the end. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them. `--set` also rejects the key `<<`, keys with control characters, line breaks or a byte order mark, and keys over 256 bytes.
+
+A new or changed multi-line value is written as a readable block. Lif quotes it only when a block would not read back unchanged.
 
 `summary:` is an ordinary extra key with no special handling. `lif list --where key=value` filters on it; repeat the flag for AND. Extra keys are not searchable ([Search syntax](../search-syntax/)). `require_fields_on` and `commit_field` use extra keys: [Configuration](../configuration/types-and-statuses/#status-dependent-required-fields).
 
@@ -100,8 +102,9 @@ Editing files by hand is allowed. Lif loads and reloads without validating hiera
 
 | `lif check` finds | `lif check` does not find |
 |---|---|
-| Unknown type | Duplicate IDs |
-| Unknown status or priority | Front matter syntax errors beyond loading |
+| Unknown type | Front matter syntax errors beyond loading |
+| Unknown status or priority | |
+| Duplicate IDs | |
 | Invalid tags | |
 | File name that gives another ID than the file records in `# <id>` (a hand rename, since 0.15) | |
 | Parent of a type the type table does not allow | |

@@ -31,7 +31,7 @@ func (m model) roadmapBlocks(nodes []treeNode, width int) [][]string {
 			rows[r].Marker = "▸"
 		}
 	}
-	itemBlocks := ui.TreeBlocksMeasured(rows, ui.RowsFromFlatItems(all), width, false, data.ActiveConfig())
+	itemBlocks := ui.TreeBlocksMeasured(rows, ui.RowsFromFlatItems(all), width, false, m.shortTerminal(), data.ActiveConfig())
 
 	slug := m.beanIDPrefix()
 	blocks := make([][]string, len(nodes))
@@ -42,7 +42,7 @@ func (m model) roadmapBlocks(nodes []treeNode, width int) [][]string {
 			r++
 			continue
 		}
-		blocks[i] = treeRowLines(n, slug, width)
+		blocks[i] = treeRowLines(n, slug, width, m.shortTerminal())
 	}
 	return blocks
 }

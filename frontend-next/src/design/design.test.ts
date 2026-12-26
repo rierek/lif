@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain .mjs without types
 import { baselineReference } from '../../scripts/lint-tiers.mjs';
@@ -30,7 +30,9 @@ import {
 const app = resolve(__dirname, '..', '..');
 const root = resolve(app, '..');
 const src = join(app, 'src');
-const rel = (path: string) => relative(root, path);
+// Paths with `/` on Windows too, as the register, the rules and the messages write them.
+const posix = (from: string, path: string) => relative(from, path).split(sep).join('/');
+const rel = (path: string) => posix(root, path);
 const read = (path: string) => readFileSync(path, 'utf8');
 const files = (dir: string, suffix: string): string[] =>
   existsSync(dir)
@@ -100,7 +102,7 @@ const h2 = (text: string) => [...text.replace(/```[\s\S]*?```/g, '').matchAll(/^
 
 // The conformance rules (src/design/conformance.ts) on the repository: each sweep must find something to check.
 const appFiles: Files = { exists: (path) => existsSync(join(app, path)), read: (path) => read(join(app, path)) };
-const parsed = stories.filter((s) => s.title).map((s) => readStory(relative(app, s.file), s.text));
+const parsed = stories.filter((s) => s.title).map((s) => readStory(posix(app, s.file), s.text));
 const areaOf = (story: StoryFile) => story.title!.split('/')[0];
 const isComponent = (story: StoryFile) => (COMPONENT_AREAS as readonly string[]).includes(areaOf(story));
 /** A part or a page: both have a Docs page beside their story (plan sec. 20.1). */
@@ -126,10 +128,10 @@ it('R12: binds every MDX page to existing story exports; a part Docs page follow
     const story = parsed.find((s) => join(app, s.file) === file.replace(/\.mdx$/, '.stories.tsx'));
     const exportsOf = (spec: string) => {
       const target = `${resolve(dirname(file), spec)}.tsx`;
-      return existsSync(target) ? readStory(relative(app, target), read(target)).exports.map((e) => e.name) : null;
+      return existsSync(target) ? readStory(posix(app, target), read(target)).exports.map((e) => e.name) : null;
     };
     const part = story && isDocumented(story) ? { level: areaOf(story), exports: story.exports.map((e) => e.name) } : null;
-    problems.push(...mdxProblems(relative(app, file), read(file), part, exportsOf));
+    problems.push(...mdxProblems(posix(app, file), read(file), part, exportsOf));
   }
   for (const story of parsed.filter(isDocumented)) {
     if (!existsSync(join(app, story.file.replace('.stories.tsx', '.mdx')))) problems.push(`${story.file}: no MDX page beside it. Add ${story.file.replace('.stories.tsx', '.mdx')}.`);

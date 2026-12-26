@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -21,12 +22,12 @@ func notAllowed(cfg *config.Config, gates string) string {
 
 func TestT01_NotAllowedProjectHooksDoNotRunAndWarnOnce(t *testing.T) {
 	p := newProj(t, tasksOf(
-		task("pa", `touch "$LIF_ROOT/project-after"`),
-		task("pg", `touch "$LIF_ROOT/project-gate"`))+
+		task("pa", touchRoot("project-after")),
+		task("pg", touchRoot("project-gate")))+
 		hooksOf(
 			hook("p-after", "event: [updated]", "run: pa"),
 			hook("p-gate", "stage: before", "event: [updated]", "run: pg")))
-	p.global(tasksOf(task("ga", `touch "$LIF_ROOT/global-after"`)) +
+	p.global(tasksOf(task("ga", touchRoot("global-after"))) +
 		hooksOf(hook("g-after", "event: [updated]", "run: ga")))
 
 	if ran, err := p.d.Gate(toProgress()); ran || err != nil {
@@ -49,8 +50,8 @@ func TestT01_NotAllowedProjectHooksDoNotRunAndWarnOnce(t *testing.T) {
 
 func TestT02_ChangedTaskStepRevokesTheAllow(t *testing.T) {
 	const when = "event: [updated]"
-	v1 := tasksOf(task("t", `echo v1 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", when, "run: t"))
-	v2 := tasksOf(task("t", `echo v2 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", when, "run: t"))
+	v1 := tasksOf(task("t", appendRoot("v1", "log"))) + hooksOf(hook("h", when, "run: t"))
+	v2 := tasksOf(task("t", appendRoot("v2", "log"))) + hooksOf(hook("h", when, "run: t"))
 	p := newProj(t, v1)
 	p.allow()
 	if !p.d.Fire(toProgress()) {
@@ -114,6 +115,9 @@ func TestT04_TrustFileIsPrivate(t *testing.T) {
 	dir := filepath.Join(home, config.HomeDir)
 	file := filepath.Join(dir, "allowed-hooks.yml")
 
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX file modes do not exist on Windows")
+	}
 	if info, err := os.Stat(file); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("trust file: %v, %v; want mode 0600", info, err)
 	}
@@ -135,7 +139,7 @@ func TestT04_TrustFileIsPrivate(t *testing.T) {
 
 func TestT05_GlobalGateNeedsNoAllow(t *testing.T) {
 	p := newProj(t, tasksOf(task("noop", "true")))
-	p.global(tasksOf(task("deny", "echo nope\nexit 1")) +
+	p.global(tasksOf(task("deny", pick("echo nope\nexit 1", "[Console]::Out.Write(\"nope`n\")\nexit 1"))) +
 		hooksOf(hook("g", "stage: before", "event: [updated]", "run: deny")))
 
 	ran, err := p.d.Gate(toProgress())
@@ -149,7 +153,7 @@ func TestT05_GlobalGateNeedsNoAllow(t *testing.T) {
 }
 
 func TestT06_OneDispatcherFollowsTrustAndGlobalFileChanges(t *testing.T) {
-	p := newProj(t, tasksOf(task("t", `echo ran >> "$LIF_ROOT/log"`))+
+	p := newProj(t, tasksOf(task("t", appendRoot("ran", "log")))+
 		hooksOf(hook("h", "event: [updated]", "run: t")))
 	p.allow()
 
@@ -192,8 +196,8 @@ func TestT06_OneDispatcherFollowsTrustAndGlobalFileChanges(t *testing.T) {
 
 func TestT07_OneAllowCoversEveryWorktreeOfTheRepository(t *testing.T) {
 	isolate(t)
-	v1 := tasksOf(task("t", `echo v1 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", "event: [updated]", "run: t"))
-	v2 := tasksOf(task("t", `echo v2 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", "event: [updated]", "run: t"))
+	v1 := tasksOf(task("t", appendRoot("v1", "log"))) + hooksOf(hook("h", "event: [updated]", "run: t"))
+	v2 := tasksOf(task("t", appendRoot("v2", "log"))) + hooksOf(hook("h", "event: [updated]", "run: t"))
 	mainDir := t.TempDir()
 	writeFile(t, filepath.Join(mainDir, config.ConfigFileName), v1)
 	gitInit(t, mainDir)
@@ -239,7 +243,7 @@ func TestT08_SymlinkedAndPhysicalPathShareTheAllow(t *testing.T) {
 				t.Fatal(err)
 			}
 			writeFile(t, filepath.Join(phys, config.ConfigFileName),
-				tasksOf(task("t", `touch "$LIF_ROOT/ran"`))+hooksOf(hook("h", "event: [updated]", "run: t")))
+				tasksOf(task("t", touchRoot("ran")))+hooksOf(hook("h", "event: [updated]", "run: t")))
 			if tc.inGit {
 				gitInit(t, phys)
 			}
@@ -255,7 +259,7 @@ func TestT08_SymlinkedAndPhysicalPathShareTheAllow(t *testing.T) {
 }
 
 func TestT09_NotAllowedProjectDoesNotHideAGlobalGate(t *testing.T) {
-	p := newProj(t, tasksOf(task("never", `touch "$LIF_ROOT/project-ran"`))+
+	p := newProj(t, tasksOf(task("never", touchRoot("project-ran")))+
 		hooksOf(hook("x", "stage: before", "event: [updated]", "tags: [never]", "run: never")))
 	p.global(tasksOf(task("block", "exit 1")) +
 		hooksOf(hook("x", "stage: before", "event: [updated]", "run: block")))
@@ -270,17 +274,18 @@ func TestT09_NotAllowedProjectDoesNotHideAGlobalGate(t *testing.T) {
 }
 
 func TestT11_CommentsAndKeyOrderKeepTheAllow(t *testing.T) {
-	const v1 = `tasks:
+	step := appendRoot("ran", "log")
+	v1 := `tasks:
   t:
     steps:
       - |
-        echo ran >> "$LIF_ROOT/log"
+        ` + step + `
 hooks:
   h:
     event: [updated]
     run: t
 `
-	const v2 = `# project config, edited
+	v2 := `# project config, edited
 hooks:
   # runs the task below
   h:
@@ -290,7 +295,7 @@ tasks:
   t:
     steps:
       - |
-        echo ran >> "$LIF_ROOT/log"
+        ` + step + `
 `
 	p := newProj(t, v1)
 	p.allow()
@@ -379,8 +384,8 @@ func TestFingerprintCoversHooksAndTasks(t *testing.T) {
 // new file.
 func TestT20_ConfigChangedOnDiskAfterStartIsNotAllowed(t *testing.T) {
 	const when = "event: [updated]"
-	v1 := tasksOf(task("t", `echo v1 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", when, "run: t"))
-	v2 := tasksOf(task("t", `echo v2 >> "$LIF_ROOT/log"`)) + hooksOf(hook("h", when, "run: t"))
+	v1 := tasksOf(task("t", appendRoot("v1", "log"))) + hooksOf(hook("h", when, "run: t"))
+	v2 := tasksOf(task("t", appendRoot("v2", "log"))) + hooksOf(hook("h", when, "run: t"))
 	p := newProj(t, v1)
 	p.allow()
 	if !p.d.Fire(toProgress()) {
@@ -402,7 +407,7 @@ func TestT20_ConfigChangedOnDiskAfterStartIsNotAllowed(t *testing.T) {
 // A gate of the config that this process read stays on when the file changes
 // on disk (edit, then `lif hooks allow`): it blocks until a restart.
 func TestT20b_ChangedConfigKeepsProjectGatesClosed(t *testing.T) {
-	v1 := tasksOf(task("pg", `touch "$LIF_ROOT/gate-ran"`)) +
+	v1 := tasksOf(task("pg", touchRoot("gate-ran"))) +
 		hooksOf(hook("p-gate", "stage: before", "event: [updated]", "run: pg"))
 	p := newProj(t, v1)
 	p.allow()
@@ -415,6 +420,10 @@ func TestT20b_ChangedConfigKeepsProjectGatesClosed(t *testing.T) {
 	}
 	if p.exists("gate-ran") {
 		t.Error("the stale gate task ran")
+	}
+	// The JSON answer of the write carries the line that stderr got.
+	if w := p.d.Warnings(); len(w) != 1 || p.warn.String() != "warning: "+w[0]+"\n" {
+		t.Errorf("Warnings() = %q, want the printed line %q", w, p.warn.String())
 	}
 }
 
@@ -515,7 +524,7 @@ func TestStatusSaysWhetherProjectHooksRun(t *testing.T) {
 // Edit, allow the new file, revert the file: the process holds the old config
 // and the trust entry names the new one. The gates must not switch off.
 func TestT20c_AllowThenRevertKeepsGatesClosed(t *testing.T) {
-	v1 := tasksOf(task("pg", `touch "$LIF_ROOT/gate-ran"`)) +
+	v1 := tasksOf(task("pg", touchRoot("gate-ran"))) +
 		hooksOf(hook("p-gate", "stage: before", "event: [updated]", "run: pg"))
 	p := newProj(t, v1)
 	p.allow()

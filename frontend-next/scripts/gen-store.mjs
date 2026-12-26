@@ -158,7 +158,7 @@ export function writeStore(dir, lif, n = 2100) {
   return items.length;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const [dir, lif, n] = process.argv.slice(2);
   if (!dir || !lif) {
     console.error('usage: node scripts/gen-store.mjs <dir> <lif-binary> [N=2100]');

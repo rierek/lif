@@ -68,7 +68,7 @@ export function designFiles(appDir) {
 /** FEK files whose strings are Markdown or CSS. */
 const fekNames = ['markdown-format.ts', 'markdown-commands.ts', 'markdown-slash.ts'];
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   const src = resolve(import.meta.dirname, '../src');
   let bad = 0;
   for (const file of [...sources(src), ...designFiles(resolve(src, '..'))]) {

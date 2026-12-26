@@ -54,7 +54,6 @@ import (
 
 	keybind "github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/rierek/lif/internal/tui/data"
 	"github.com/rierek/lif/internal/tui/theme"
 )
@@ -132,7 +131,7 @@ func (m model) keyDeleteConfirm(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			// the ONE visible channel, so this vanished-target guard needs
 			// its own showToast call to stay visible at all.
 			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+			m, toastCmd = m.showToast(toastError, m.err, "", false)
 			return m, toastCmd
 		}
 		store, etag := m.store, m.delETag
@@ -156,7 +155,7 @@ func (m model) deleteBox() string {
 	}
 
 	var b strings.Builder
-	b.WriteString(lipgloss.NewStyle().Foreground(theme.Red).Bold(true).Render("Delete "+typ) + "\n")
+	b.WriteString(theme.Error.Bold(true).Render("Delete "+typ) + "\n")
 	b.WriteString(theme.Header.Render(m.delTitle) + "\n\n")
 	// I02 (E3-T6-Review PFLICHT finding, bean bt-qzwt): singular/plural
 	// grammar branch -- the original single Sprintf read "1 child(ren)
@@ -181,7 +180,7 @@ func (m model) deleteBox() string {
 	default:
 		b.WriteString(fmt.Sprintf("%d items lose their blocking/blocked-by link to this item\n", m.delLinks))
 	}
-	b.WriteString("\n" + lipgloss.NewStyle().Foreground(theme.Red).Render("Moves to the trash.") + "\n")
+	b.WriteString("\n" + theme.Error.Render("Moves to the trash.") + "\n")
 	b.WriteString("Restore it with: lif trash restore " + m.mutTarget + "\n")
 	w := clampModalWidth(48, m.width)
 	b.WriteString("\n" + wrapText(renderBindings([]keybind.Binding{relabelKeys(keys.Confirm, "move to trash"), relabelKeys(keys.Cancel, "cancel")}), modalContentWidth(w)))

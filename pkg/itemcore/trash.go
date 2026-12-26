@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/rierek/lif/internal/fserr"
+	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -71,7 +74,7 @@ func (c *Core) checkTrashRoot() error {
 	case os.IsNotExist(err):
 		return nil
 	case err != nil:
-		return fmt.Errorf("reading the trash: %w", err)
+		return fmt.Errorf("reading the trash: %w", fserr.Pathless(err))
 	case !fi.IsDir():
 		return fmt.Errorf("%s is a link or a file, not a folder: Lif does not use it as the trash", TrashDir)
 	}
@@ -115,10 +118,10 @@ func (c *Core) prepareTrashLocked(b *item.Item, withLinks bool) (*pendingTrash, 
 	}
 	root := c.trashRoot()
 	if err := os.MkdirAll(root, 0755); err != nil {
-		return nil, fmt.Errorf("creating trash: %w", err)
+		return nil, fmt.Errorf("creating trash: %w", fserr.Pathless(err))
 	}
 	if err := writeTrashGitignore(root); err != nil {
-		return nil, fmt.Errorf("writing trash .gitignore: %w", err)
+		return nil, fmt.Errorf("writing trash .gitignore: %w", fserr.Pathless(err))
 	}
 
 	dir := filepath.Join(root, b.ID)
@@ -126,7 +129,7 @@ func (c *Core) prepareTrashLocked(b *item.Item, withLinks bool) (*pendingTrash, 
 		if os.IsExist(err) {
 			return nil, fmt.Errorf("the trash already holds %s: restore it, or remove it with 'lif trash empty %s', first", b.ID, b.ID)
 		}
-		return nil, fmt.Errorf("creating trash folder: %w", err)
+		return nil, fmt.Errorf("creating trash folder: %w", fserr.Pathless(err))
 	}
 
 	links := []RemovedLink{}
@@ -161,11 +164,11 @@ func (p *pendingTrash) writeMeta() error {
 	if err == nil {
 		tmp := filepath.Join(p.dir, trashMetaFile+".tmp")
 		if err = os.WriteFile(tmp, meta, 0644); err == nil {
-			err = os.Rename(tmp, filepath.Join(p.dir, trashMetaFile))
+			err = renameFile(tmp, filepath.Join(p.dir, trashMetaFile))
 		}
 	}
 	if err != nil {
-		return fmt.Errorf("writing %s: %w", trashMetaFile, err)
+		return fmt.Errorf("writing %s: %w", trashMetaFile, fserr.Pathless(err))
 	}
 	return nil
 }
@@ -218,22 +221,37 @@ func writeTrashGitignore(root string) error {
 
 // moveIn moves the item file, and the attachment folder when there is one,
 // into the folder. attachmentsPath "" leaves the attachments. A failure leaves
-// both where they were.
+// the attachments where they were, and the item file too unless it cannot go
+// back: discard tells the two apart.
 func (p *pendingTrash) moveIn(itemPath, attachmentsPath string) error {
-	if err := os.Rename(itemPath, filepath.Join(p.dir, filepath.Base(itemPath))); err != nil {
-		return fmt.Errorf("moving item to the trash: %w", err)
+	if err := moveFile(itemPath, p.itemFile()); err != nil {
+		return fmt.Errorf("moving item to the trash: %w", fserr.Pathless(err))
 	}
 	if _, err := os.Stat(attachmentsPath); err == nil {
-		if err := os.Rename(attachmentsPath, filepath.Join(p.dir, trashAttachments)); err != nil {
-			_ = os.Rename(filepath.Join(p.dir, filepath.Base(itemPath)), itemPath)
-			return fmt.Errorf("moving attachments to the trash: %w", err)
+		if err := moveFile(attachmentsPath, filepath.Join(p.dir, trashAttachments)); err != nil {
+			// Not over a file that another process gave the old name meanwhile.
+			_ = moveFile(p.itemFile(), itemPath)
+			return fmt.Errorf("moving attachments to the trash: %w", fserr.Pathless(err))
 		}
 	}
 	return nil
 }
 
-// discard removes a folder whose delete failed before the move.
-func (p *pendingTrash) discard() { _ = os.RemoveAll(p.dir) }
+// itemFile is where the folder holds the item file.
+func (p *pendingTrash) itemFile() string {
+	return filepath.Join(p.dir, filepath.Base(p.entry.Path))
+}
+
+// discard removes the folder of a delete that failed and reports whether it
+// did. A folder that holds the item file, maybe the only copy, stays: with its
+// trash.json it is an item in the trash like any other.
+func (p *pendingTrash) discard() bool {
+	if _, err := os.Lstat(p.itemFile()); !os.IsNotExist(err) {
+		return false
+	}
+	_ = os.RemoveAll(p.dir)
+	return true
+}
 
 type trashFolder struct {
 	TrashEntry
@@ -250,7 +268,7 @@ func (c *Core) trashFoldersLocked() ([]trashFolder, error) {
 	}
 	dirs, err := os.ReadDir(c.trashRoot())
 	if err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("reading the trash: %w", err)
+		return nil, fmt.Errorf("reading the trash: %w", fserr.Pathless(err))
 	}
 	var out []trashFolder
 	for _, d := range dirs {
@@ -259,7 +277,7 @@ func (c *Core) trashFoldersLocked() ([]trashFolder, error) {
 			continue
 		}
 		dir := filepath.Join(c.trashRoot(), d.Name())
-		data, err := os.ReadFile(filepath.Join(dir, trashMetaFile))
+		data, err := readFile(filepath.Join(dir, trashMetaFile))
 		if err != nil {
 			continue
 		}
@@ -386,13 +404,7 @@ func (c *Core) dropVanishedLocked(id string) bool {
 		return false
 	}
 	c.vanished = append(c.vanished, id)
-	c.removeItemLocked(id)
-	delete(c.mainPaths, id)
-	if c.searchIndex != nil {
-		if err := c.searchIndex.DeleteItem(id); err != nil {
-			c.logWarn("failed to remove item %s from search index: %v", id, err)
-		}
-	}
+	c.forgetItemLocked(id)
 	return true
 }
 
@@ -442,7 +454,8 @@ func exists(path string) bool {
 // item and the links it could not re-add, and publishes a CREATED event.
 //
 // A restore fails with an error that wraps ErrRestoreConflict, and changes
-// nothing, when the old path or the ID is in use.
+// nothing, when the old path or the ID is in use. Any other failure leaves the
+// item in the trash too, for another Restore.
 func (c *Core) Restore(id string) (*item.Item, []RemovedLink, error) {
 	c.mu.Lock()
 	events := c.dropGoneWorktreesLocked()
@@ -479,45 +492,58 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 	dest := filepath.Join(c.root, f.Path)
 	attDest := filepath.Join(c.root, AttachmentsDir, f.ID)
 	hasAttachments := attSrc != ""
+	pathInUse := fmt.Errorf("%w %s: %s is in use", ErrRestoreConflict, f.ID, f.Path)
 	switch {
 	case c.items[f.ID] != nil:
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID, in %s (give it a new ID with lif rename first)", ErrRestoreConflict, f.ID, c.items[f.ID].Path)
 	case c.idInUseLocked(f.ID):
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID", ErrRestoreConflict, f.ID)
 	case exists(dest):
-		return nil, nil, fmt.Errorf("%w %s: %s is in use", ErrRestoreConflict, f.ID, f.Path)
+		return nil, nil, pathInUse
 	case hasAttachments && exists(attDest):
 		return nil, nil, fmt.Errorf("%w %s: %s/%s is in use", ErrRestoreConflict, f.ID, AttachmentsDir, f.ID)
 	}
 
 	// A folder of a cloned store may be a link out of it: MkdirAll and Rename would follow it.
 	if err := checkRealParents(c.root, f.Path); err != nil {
-		return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, err)
+		return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, fserr.Pathless(err))
 	}
 	if hasAttachments {
 		if err := checkRealParents(c.root, filepath.Join(AttachmentsDir, f.ID)); err != nil {
-			return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, err)
+			return nil, nil, fmt.Errorf("the trash entry of %s is not usable: %w", f.ID, fserr.Pathless(err))
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(dest), 0755); err != nil {
-		return nil, nil, fmt.Errorf("creating directory: %w", err)
+		return nil, nil, fmt.Errorf("creating directory: %w", fserr.Pathless(err))
 	}
-	if err := os.Rename(trashedFile, dest); err != nil {
-		return nil, nil, fmt.Errorf("moving item out of the trash: %w", err)
+	// The item file moves last, after all that can fail: as long as it is in the
+	// trash the item is, and the next Restore takes attachments that are in the
+	// store already as they are.
+	b, err := c.loadItemFrom(trashedFile, f.dir)
+	if err != nil {
+		return nil, nil, fmt.Errorf("loading restored item: %w", fserr.Pathless(err))
+	}
+	if b.Path, err = itemPath(c.root, dest); err != nil {
+		return nil, nil, err
 	}
 	if hasAttachments {
-		if err := os.Rename(attSrc, attDest); err != nil {
-			_ = os.Rename(dest, trashedFile)
-			return nil, nil, fmt.Errorf("moving attachments out of the trash: %w", err)
+		if err := os.MkdirAll(filepath.Dir(attDest), 0755); err != nil {
+			return nil, nil, fmt.Errorf("creating directory: %w", fserr.Pathless(err))
+		}
+		if err := moveFile(attSrc, attDest); err != nil {
+			return nil, nil, fmt.Errorf("moving attachments out of the trash: %w", fserr.Pathless(err))
 		}
 	}
-	b, err := c.loadItem(dest)
-	if err != nil {
-		_ = os.Rename(dest, trashedFile)
-		if hasAttachments {
-			_ = os.Rename(attDest, attSrc)
+	if err := moveFile(trashedFile, dest); err != nil {
+		if errors.Is(err, fs.ErrExist) { // another process took the path meanwhile
+			err = pathInUse
+		} else {
+			err = fmt.Errorf("moving item out of the trash: %w", fserr.Pathless(err))
 		}
-		return nil, nil, fmt.Errorf("loading restored item: %w", err)
+		if hasAttachments && moveFile(attDest, attSrc) != nil {
+			err = fmt.Errorf("%s is still in the trash, but its attachments are in the store already (restoring it again repairs this): %w", f.ID, err)
+		}
+		return nil, nil, err
 	}
 	c.setItemLocked(b.ID, b)
 	c.mainPaths[b.ID] = b.Path
@@ -536,7 +562,7 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 	notRestored = append(notRestored, c.dropStaleLinksLocked(b)...)
 	c.invalidateIncomingLocked()
 
-	if err := os.RemoveAll(f.dir); err != nil {
+	if err := removeTrashFolder(f.dir); err != nil {
 		c.logWarn("failed to remove trash folder of %s: %v", b.ID, err)
 	}
 	return b, notRestored, nil
@@ -649,7 +675,7 @@ func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 		if before != nil && f.DeletedAt.After(*before) {
 			continue
 		}
-		if err := os.RemoveAll(f.dir); err != nil {
+		if err := removeTrashFolder(f.dir); err != nil {
 			return removed, fmt.Errorf("emptying trash: %w", err)
 		}
 		removed++
@@ -660,7 +686,7 @@ func (c *Core) EmptyTrash(before *time.Time) (int, error) {
 		left, _ := os.ReadDir(c.trashRoot())
 		for _, d := range left {
 			if d.IsDir() && safeTrashName(d.Name()) {
-				if err := os.RemoveAll(filepath.Join(c.trashRoot(), d.Name())); err != nil {
+				if err := removeTrashFolder(filepath.Join(c.trashRoot(), d.Name())); err != nil {
 					return removed, fmt.Errorf("emptying trash: %w", err)
 				}
 			}
@@ -692,8 +718,13 @@ func (c *Core) PurgeTrashed(id string) error {
 	if dir == "" {
 		return ErrNotFound
 	}
-	if err := os.RemoveAll(dir); err != nil {
+	if err := removeTrashFolder(dir); err != nil {
 		return fmt.Errorf("removing from the trash: %w", err)
 	}
 	return nil
+}
+
+// removeTrashFolder removes dir for good, tried again like renameFile.
+func removeTrashFolder(dir string) error {
+	return fserr.Pathless(fsretry.Do(func() error { return os.RemoveAll(dir) }))
 }

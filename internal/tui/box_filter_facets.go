@@ -367,7 +367,8 @@ func (m model) filterMenuBox() string {
 const filterMenuFirstRow = 3
 
 // filterMenuRect is the popup's screen rect: left-aligned under the focused
-// field of the filter bar, shifted left when it would pass the right edge.
+// field of the filter bar, shifted left or up when it would pass the right or
+// bottom edge.
 func (m model) filterMenuRect() (x, y, w, h int) {
 	lines := strings.Split(m.filterMenuBox(), "\n")
 	for _, l := range lines {
@@ -375,14 +376,19 @@ func (m model) filterMenuRect() (x, y, w, h int) {
 	}
 	h = len(lines)
 	bx, by, innerW := filterBarOrigin(m)
-	x = bx + m.filterField*detailBoxFormGap
-	for _, cw := range gridColWidths(len(filterFields), innerW)[:m.filterField] {
+	first, end := m.filterBarFields()
+	x = bx + (m.filterField-first)*detailBoxFormGap
+	for _, cw := range gridColWidths(end-first, innerW)[:m.filterField-first] {
 		x += cw
 	}
 	if tw := m.width; tw > 0 && x+w > tw {
 		x = max(0, tw-w)
 	}
-	return x, by + filterBarHeight, w, h
+	y = by + m.filterRows()
+	if th := m.height; th > 0 && y+h > th {
+		y = max(0, th-h)
+	}
+	return x, y, w, h
 }
 
 // mouseFilterMenuClick handles a left click while the value menu is open: a
@@ -420,6 +426,11 @@ func (m model) mouseFilterMenuClick(msg tea.MouseMsg) (tea.Model, tea.Cmd) {
 // function's output is byte-identical to the pre-bt-2kfl version whenever
 // no prefix is typed (golden-safe).
 func (m model) filterSummary() string {
+	return strings.Join(m.filterSummaryParts(), " ")
+}
+
+// filterSummaryParts is filterSummary's one entry per filtered field.
+func (m model) filterSummaryParts() []string {
 	union := func(mp map[string]bool, extra []string) map[string]bool {
 		if len(mp) == 0 && len(extra) == 0 {
 			return nil
@@ -448,7 +459,7 @@ func (m model) filterSummary() string {
 	if tg := union(m.filterTag, m.searchPrefixFacets["tag"]); len(tg) > 0 {
 		parts = append(parts, "Tags:"+joinFilterKeys(tg))
 	}
-	return strings.Join(parts, " ")
+	return parts
 }
 
 // joinFilterKeys returns a facet map's set keys, comma-joined.
@@ -474,18 +485,13 @@ func joinFilterKeys(mp map[string]bool) string {
 }
 
 // clampModalWidth clamps a floating box's preferred width to the terminal
-// width (port devd forms_shared.go clampModalWidth, DD2-55): shrinks on
-// narrow terminals (termW-4 leaves 2 cols of margin/border on each side),
-// floor 24. First shared-modal-width consumer in beans-tui -- the existing
-// quit-confirm box (box_confirm_quit.go) still hardcodes a bare 40; not
-// retrofitted here, out of this task's scope.
+// width (port devd forms_shared.go clampModalWidth, DD2-55): at least 24, but
+// never more than termW-4 (2 cols of margin/border on each side). The terminal
+// cap wins over the floor.
 func clampModalWidth(pref, termW int) int {
-	w := pref
-	if termW > 4 && termW-4 < w {
-		w = termW - 4
-	}
-	if w < 24 {
-		w = 24
+	w := max(pref, 24)
+	if termW > 4 {
+		w = min(w, termW-4)
 	}
 	return w
 }
@@ -498,15 +504,5 @@ func clampModalWidth(pref, termW int) int {
 // old fixed value), ceiling termW-4 (same 2-column margin convention as
 // clampModalWidth).
 func wideModalWidth(termW int) int {
-	w := termW * 85 / 100
-	if w < 60 {
-		w = 60
-	}
-	if termW > 4 && w > termW-4 {
-		w = termW - 4
-	}
-	if w < 24 {
-		w = 24 // absolute floor, mirrors clampModalWidth's own floor
-	}
-	return w
+	return clampModalWidth(max(termW*85/100, 60), termW)
 }

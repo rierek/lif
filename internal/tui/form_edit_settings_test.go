@@ -19,6 +19,7 @@ import (
 
 	"github.com/rierek/lif/internal/tui/config"
 	"github.com/rierek/lif/internal/tui/theme"
+	"github.com/rierek/lif/pkg/testhome"
 
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/lipgloss"
@@ -106,7 +107,7 @@ func TestSettingsFormSubmitSavesAndAppliesLive(t *testing.T) {
 	skipSlowHuhDriveInShortMode(t) // see TestSettingsFormPrefillsCurrentValues' doc comment
 	resetConfiguredEditor(t)
 	resetThemeAccent(t)
-	t.Setenv("HOME", t.TempDir())
+	testhome.Set(t, t.TempDir())
 
 	cur := config.Settings{
 		Repos:  []string{"/repo/a"},
@@ -199,7 +200,7 @@ func TestSettingsFormSubmitSaveErrorShowsToast(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(configParent, "lif"), []byte("blocker"), 0o644); err != nil {
 		t.Fatalf("setup WriteFile blocker: %v", err)
 	}
-	t.Setenv("HOME", home)
+	testhome.Set(t, home)
 
 	f := buildSettingsForm(config.Settings{Layout: config.LayoutSettings{TreeWidth: 40}})
 	f = advanceFields(f, 4) // settle every field unedited

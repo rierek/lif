@@ -13,7 +13,7 @@ const story = (title: string) => `const meta = { title: '${title}' };\nexport de
 // A small app: each file breaks one rule on a known line, or is clean on purpose.
 const fixture: Record<string, string> = {
   'README.md': '| FEK item | Path here | FEK commit |\n| --- | --- | --- |\n| `surface` | `src/components/ui/surface.tsx` | `abc` |\n',
-  'src/design/register.mdx': '| ID | Name | File | Story title | Status |\n| `lif.atom.old-thing` | OldThing | `ui/old-thing.tsx` | `Atoms/OldThing` | retired |\n',
+  'src/design/register.mdx': '| ID | Name | File | Story title | Status |\n| `lif.atom.old-thing` | OldThing | `ui/old-thing.tsx` | `Atoms/OldThing` | retired |\n| `lif.molecule.old-kit` | OldKit | `ui/old-kit/` | `Molecules/OldKit` | retired |\n',
   // FEK copy: raw primitive, no story, still no finding.
   'src/components/ui/surface.tsx': 'export function Surface() {\n  return <button className="x" />;\n}\n',
   // Atom and Layout: raw markup is theirs.
@@ -73,6 +73,10 @@ const fixture: Record<string, string> = {
   'src/components/find/orphan.tsx': [
     "import { OldThing } from '@/components/ui/old-thing';",
     "import { OldThing as Other } from './old-thing';",
+    // A retired folder: the folder itself (line 3) and a file in it (line 4); its neighbour (line 5) is not.
+    "import { OldKit } from '@/components/ui/old-kit';",
+    "import { OldPart } from '../ui/old-kit/part';",
+    "import { Kit } from '@/components/ui/old-kit-two';",
     'export const Orphan = () => <OldThing><Other /></OldThing>;',
     ''
   ].join('\n'),
@@ -156,8 +160,8 @@ test('page-root: a view returns a Layout at its root; a route file the router do
   expect(hits('page-root')).toEqual(['src/router.tsx:7', 'src/routes/board.tsx:3', 'src/routes/later.tsx:3', 'src/routes/soon.tsx:3']);
 });
 
-test('retired-name: an import of the path the register marks retired fails, a same-named file elsewhere passes', () => {
-  expect(hits('retired-name')).toEqual(['src/components/find/orphan.tsx:1']);
+test('retired-name: an import of the file or folder the register marks retired fails, a same-named one elsewhere passes', () => {
+  expect(hits('retired-name')).toEqual(['src/components/find/orphan.tsx:1', 'src/components/find/orphan.tsx:3', 'src/components/find/orphan.tsx:4']);
 });
 
 test('the reference of a baseline is the file at the merge base, else as the first commit that added it wrote it', () => {

@@ -3,7 +3,7 @@ import { createServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Locator, Page } from '@playwright/test';
-import { startServe } from '../scripts/harness.mjs';
+import { startServe, homeEnv } from '../scripts/harness.mjs';
 import { SIZES } from '../src/lib/breakpoints';
 import { test as lifTest, expect } from './fixtures';
 import { App } from './pages';
@@ -35,7 +35,7 @@ const test = lifTest.extend<{ server: Server }>({
     const port = await freePort();
     const app = `http://127.0.0.1:${port}`;
     const args = ['--lif-path', lif.lifPath, '--ui-dir', ui, '--require-token', '--token-file', tokenFile, '--public-url', app];
-    const options = { cwd: lif.projectDir, env: { HOME: home }, port };
+    const options = { cwd: lif.projectDir, env: homeEnv(home), port };
     let { server } = await startServe(process.env.LIF_SERVE_BINARY!, args, options);
     const stop = () => new Promise((exited) => server.once('exit', exited) && server.kill());
     const call = (method: string, path: string) => fetch(`${app}${path}`, { method, headers: { Authorization: `Bearer ${TOKEN}` } });

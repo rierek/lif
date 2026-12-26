@@ -3,7 +3,7 @@ import { type ChildProcess, execFileSync } from 'node:child_process';
 import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startServe } from '../scripts/harness.mjs';
+import { homeEnv, startServe, stopProcess } from '../scripts/harness.mjs';
 
 const GIT_ENV = {
   ...process.env,
@@ -21,11 +21,11 @@ function getBinaries() {
   const lif = process.env.LIF_BINARY;
   const lifServe = process.env.LIF_SERVE_BINARY;
   if (!lif || !lifServe) {
-    throw new Error('LIF_BINARY and LIF_SERVE_BINARY must be set — run tests via e2e/run.sh');
+    throw new Error('LIF_BINARY and LIF_SERVE_BINARY must be set — run tests via e2e/run.mjs');
   }
   // The build of frontend-next served with --ui-dir (a Vite build, not the embedded one).
   const uiDir = process.env.LIF_UI_DIR;
-  if (!uiDir) throw new Error('LIF_UI_DIR must be set — run tests via e2e/run.sh');
+  if (!uiDir) throw new Error('LIF_UI_DIR must be set — run tests via e2e/run.mjs');
   return { lif, lifServe, uiDir };
 }
 
@@ -34,7 +34,7 @@ function getBinaries() {
  * Called once per worker. Each test gets a fresh git repo but copies the
  * pre-initialized .lif directory to avoid the expensive CLI invocation.
  */
-function createLifTemplate(lifBin: string): string {
+function createLifTemplate(lifBin: string, home: string): string {
   const templateDir = mkdtempSync(join(tmpdir(), 'lif-e2e-template-'));
   execFileSync('git', ['init', '-b', 'main'], { cwd: templateDir, timeout: 10_000 });
   execFileSync('git', ['commit', '--allow-empty', '-m', 'init'], {
@@ -45,7 +45,8 @@ function createLifTemplate(lifBin: string): string {
   execFileSync(lifBin, ['init'], {
     cwd: templateDir,
     encoding: 'utf-8',
-    timeout: 10_000
+    timeout: 10_000,
+    env: { ...process.env, ...homeEnv(home) }
   });
   return templateDir;
 }
@@ -59,7 +60,8 @@ export class LifCLI {
     readonly projectDir: string,
     private binaryPath: string,
     readonly baseURL: string,
-    private readonly server: { stop(): Promise<void>; start(): Promise<void> }
+    private readonly server: { stop(): Promise<void>; start(): Promise<void> },
+    private readonly home: string
   ) {}
 
   /** Stops lif-serve and waits until it has exited. The store files stay. */
@@ -76,7 +78,8 @@ export class LifCLI {
     return execFileSync(this.binaryPath, ['--lif-path', this.lifPath, ...args], {
       cwd: this.projectDir,
       encoding: 'utf-8',
-      timeout: 10_000
+      timeout: 10_000,
+      env: { ...process.env, ...homeEnv(this.home) }
     });
   }
 
@@ -210,9 +213,11 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
   lifTemplate: [
     async ({}, use) => {
       const { lif: lifBin } = getBinaries();
-      const templateDir = createLifTemplate(lifBin);
+      const home = mkdtempSync(join(tmpdir(), 'lif-e2e-home-'));
+      const templateDir = createLifTemplate(lifBin, home);
       await use(templateDir);
       rmSync(templateDir, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
     },
     { scope: 'worker' }
   ],
@@ -253,12 +258,15 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
 
     const lifPath = join(projectDir, '.lif');
 
+    // lif and lif-serve get a home folder of their own, so a run never reads or writes the developer's ~/.lif.
+    const home = mkdtempSync(join(tmpdir(), 'lif-e2e-home-'));
+
     // Start lif-serve on a port it picks itself; the process is replaceable so a test can stop it and restart it on the same port.
     let server: ChildProcess | undefined;
     let port = 0;
     const control = {
       async start() {
-        ({ server, port } = await startServe(lifServe, ['--lif-path', lifPath, '--ui-dir', uiDir], { cwd: projectDir, port }));
+        ({ server, port } = await startServe(lifServe, ['--lif-path', lifPath, '--ui-dir', uiDir], { cwd: projectDir, port, env: homeEnv(home) }));
       },
       async stop() {
         const old = server;
@@ -276,11 +284,12 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
       // Navigate away so tests start fresh with goto()
       await page.goto('about:blank');
 
-      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://127.0.0.1:${port}`, control);
+      const cli = new LifCLI(lifPath, projectDir, lifBin, `http://127.0.0.1:${port}`, control, home);
       await use(cli);
     } finally {
-      server?.kill();
-      rmSync(projectDir, { recursive: true, force: true });
+      await stopProcess(server);
+      // Windows holds a just-closed file for a moment (virus scanner, a git child of the server).
+      for (const dir of [projectDir, home]) rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     }
   }
 });

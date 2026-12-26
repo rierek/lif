@@ -1,0 +1,3 @@
+# The repository stores LF only. Check out LF on every OS, also where Git
+# defaults to core.autocrlf=true (Git for Windows, GitHub Windows runners).
+* text=auto eol=lf

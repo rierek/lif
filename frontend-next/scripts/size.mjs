@@ -7,15 +7,16 @@
 // (The editor and the graph must load on demand: the build itself fails when a module matching
 // `forbiddenModules` is in the static closure of the entry; see first-load-guard.ts.)
 // The sum: fresh Chromium context (empty cache), every .js requested until the network is
-// idle after the list rendered, `gzip -9 -c <file> | wc -c` per file.
+// idle after the list rendered, gzip level 9 per file (node:zlib: stock Windows has no gzip program).
 // Usage: node scripts/size.mjs [--update]   (after `pnpm build`; --update stores the sum as baseline)
 // Env: LIF_DIST (served folder, default dist). Both binaries are always built fresh into a temp folder.
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { chromium } from '@playwright/test';
-import { buildBinaries, startServe } from './harness.mjs';
+import { buildBinaries, startServe, stopProcess } from './harness.mjs';
 
 // The hooks of a developer machine would warn on every item created below.
 process.env.LIF_NO_HOOKS = '1';
@@ -28,7 +29,7 @@ const failures = [];
 
 if (existsSync(join(dist, '.vite'))) failures.push(`${join(dist, '.vite')} would be served`);
 
-const gzipped = (file) => Number(execFileSync('sh', ['-c', 'gzip -9 -c "$1" | wc -c', 'sh', file]).toString().trim());
+const gzipped = (file) => gzipSync(readFileSync(file), { level: 9 }).length;
 
 // The files of a chunk are `<name>-<hash>.js` and `.css` under assets/. A name that finds none is a failure: the check must not pass empty.
 const assets = existsSync(join(dist, 'assets')) ? readdirSync(join(dist, 'assets')) : [];
@@ -83,7 +84,7 @@ async function measure() {
     const { lif, lifServe } = buildBinaries(dir);
     const work = join(dir, 'repo');
     const git = (...a) => execFileSync('git', a, { cwd: work, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
-    execFileSync('mkdir', [work]);
+    mkdirSync(work);
     git('init', '-q', '-b', 'main');
     git('commit', '-q', '--allow-empty', '-m', 'init');
     execFileSync(lif, ['init'], { cwd: work });
@@ -114,8 +115,8 @@ async function measure() {
     console.log(`${String(sum).padStart(8)}  SUM first-load js gzip (${js.size} files)`);
     finish(sum);
   } finally {
-    server?.kill();
-    rmSync(dir, { recursive: true, force: true });
+    await stopProcess(server);
+    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
   }
 }
 

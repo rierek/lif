@@ -494,7 +494,7 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 					ItemID:   b.ID,
 					LinkType: "parent",
 				})
-			} else if !c.knownLocked(b.Parent) {
+			} else if c.goneLocked(b.Parent) {
 				result.BrokenLinks = append(result.BrokenLinks, BrokenLink{
 					ItemID:   b.ID,
 					LinkType: "parent",
@@ -510,7 +510,7 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 					ItemID:   b.ID,
 					LinkType: "blocking",
 				})
-			} else if !c.knownLocked(blocked) {
+			} else if c.goneLocked(blocked) {
 				result.BrokenLinks = append(result.BrokenLinks, BrokenLink{
 					ItemID:   b.ID,
 					LinkType: "blocking",
@@ -526,7 +526,7 @@ func (c *Core) CheckAllLinks() *LinkCheckResult {
 					ItemID:   b.ID,
 					LinkType: "blocked_by",
 				})
-			} else if !c.knownLocked(blocker) {
+			} else if c.goneLocked(blocker) {
 				result.BrokenLinks = append(result.BrokenLinks, BrokenLink{
 					ItemID:   b.ID,
 					LinkType: "blocked_by",
@@ -658,7 +658,7 @@ func (c *Core) FixBrokenLinks() (int, error) {
 	away := RenamedAwayIDs(c.allItemsLocked(), c.config.AllowedPrefixes())
 	dangles := func(id string) bool {
 		_, renamed := away[id]
-		return !c.knownLocked(id) && !renamed
+		return c.goneLocked(id) && !renamed
 	}
 
 	fixed := 0

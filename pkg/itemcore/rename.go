@@ -246,7 +246,7 @@ func (c *Core) OrphanAttachments() ([]string, error) {
 		if !e.IsDir() {
 			continue
 		}
-		if !c.knownLocked(e.Name()) {
+		if c.goneLocked(e.Name()) {
 			orphans = append(orphans, e.Name())
 		}
 	}

@@ -258,12 +258,25 @@ func (r *Report) itemFields(cfg *config.Config, items []*item.Item) {
 				r.add(InvalidTag, fmt.Sprintf("item %s carries invalid tag '%s': %v", b.ID, tag, err), b.ID).set("tags", tag)
 			}
 		}
+		// A loop of parents is one finding of the link check; the rank of its links is no second one.
 		if p, ok := byID[b.Parent]; ok && cfg.IsValidType(b.Type) && cfg.IsValidType(p.Type) &&
-			!itemcore.IsValidParent(cfg, b.Type, p.Type) {
+			!itemcore.IsValidParent(cfg, b.Type, p.Type) && !inParentLoop(byID, b) {
 			r.add(InvalidParent, fmt.Sprintf("item %s (%s) cannot sit under parent %s (%s): %s",
 				b.ID, b.Type, p.ID, p.Type, parentRuleHint(cfg, b.Type)), b.ID, p.ID).set("parent", p.ID)
 		}
 	}
+}
+
+// inParentLoop reports whether the parents of b lead back to it.
+func inParentLoop(byID map[string]*item.Item, b *item.Item) bool {
+	seen := make(map[*item.Item]bool)
+	for p := byID[b.Parent]; p != nil && !seen[p]; p = byID[p.Parent] {
+		if p == b {
+			return true
+		}
+		seen[p] = true
+	}
+	return false
 }
 
 // parentRuleHint names what the configuration allows as parent for a type.

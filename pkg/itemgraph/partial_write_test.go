@@ -117,8 +117,10 @@ func TestRemovingAnAmbiguousLinkTarget(t *testing.T) {
 		t.Errorf("RemoveBlocking = %v, want the ambiguous ID", err)
 	}
 	change := []ItemChange{{ID: "lif-x", Input: model.UpdateItemInput{RemoveBlocking: []string{"abcd"}}}}
-	if _, err := r.UpdateItems(ctx, change); !errors.As(err, &ambiguous) {
-		t.Errorf("UpdateItems = %v, want the ambiguous ID", err)
+	_, err = r.UpdateItems(ctx, change)
+	var invalid *itemcore.ValidationError
+	if !errors.As(err, &ambiguous) || !errors.As(err, &invalid) {
+		t.Errorf("UpdateItems = %v, want the ambiguous ID as a validation error", err)
 	}
 	if after, _ := r.Core.Get("lif-x"); after.ETag() != before.ETag() {
 		t.Errorf("lif-x was written: blocking = %v", after.Blocking)

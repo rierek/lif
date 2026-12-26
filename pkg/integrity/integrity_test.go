@@ -46,6 +46,20 @@ func TestItemFieldsFlagsHandEditedFields(t *testing.T) {
 	}
 }
 
+// The link check names a parent loop once; its links of the wrong rank add nothing.
+func TestItemFieldsLeavesAParentLoopToTheLinkCheck(t *testing.T) {
+	var r Report
+	r.itemFields(&config.Config{}, []*item.Item{
+		{ID: "own", Type: "task", Status: "todo", Parent: "own"},
+		{ID: "e1", Type: "epic", Status: "todo", Parent: "e2"},
+		{ID: "e2", Type: "epic", Status: "todo", Parent: "e1"},
+		{ID: "below", Type: "milestone", Status: "todo", Parent: "e1"},
+	})
+	if len(r.Findings) != 1 || r.Findings[0].ItemIDs[0] != "below" {
+		t.Errorf("findings = %+v, want only the item below the loop", r.Findings)
+	}
+}
+
 func TestParentViolationsAndParentlessPolicy(t *testing.T) {
 	epics := []string{"epic"}
 	cfg := &config.Config{Types: []config.TypeOverride{{Name: "feature", Parents: &epics}}}

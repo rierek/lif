@@ -92,7 +92,7 @@ An extra key must not hold `.nan`, `.inf` or `-.inf`, alone or inside a list or 
   ```
 
 - `attachments/<item-id>/` holds attachments per item. `lif init` writes `<store>/.gitignore` with `.conversations/`.
-- An unreadable `.md` file, also a link that leads nowhere, stops loading with `loading <path>: ...`. Only `lif-serve` starts all the same: it serves the other items, reports the file as `unreadable-file` and refuses a write to its item until the file can be read.
+- An unreadable `.md` file, also a link that leads nowhere, stops loading with `loading <path>: ...`. Only `lif-serve` starts all the same: it serves the other items, reports the file as `unreadable-file` and refuses a write to its item until the file can be read. It does the same for a subfolder it cannot list, which it names with a slash at the end; while there is one, a link to an item it does not know counts as not broken, and it reads the folder again only at its next start.
 
 ## Editing by hand
 

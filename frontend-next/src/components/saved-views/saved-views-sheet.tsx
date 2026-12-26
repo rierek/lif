@@ -21,7 +21,7 @@ export function SavedViewsSheet({ open, onOpenChange }: SavedViewsSheetProps) {
   };
   return (
     <Drawer side="bottom" open={open} onOpenChange={change}>
-      <DrawerContent>
+      <DrawerContent data-sheet-covers="">
         <DrawerHeader labels={LABELS}>Views</DrawerHeader>
         <SavedViewList withItems views={views} home={home} currentId={view?.id ?? null} error={error} onRetry={() => void loadViews()} manage onOpen={() => change(false)} onDeleted={() => change(false)} />
       </DrawerContent>

@@ -139,13 +139,16 @@ export async function report(ids: readonly string[], format: CopyId, text: Promi
 let cancel = () => {};
 
 /** `y`: waits for the second key on the item in front of the person. */
-export function startChord(): void {
+export function startChord(): boolean {
   cancel();
   // Pressed before this code was there: meanwhile the person may type somewhere.
-  if (document.activeElement?.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]')) return;
+  if (document.activeElement?.matches('input:not([type="checkbox"]), textarea, [contenteditable="true"]')) return false;
   const open = parseSearch(location.search).item as string[] | undefined;
   const target = targetAt(document.activeElement, open, liveStore.getSnapshot().rows);
-  if (target.kind === 'none') return say('Open or check an item to copy it.');
+  if (target.kind === 'none') {
+    say('Open or check an item to copy it.');
+    return false;
+  }
   const ids = target.kind === 'item' ? [target.id] : target.ids;
   const entries = formatsFor(ids).map((format) => ({ id: format.id, label: formatName(format.label), second: format.keys[0].slice(2), off: format.off }));
   const register = createShortcutRegister(
@@ -190,6 +193,7 @@ export function startChord(): void {
   window.addEventListener('blur', away);
   // The message of an earlier copy would stand on the hint.
   set({ said: undefined, chord: { of: ids.length > 1 ? `${ids.length} items` : named(ids[0]!), formats: entries } });
+  return true;
 }
 
 /** What Copy shows over any page: the second keys, the message, the text to copy by hand. */

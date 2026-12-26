@@ -61,7 +61,9 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
   const first: (InteractionScope | undefined)[] = ['app', 'item', 'open', view];
   // What the descriptions type in the editor is text, not a shortcut: its keys stay.
   const entries = (INTERACTIONS as readonly Interaction[]).map((entry) => ({ ...entry, keys: singleKeys || entry.scope === 'editor' ? entry.keys : entry.keys?.filter((key) => !actsAlone(key)) }));
-  const ordered = [...KEY_SECTIONS].sort(([a], [b]) => (first.indexOf(a) + 1 || 9) - (first.indexOf(b) + 1 || 9));
+  // A section whose keys the switch all took has no heading either.
+  const listed = KEY_SECTIONS.filter(([scope]) => entries.some((entry) => entry.scope === scope && !!entry.keys?.length));
+  const ordered = listed.sort(([a], [b]) => (first.indexOf(a) + 1 || 9) - (first.indexOf(b) + 1 || 9));
   const sections = ordered.map(([scope, title]) => (
     <Section key={scope} title={title}>
       <DescriptionList>

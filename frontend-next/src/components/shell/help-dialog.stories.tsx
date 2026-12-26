@@ -62,6 +62,8 @@ export const varSingleKeysOff: Story = {
     const everywhere = within(within(dialog).getByRole('region', { name: 'Keys everywhere' }));
     await expect(everywhere.getByText('Find an item or action')).toBeInTheDocument();
     await expect(everywhere.queryByText('New item')).toBeNull();
+    // Its one key is `c`: without it the section goes.
+    await expect(within(dialog).queryByRole('region', { name: 'Keys of the open item' })).toBeNull();
   }
 };
 

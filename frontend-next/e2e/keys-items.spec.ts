@@ -94,6 +94,7 @@ test.describe('keys of an item', () => {
       await expect(search).toBeFocused();
     }
     await app.goto('/items');
+    await expect(new ItemToolbarPage(page).count()).toHaveText(/[1-9]/);
     await page.keyboard.press('/');
     await search.pressSequentially('demo-alpha');
     await expect(row(page, 'demo-alpha')).toBeVisible();
@@ -262,10 +263,27 @@ test.describe('keys of an item', () => {
   });
 });
 
+test('4 and 7: beside a docked sheet / reaches the field and L and M the list', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'sets its own width');
+  const alpha = await lif.create('demo-alpha');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await app.goto(`/items?item=${alpha}`);
+  const sheet = page.getByRole('dialog', { name: 'demo-alpha' });
+  await expect(sheet).toBeVisible();
+  await expect(row(page, 'demo-alpha')).toBeVisible();
+  await page.keyboard.press('M');
+  await expect(page.locator('[role="treegrid"] [role="row"]:focus')).toBeVisible();
+  await page.keyboard.press('L');
+  await expect(page.locator('main tbody tr:focus')).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(new ItemToolbarPage(page).search()).toBeFocused();
+  await expect(palette(page)).toHaveCount(0);
+});
+
 test('4: with a modal sheet over the list, / opens the palette and M leaves the focus in the sheet', async ({ page, lif, app }, testInfo) => {
   test.skip(testInfo.project.name !== 'desk', 'sets its own width');
   const alpha = await lif.create('demo-alpha');
-  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.setViewportSize({ width: 700, height: 1000 });
   await app.goto(`/items?item=${alpha}`);
   const sheet = page.getByRole('dialog', { name: 'demo-alpha' });
   await expect(sheet).toBeVisible();
@@ -296,10 +314,36 @@ test('5: Enter right after typing waits for the answer and takes the first row o
   await expect(search).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.locator('main tbody tr[aria-rowindex="2"]')).toBeFocused();
+  // At once after typing, and the hit is not the first row of the list before the answer.
   await page.keyboard.press('/');
   await search.pressSequentially('zebra');
   await page.keyboard.press('Enter');
   await expect(row(page, 'demo-zebra')).toBeFocused();
+  // Without a hit the focus stays in the field.
+  await page.keyboard.press('/');
+  await search.fill('qqqq');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'demo-zebra')).toHaveCount(0);
+  await page.waitForTimeout(500);
+  await expect(search).toBeFocused();
+});
+
+test('5: Enter on a scrolled Board goes to its first card', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  lif.writeItems(100);
+  await lif.waitCount(100);
+  await app.goto('/items?view=board');
+  const board = page.getByRole('region', { name: 'Board' });
+  const cards = board.locator('[data-board-item] [data-board-target]');
+  await expect(cards.first()).toBeVisible();
+  await cards.first().focus();
+  const first = await page.evaluate(() => document.activeElement!.textContent);
+  await page.keyboard.press('End');
+  await expect.poll(() => page.evaluate(() => document.activeElement!.textContent)).not.toBe(first);
+  await page.keyboard.press('/');
+  await expect(new ItemToolbarPage(page).search()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => document.activeElement!.textContent)).toBe(first);
 });
 
 test('6: y then u while the copy code loads takes nothing back', async ({ page, lif, app }, testInfo) => {
@@ -325,6 +369,30 @@ test('6: y then u while the copy code loads takes nothing back', async ({ page, 
   // The chord ran: its message says so. The change stays.
   await expect(page.getByText(/address/i).first()).toBeVisible();
   expect(metaOf(lif, alpha)()).toContain('status: in-progress');
+});
+
+test('6: a moved focus ends the hold after y, and without a target the held key is dropped', async ({ page, lif, app }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desk', 'desktop only');
+  await lif.create('demo-alpha');
+  await lif.create('demo-beta');
+  // The code of Copy never comes: what the hold does must not depend on it.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/copy-flow-[^/]*\.js$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await app.goto('/items');
+  await row(page, 'demo-alpha').focus();
+  await page.keyboard.press('y');
+  // A letter is held; Mod keys go through.
+  await page.keyboard.press('s');
+  await expect(palette(page)).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await expect(row(page, 'demo-beta')).toBeFocused();
+  await page.keyboard.press('s');
+  await expect(step(page, 'Set status')).toBeVisible();
+  release();
 });
 
 test('6: u takes back a delete and leaves the focus where the person is; a bulk change ends the older message', async ({ page, lif, app }, testInfo) => {
@@ -397,11 +465,12 @@ test('8: with single keys off, the twins, the Board, Waves and the saved views s
   await lif.create('demo-one', { parent: epic });
   await lif.create('demo-two', { parent: epic });
   await page.addInitScript(() => window.localStorage.setItem('lif.single-keys', 'off'));
+  const state = () => page.evaluate(() => [location.href, document.activeElement?.closest('[data-wave-card], [data-board-key], tr')?.textContent, document.querySelector('main')!.innerText]);
   const still = async (key: string) => {
-    const before = await page.evaluate(() => [location.href, document.activeElement?.outerHTML.slice(0, 200)]);
+    const before = await state();
     await page.keyboard.press(key);
     await page.waitForTimeout(150);
-    expect(await page.evaluate(() => [location.href, document.activeElement?.outerHTML.slice(0, 200)])).toEqual(before);
+    expect(await state()).toEqual(before);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   };
   await app.goto('/items');

@@ -1,17 +1,17 @@
 import { interactionLabel } from './interaction-core';
-import { covered } from './use-return-focus';
+import { covered, reveal } from './use-return-focus';
 
 const searchName = () => interactionLabel('app.search');
 
 /**
  * Puts the focus on the search field of the shown list, opening it first where the compact bar holds it behind its button. `false`:
- * the page has none, or the bulk bar or a modal sheet lies over it.
+ * the page has none, or the bulk bar or a sheet lies over it.
  */
 export function focusSearch(): boolean {
-  if (document.querySelector('[data-slot="row-cover"]')) return false;
+  if (covered() || document.querySelector('[data-slot="row-cover"]')) return false;
   const field = document.querySelector<HTMLElement>(`input[aria-label="${searchName()}"]`);
   const shown = field?.checkVisibility() ? field : document.querySelector<HTMLElement>(`button[aria-label="${searchName()}"]`);
-  if (!shown || covered(shown)) return false;
+  if (!shown) return false;
   if (shown === field) field.focus();
   else shown.click();
   return true;
@@ -25,6 +25,8 @@ export const isSearchEnter = (event: { key: string; target: EventTarget; nativeE
 
 /** The focus goes to the first row or card of the list, if there is one. */
 export function focusFirstRow(): void {
+  // A board draws what is in sight: it brings its first card itself.
+  if (reveal({ column: 0 })) return;
   const first = document.querySelector<HTMLElement>(
     'main :is([role="grid"], [role="treegrid"]) :is(tbody > tr[aria-rowindex], [role="row"][tabindex]), main [data-board-target], main [data-wave-card]'
   );

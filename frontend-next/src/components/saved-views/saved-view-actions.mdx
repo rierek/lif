@@ -27,7 +27,7 @@ flowchart LR
   SavedViewNameBox["SavedViewNameBox (Molecule)"]
   SavedViewNameBox -->|"label=Name of the new view, action=Save new view"| SavedViewActions
   Text["Text (Atom)"]
-  Text -->|"variant=meta"| SavedViewActions
+  Text -->|"variant=body, tone=danger, variant=meta"| SavedViewActions
   SavedViewHeader["SavedViewHeader (Organism)"]
   SavedViewActions --> SavedViewHeader
   classDef self stroke-width:3px
@@ -70,7 +70,7 @@ None recorded.
 
 #### Purpose
 
-A save that was refused, under the title.
+A save that was refused, under the title, in the danger colour like a refused name.
 
 #### Preview
 

@@ -54,6 +54,9 @@ export const Appearance: Story = {
       <Button appearance="outline">Outline</Button>
       <Button appearance="primary">Primary</Button>
       <Button appearance="link">Show more</Button>
+      <h2 className="text-heading text-text">
+        <Button appearance="title">A heading that opens a menu</Button>
+      </h2>
       <Button appearance="danger" icon={Trash2}>
         Delete
       </Button>

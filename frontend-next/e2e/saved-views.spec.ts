@@ -385,7 +385,7 @@ test.describe('desk', () => {
     await page.keyboard.press('Escape');
     await (await toolbar(page).openSearch()).fill('Sv');
     await expect(page.getByText('Nothing in 2 items matches your changes to “None”.')).toBeVisible();
-    await page.getByTestId('found-nothing').getByRole('button', { name: 'Discard' }).click();
+    await page.getByTestId('found-nothing').getByRole('button', { name: 'Discard changes' }).click();
     await expect(page.getByText('Nothing in 2 items matches “None”.')).toBeVisible();
     await entry(page, 'Text').click();
     await expect(page.getByText('Nothing in 2 items matches “Text”.')).toBeVisible();
@@ -648,10 +648,12 @@ test.describe('desk', () => {
     await app.goto('/items?f.status=in-progress&saved=doing');
     await (await toolbar(page).openSearch()).fill('Sv');
     await expect(changed(page)).toBeVisible();
-    const name = titleButton(page).getByTitle(long);
+    const name = titleButton(page).locator('[data-view-name]');
     const line = await name.evaluate((el) => Number.parseFloat(getComputedStyle(el).lineHeight));
     expect(await height(name)).toBeLessThanOrEqual(2 * line + 1);
     expect(await name.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    await name.hover();
+    await expect(name).toHaveAttribute('title', long);
     for (const part of [changed(page), titleButton(page).locator('svg')]) expect(await part.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     await expect(titleButton(page).locator('svg')).toBeInViewport();
     await pick(page, 'Save as new view…');
@@ -714,7 +716,10 @@ test.describe('title menu', () => {
       await app.goto(address);
       await expect(titleButton(page)).toHaveAccessibleName(name);
       // A short name is one line: the button does not squeeze its own text.
-      expect(await height(titleButton(page).getByTitle(name))).toBeLessThan(40);
+      const text = titleButton(page).locator('[data-view-name]');
+      expect(await height(text)).toBeLessThan(40);
+      await text.hover({ trial: false });
+      await expect(text).toHaveAttribute('title', '');
       await expect(line(page)).toHaveCount(2 + views_.length);
       for (const [i, button_] of [name, ...views_, 'New item'].entries()) await expect(line(page).nth(i)).toHaveAccessibleName(button_);
       await expect(changed(page)).toHaveCount(0);
@@ -735,6 +740,138 @@ test.describe('title menu', () => {
     await expect(changed(page)).toBeHidden();
     await expect(toolbar(page).search()).toHaveValue('');
     await lif.startServer();
+  });
+
+  /** The box has the keyboard: what is typed lands in it, over the selected name. */
+  const typedInBox = async (page: Page, box: Locator) => {
+    await expect(box).toBeFocused();
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await page.keyboard.type('Weekly work e2');
+    await expect(box).toHaveValue('Weekly work e2');
+    await expect(box).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+
+  for (const entry_ of ['Rename…', 'Save as new view…']) {
+    test(`"${entry_}" takes the typed text also when the box opens again with a row focused`, async ({ page, lif, app }) => {
+      writeViews(lif.lifPath, [DOING, TODO]);
+      await app.goto('/items?f.status=in-progress&saved=doing');
+      await (await toolbar(page).openSearch()).fill('Sv');
+      const box = page.getByRole('textbox', { name: entry_ === 'Rename…' ? 'New name of “In progress”' : 'Name of the new view' });
+      await pick(page, entry_);
+      await expect(box).toBeFocused();
+      await box.press('Escape');
+      await expect(titleButton(page)).toBeFocused();
+      const row = page.getByRole('grid', { name: 'Items' }).locator('[tabindex="0"]').first();
+      await row.focus();
+      await expect(row).toBeFocused();
+      await pick(page, entry_);
+      await typedInBox(page, box);
+    });
+  }
+
+  test('"Rename…" takes the typed text right after a new view was saved, when the list has the focus', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await pick(page, 'Save as new view…');
+    await nameBox(page).fill('Mine');
+    await nameBox(page).press('Enter');
+    await expect(page.getByRole('grid', { name: 'Items' }).locator(':focus')).toHaveCount(1);
+    await pick(page, 'Rename…');
+    await typedInBox(page, page.getByRole('textbox', { name: 'New name of “Mine”' }));
+  });
+
+  for (const by of ['the pointer', 'the keys'] as const) {
+    test(`after "Discard changes" by ${by} the focus is on the list`, async ({ page, lif, app }) => {
+      writeViews(lif.lifPath, [DOING]);
+      await app.goto('/items?f.status=in-progress&saved=doing');
+      await (await toolbar(page).openSearch()).fill('Sv');
+      await expect(changed(page)).toBeVisible();
+      if (by === 'the pointer') await pick(page, 'Discard changes');
+      else {
+        await titleButton(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(choice(page, 'Save')).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('ArrowDown');
+        await expect(choice(page, 'Discard changes')).toBeFocused();
+        await page.keyboard.press('Enter');
+      }
+      await expect(changed(page)).toBeHidden();
+      await expect(page.getByRole('grid', { name: 'Items' }).locator(':focus')).toHaveCount(1);
+    });
+  }
+
+  test('the title stays until the name box is there, and stays when its code does not arrive', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await page.route('**/assets/saved-view-name-box-*.js', (route) => route.fulfill({ status: 404 }));
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await titleButton(page).click();
+    await expect(page.getByText('A part of the page could not be loaded.').first()).toBeVisible();
+    await expect(title(page)).toHaveText('In progress');
+    await expect(titleButton(page)).toBeVisible();
+  });
+
+  test('the menu code is there once the page was idle: the entries of an unchanged view say why, also with the server gone', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await expect(titleButton(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await lif.stopServer();
+    await expect(app.connection.root()).toHaveAttribute('data-state', 'stale', { timeout: 15_000 });
+    await titleButton(page).click();
+    for (const name of [/^Rename/, /home page/, /^Delete/]) await expect(page.getByRole('menuitem', { name })).toHaveAccessibleDescription('Changes are paused until the connection is back.');
+    await lif.startServer();
+  });
+
+  test('a view renamed here but deleted elsewhere comes back open, is said, and the focus is on the title', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await pick(page, 'Rename…');
+    const box = page.getByRole('textbox', { name: 'New name of “In progress”' });
+    await expect(box).toBeFocused();
+    writeViews(lif.lifPath, [TODO]);
+    await refocus(page);
+    await expect(message(page)).toContainText('“In progress” was deleted elsewhere.');
+    await box.fill('Still here');
+    await box.press('Enter');
+    await expect(message(page)).toContainText('Saved “Still here”.');
+    await expect(titleButton(page)).toHaveAccessibleName('Still here');
+    await expect(titleButton(page)).toBeFocused();
+    expect(stored(lif.lifPath)).toContain('Still here');
+  });
+
+  test('Rename from the title writes the typed name over one given elsewhere meanwhile, as the sidebar box does', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [DOING]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await pick(page, 'Rename…');
+    const box = page.getByRole('textbox');
+    await expect(box).toBeFocused();
+    writeViews(lif.lifPath, [{ ...DOING, name: 'Theirs' }]);
+    await refocus(page);
+    await expect(page.getByRole('textbox', { name: 'New name of “Theirs”' })).toBeVisible();
+    await box.press('Enter');
+    await expect(titleButton(page)).toHaveAccessibleName('In progress');
+    expect(stored(lif.lifPath)).not.toContain('Theirs');
+  });
+
+  test('a refused save shows in the danger colour, and Delete takes it away; Undo of that Delete leaves the focus on the title where no entry is drawn', async ({ page, lif, app }, testInfo) => {
+    writeViews(lif.lifPath, [DOING, TODO]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(changed(page)).toBeVisible();
+    writeViews(lif.lifPath, [DOING, { ...TODO, name: 'Later' }]);
+    await pick(page, 'Save');
+    const conflict = page.getByRole('main').getByText('Save once more to keep your change.');
+    await expect(conflict).toHaveClass(/text-status-danger/);
+    await pick(page, 'Delete');
+    await expect(message(page)).toContainText('Deleted “In progress”.');
+    await expect(conflict).toHaveCount(0);
+    if (testInfo.project.name !== 'phone') await page.getByRole('button', { name: 'Collapse navigation' }).click();
+    await message(page).getByRole('button', { name: 'Undo' }).click();
+    await expect(message(page)).toContainText('Restored “In progress”.');
+    await expect(titleButton(page)).toBeFocused();
   });
 
   test('the menu renames with the name selected, sets the home page and deletes with Undo; the focus stays at the title', async ({ page, lif, app }) => {
@@ -770,6 +907,22 @@ test.describe('title menu', () => {
 test.describe('phone', () => {
   test.beforeEach(({}, testInfo) => {
     test.skip(testInfo.project.name !== 'phone', 'phone only');
+  });
+
+  test('the name keeps the line and the mark goes below it where there is no room: a short name does not break', async ({ page, lif, app }) => {
+    writeViews(lif.lifPath, [{ ...DOING, name: 'WebUI-Parity' }]);
+    await app.goto('/items?f.status=in-progress&saved=doing');
+    await (await toolbar(page).openSearch()).fill('Sv');
+    await expect(changed(page)).toBeVisible();
+    const name = titleButton(page).locator('[data-view-name]');
+    const chevron = titleButton(page).locator('svg');
+    for (const width of [360, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await height(name)).toBeLessThan(40);
+      const [text, mark, icon] = [(await name.boundingBox())!, (await changed(page).boundingBox())!, (await chevron.boundingBox())!];
+      expect(Math.abs(icon.y + icon.height / 2 - (text.y + text.height / 2))).toBeLessThan(6);
+      expect(mark.y >= text.y + text.height || mark.x >= icon.x + icon.width).toBe(true);
+    }
   });
 
   test('a long name wraps beside "Views", which stays at the top right before "New item"; the label of the name box stands above it', async ({ page, lif, app }) => {

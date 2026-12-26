@@ -30,8 +30,8 @@ flowchart LR
   Button -->|"appearance=title"| ViewTitleMenu
   Icon["Icon (Atom)"]
   Icon -->|"size=small"| ViewTitleMenu
-  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]
-  ViewTitleMenuItems --> ViewTitleMenu
+  SavedViewNameBox["SavedViewNameBox (Molecule)"]
+  SavedViewNameBox --> ViewTitleMenu
   SavedViewHeader["SavedViewHeader (Organism)"]
   ViewTitleMenu --> SavedViewHeader
   classDef self stroke-width:3px
@@ -43,8 +43,9 @@ flowchart LR
 
 - Order: Save, "Save as new view…", "Discard changes", then Rename, home page and Delete. Save and "Discard changes" show only while the list differs; "Items" is no saved thing and only has "Save as new view…".
 - "Changed" is an amber `Badge` (`solid`, `warning`), not red: nothing is wrong.
-- A long name takes two lines at most, with the whole name as tooltip; the mark and the chevron never shrink.
-- The menu loads with its first use.
+- A long name takes two lines at most; a name that is cut has its whole self as tooltip. The chevron stays beside the name, and the mark goes below them when the line has no room for it. Neither shrinks.
+- An entry that moves the focus itself (Rename…, "Save as new view…", "Discard changes") keeps the closing menu from taking it back.
+- The menu loads when the page is idle, at the latest with its first use.
 
 ### Information
 

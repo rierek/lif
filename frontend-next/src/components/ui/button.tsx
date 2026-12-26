@@ -30,7 +30,7 @@ const buttonVariants = cva(
       // The hit area is counted from inside the frame: a framed small button adds its border.
       { appearance: ['outline', 'primary', 'danger'], size: 'small', class: 'after:-inset-y-[calc((var(--row-height)-1.5rem)/2+1px)]' },
       { appearance: ['outline', 'primary', 'danger'], variant: 'icon', size: 'small', class: 'after:-inset-x-[calc(0.625rem+1px)]' },
-      { appearance: 'title', class: '-mx-1.5 max-w-[calc(100%+0.75rem)] justify-start gap-2 px-1.5 align-top text-left text-[length:inherit] leading-[inherit]' },
+      { appearance: 'title', class: '-mx-1.5 max-w-[calc(100%+0.75rem)] flex-wrap justify-start gap-x-2 gap-y-1 px-1.5 align-top text-left text-[length:inherit] leading-[inherit]' },
       // A link is text: no box of its own, the height of its line, wrapped lines flush left.
       { appearance: 'link', class: 'h-auto min-h-0 justify-start px-0 text-left' },
       // A link action on its own: underlined, so it reads as one, with a hit area of the control height (44 px under a coarse pointer).

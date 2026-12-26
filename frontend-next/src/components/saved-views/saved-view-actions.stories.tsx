@@ -19,7 +19,7 @@ const meta = {
     await startWorkflowStore(client);
     return startLiveStore();
   },
-  args: { naming: null, problem: null, onDone: fn() }
+  args: { naming: null, problem: null, onDone: fn(), onBox: fn() }
 } satisfies Meta<typeof SavedViewActions>;
 export default meta;
 

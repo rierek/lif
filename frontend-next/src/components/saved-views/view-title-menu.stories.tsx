@@ -56,12 +56,14 @@ export const Default: Story = {
   }
 };
 
-/** Two lines at most, the whole name in the tooltip; the mark and the chevron stay whole. */
+/** Two lines at most, the whole name in a tooltip once it is cut; the mark goes below, the chevron stays whole. */
 export const varLongName: Story = {
   args: { name: LONG, changed: true },
   play: async ({ canvasElement }) => {
-    const name = within(canvasElement).getByTitle(LONG);
+    const name = canvasElement.querySelector<HTMLElement>('[data-view-name]')!;
     await expect(name.getBoundingClientRect().height).toBeLessThanOrEqual(2 * Number.parseFloat(getComputedStyle(name).lineHeight) + 1);
+    await userEvent.hover(name);
+    await expect(name.title).toBe(name.scrollHeight > name.clientHeight ? LONG : '');
   }
 };
 

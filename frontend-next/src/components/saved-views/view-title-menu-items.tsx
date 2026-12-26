@@ -46,15 +46,21 @@ export interface ViewTitleMenuItemsProps {
   onName: (naming: Naming) => void;
   /** What the line must say under the title (a refused save); `null` takes it away. */
   onProblem: (problem: string | null) => void;
+  /** The entry puts the focus somewhere itself (the name box, the list): the menu must not take it back when it closes. */
+  onMoveFocus: () => void;
 }
 
 /** Saving the list, then what manages the open view. "Items" is no saved thing: it only has "Save as new view…". */
-export function ViewTitleMenuItems({ onName, onProblem }: ViewTitleMenuItemsProps) {
+export function ViewTitleMenuItems({ onName, onProblem, onMoveFocus }: ViewTitleMenuItemsProps) {
   const router = useRouter();
   const { views, home, search, view, open, changed } = useOpenView();
   const off = OFF[useConnectionState()] ?? undefined;
   const query = queryOf(search);
   const nothing = !view && sameList(query, '') ? 'Filter, sort or switch the view first.' : undefined;
+  const name = (naming: Naming) => {
+    onMoveFocus();
+    onName(naming);
+  };
   return (
     <>
       {view && changed && (
@@ -62,13 +68,14 @@ export function ViewTitleMenuItems({ onName, onProblem }: ViewTitleMenuItemsProp
           Save
         </DropdownMenuItem>
       )}
-      <DropdownMenuItem glyph={BookmarkPlus} disabled={off ?? nothing} onClick={() => onName('new')}>
+      <DropdownMenuItem glyph={BookmarkPlus} disabled={off ?? nothing} onClick={() => name('new')}>
         Save as new view…
       </DropdownMenuItem>
       {view && changed && (
         <DropdownMenuItem
           glyph={Undo2}
           onClick={() => {
+            onMoveFocus();
             onProblem(null);
             open(view);
             focusList();
@@ -80,14 +87,20 @@ export function ViewTitleMenuItems({ onName, onProblem }: ViewTitleMenuItemsProp
       {view && (
         <>
           <DropdownMenuSeparator />
-          <DropdownMenuItem glyph={Pencil} disabled={off} onClick={() => onName({ view, at: views!.indexOf(view) })}>
+          <DropdownMenuItem glyph={Pencil} disabled={off} onClick={() => name({ view, at: views!.indexOf(view) })}>
             Rename…
           </DropdownMenuItem>
-          <DropdownMenuItem glyph={House} disabled={off} onClick={() => void toggleHome(view.id)}>
+          <DropdownMenuItem glyph={House} disabled={off} onClick={() => {
+            onProblem(null);
+            void toggleHome(view.id);
+          }}>
             {home === view.id ? 'Remove as home page' : 'Set as home page'}
           </DropdownMenuItem>
           {/* The focus stays with the title, where the menu gives it back: not to an entry of the sidebar. */}
-          <DropdownMenuItem glyph={Trash2} appearance="danger" disabled={off} onClick={() => void remove(router, view.id, () => {})}>
+          <DropdownMenuItem glyph={Trash2} appearance="danger" disabled={off} onClick={() => {
+            onProblem(null);
+            void remove(router, view.id, () => {});
+          }}>
             Delete
           </DropdownMenuItem>
         </>

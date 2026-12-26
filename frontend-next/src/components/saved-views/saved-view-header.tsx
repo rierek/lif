@@ -52,6 +52,8 @@ export function SavedViewHeader({ narrow, end }: SavedViewHeaderProps) {
     setProblem(null);
     setNaming(next);
   };
+  // The title stays until the box stands in its place.
+  const [boxThere, setBoxThere] = useState(false);
   // Once there, the part with the name box and the note stays: its live region is then heard.
   const [acting, setActing] = useState(false);
   if (!acting && (changed || naming !== null || problem !== null)) setActing(true);
@@ -87,8 +89,8 @@ export function SavedViewHeader({ narrow, end }: SavedViewHeaderProps) {
     <>
       <PageHeader
         // Without the views there is nothing to open; while a name is typed the box stands in place of the button.
-        title={views === null || naming !== null ? name : <ViewTitleMenu name={name} changed={changed} onName={openBox} onProblem={setProblem} />}
-        titleHidden={naming !== null}
+        title={views === null || boxThere ? name : <ViewTitleMenu name={name} changed={changed} onName={openBox} onProblem={setProblem} />}
+        titleHidden={boxThere}
         keepTitle
         end={end}
         actions={
@@ -109,7 +111,7 @@ export function SavedViewHeader({ narrow, end }: SavedViewHeaderProps) {
             <Announce>{changed ? 'Changed' : ''}</Announce>
             {acting && (
               <Suspense fallback={null}>
-                <SavedViewActions naming={naming} problem={problem} onDone={() => setNaming(null)} />
+                <SavedViewActions naming={naming} problem={problem} onBox={setBoxThere} onDone={() => setNaming(null)} />
               </Suspense>
             )}
           </>

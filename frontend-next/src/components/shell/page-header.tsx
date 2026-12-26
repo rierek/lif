@@ -22,7 +22,7 @@ const KEPT = ' min-h-(--control-height) min-w-0 max-w-[calc(100%-6rem)] content-
 
 /**
  * The line of a title with an `end`. Narrow (under 32rem), title, actions and `end` share one wrapping line: `end` stays in the first row,
- * and what takes a row of its own (`order-2 basis-full`) has the whole width under it. Without a button among the actions, `end` moves
+ * and what takes a row of its own (`basis-full`) has the whole width under it. Without a button among the actions, `end` moves
  * to the right by itself.
  */
 const END_LINE =

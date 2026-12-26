@@ -73,7 +73,7 @@ const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.def
 const READY: ItemFilter = { ready: true };
 
 const NONE: ReadonlySet<string> = new Set();
-/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line has no room for the words "New item" beside a changed view. */
+/** Under this width in rem (a phone, a list beside the drawer below 1440) the title line leaves the words "New item" out, so that a long view name and its mark keep the room. */
 const SHORT_TITLE_REM = 40;
 
 // How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.

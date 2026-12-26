@@ -256,3 +256,41 @@ func TestRestore_createsTheAttachmentsFolder(t *testing.T) {
 	}
 	wantRestorable(t, c)
 }
+
+// Another process creates a file of the old name while the attachments move:
+// that file stays, and the restore says so and leaves the item in the trash.
+func TestRestore_neverReplacesAFileThatAppearsMeanwhile(t *testing.T) {
+	c := newTrashCore(t)
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	const other = "---\n# tp-aaaa\ntitle: Other\nstatus: todo\ntype: epic\n---\n"
+	file, trashed := filepath.Join(c.Root(), trFile), trashPath(c, "tp-aaaa", trashAttachments)
+	real := osRename
+	t.Cleanup(func() { osRename = real })
+	osRename = func(from, to string) error {
+		if from == trashed {
+			if err := os.WriteFile(file, []byte(other), 0o644); err != nil {
+				t.Error(err)
+			}
+		}
+		return real(from, to)
+	}
+
+	_, _, err := c.Restore("tp-aaaa")
+
+	wantSafeError(t, c, err, trFile+" is in use")
+	if !errors.Is(err, ErrRestoreConflict) {
+		t.Errorf("error = %v, want a restore conflict", err)
+	}
+	wantOnDisk(t, map[string]string{
+		file:                                other,
+		trashPath(c, "tp-aaaa", trFile):     trItem,
+		filepath.Join(trashed, "DESIGN.md"): "# Design\n",
+	})
+	osRename = real
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	wantRestorable(t, restarted(t, c))
+}

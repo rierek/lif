@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -223,15 +224,13 @@ func writeTrashGitignore(root string) error {
 // the attachments where they were, and the item file too unless it cannot go
 // back: discard tells the two apart.
 func (p *pendingTrash) moveIn(itemPath, attachmentsPath string) error {
-	if err := renameFile(itemPath, p.itemFile()); err != nil {
+	if err := moveFile(itemPath, p.itemFile()); err != nil {
 		return fmt.Errorf("moving item to the trash: %w", fserr.Pathless(err))
 	}
 	if _, err := os.Stat(attachmentsPath); err == nil {
-		if err := renameFile(attachmentsPath, filepath.Join(p.dir, trashAttachments)); err != nil {
+		if err := moveFile(attachmentsPath, filepath.Join(p.dir, trashAttachments)); err != nil {
 			// Not over a file that another process gave the old name meanwhile.
-			if !exists(itemPath) {
-				_ = renameFile(p.itemFile(), itemPath)
-			}
+			_ = moveFile(p.itemFile(), itemPath)
 			return fmt.Errorf("moving attachments to the trash: %w", fserr.Pathless(err))
 		}
 	}
@@ -493,13 +492,14 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 	dest := filepath.Join(c.root, f.Path)
 	attDest := filepath.Join(c.root, AttachmentsDir, f.ID)
 	hasAttachments := attSrc != ""
+	pathInUse := fmt.Errorf("%w %s: %s is in use", ErrRestoreConflict, f.ID, f.Path)
 	switch {
 	case c.items[f.ID] != nil:
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID, in %s (give it a new ID with lif rename first)", ErrRestoreConflict, f.ID, c.items[f.ID].Path)
 	case c.idInUseLocked(f.ID):
 		return nil, nil, fmt.Errorf("%w %s: another item uses the ID", ErrRestoreConflict, f.ID)
 	case exists(dest):
-		return nil, nil, fmt.Errorf("%w %s: %s is in use", ErrRestoreConflict, f.ID, f.Path)
+		return nil, nil, pathInUse
 	case hasAttachments && exists(attDest):
 		return nil, nil, fmt.Errorf("%w %s: %s/%s is in use", ErrRestoreConflict, f.ID, AttachmentsDir, f.ID)
 	}
@@ -530,13 +530,17 @@ func (c *Core) restoreLocked(id string) (*item.Item, []RemovedLink, error) {
 		if err := os.MkdirAll(filepath.Dir(attDest), 0755); err != nil {
 			return nil, nil, fmt.Errorf("creating directory: %w", fserr.Pathless(err))
 		}
-		if err := renameFile(attSrc, attDest); err != nil {
+		if err := moveFile(attSrc, attDest); err != nil {
 			return nil, nil, fmt.Errorf("moving attachments out of the trash: %w", fserr.Pathless(err))
 		}
 	}
-	if err := renameFile(trashedFile, dest); err != nil {
-		err = fmt.Errorf("moving item out of the trash: %w", fserr.Pathless(err))
-		if hasAttachments && renameFile(attDest, attSrc) != nil {
+	if err := moveFile(trashedFile, dest); err != nil {
+		if errors.Is(err, fs.ErrExist) { // another process took the path meanwhile
+			err = pathInUse
+		} else {
+			err = fmt.Errorf("moving item out of the trash: %w", fserr.Pathless(err))
+		}
+		if hasAttachments && moveFile(attDest, attSrc) != nil {
 			err = fmt.Errorf("%s is still in the trash, but its attachments are in the store already (restoring it again repairs this): %w", f.ID, err)
 		}
 		return nil, nil, err

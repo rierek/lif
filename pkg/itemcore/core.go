@@ -1672,6 +1672,17 @@ func renameFile(from, to string) error {
 	return fsretry.Do(func() error { return osRename(from, to) })
 }
 
+// moveFile is renameFile that never replaces a file: when to is taken, also by a
+// file that appeared since the caller looked, the error is fs.ErrExist.
+func moveFile(from, to string) error {
+	return fsretry.Do(func() error {
+		if exists(to) {
+			return fs.ErrExist
+		}
+		return osRename(from, to)
+	})
+}
+
 // lockItemFile locks the item file at path against other writers, for up to
 // itemLockTimeout.
 func lockItemFile(path string) (lock *filelock.Lock, err error) {
@@ -2120,7 +2131,7 @@ func (c *Core) move(id string, archived bool, ifMatch *string) error {
 	if err := os.MkdirAll(filepath.Dir(newPath), 0755); err != nil {
 		return fmt.Errorf("creating archive directory: %w", fserr.Pathless(err))
 	}
-	if err := renameFile(oldPath, newPath); err != nil {
+	if err := moveFile(oldPath, newPath); err != nil {
 		way := "from"
 		if archived {
 			way = "to"

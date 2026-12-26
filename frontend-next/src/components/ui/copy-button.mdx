@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   CopyButton["CopyButton (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button -->|"size=small"| CopyButton
+  Button --> CopyButton
   FindingRow["FindingRow (Molecule)"]
   CopyButton --> FindingRow
   ItemMeta["ItemMeta (Molecule)"]
@@ -35,7 +35,7 @@ flowchart LR
   ItemSideSheet["ItemSideSheet (Organism)"]
   CopyButton -->|"what=the description, label=Copy the description, what=the id"| ItemSideSheet
   PairDialog["PairDialog (Organism)"]
-  CopyButton -->|"label=Copy link, what=the sign-in link"| PairDialog
+  CopyButton -->|"size=default, label=Copy link, what=the sign-in link"| PairDialog
   classDef self stroke-width:3px
 ```
 

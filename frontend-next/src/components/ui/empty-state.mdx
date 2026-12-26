@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   EmptyState["EmptyState (Molecule)"]:::self
+  ExternalLink["ExternalLink (Atom)"]
+  ExternalLink --> EmptyState
   Text["Text (Atom)"]
   Text -->|"variant=heading"| EmptyState
   ArchiveView["ArchiveView (Page)"]

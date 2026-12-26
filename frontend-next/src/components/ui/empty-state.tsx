@@ -1,3 +1,4 @@
+import { ExternalLink } from './external-link';
 import type { ReactNode } from 'react';
 import { Text } from './text';
 
@@ -26,11 +27,7 @@ export function EmptyState({ title, message, actions, link, ...data }: EmptyStat
       </div>
       {/* A width of their own, so a way out that fills its row (a picker) has one. */}
       {actions && <div className="flex w-full max-w-md flex-wrap items-center gap-2">{actions}</div>}
-      {link && (
-        <a href={link.href} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-(--control-height) items-center underline underline-offset-2 hover:decoration-2">
-          {link.label}
-        </a>
-      )}
+      {link && <ExternalLink href={link.href}>{link.label}</ExternalLink>}
     </div>
   );
 }

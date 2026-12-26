@@ -47,7 +47,7 @@ flowchart LR
   ConflictBanner["ConflictBanner (Molecule)"]
   Button -->|"appearance=outline"| ConflictBanner
   CopyButton["CopyButton (Molecule)"]
-  Button -->|"size=small"| CopyButton
+  Button --> CopyButton
   DependencyBar["DependencyBar (Molecule)"]
   Button -->|"appearance=outline"| DependencyBar
   DescriptionField["DescriptionField (Molecule)"]
@@ -109,7 +109,7 @@ flowchart LR
   NavigationToggle["NavigationToggle (Molecule)"]
   Button --> NavigationToggle
   PageNotices["PageNotices (Page)"]
-  Button -->|"appearance=primary"| PageNotices
+  Button -->|"appearance=danger, appearance=primary"| PageNotices
   PairDialog["PairDialog (Organism)"]
   Button -->|"appearance=primary"| PairDialog
   PaletteItem["PaletteItem (Page)"]

@@ -42,7 +42,7 @@ export function AppShell({ variant, navigation, topNavigation, main, footer, bot
         </Surface>
       )}
       {/* On a phone the column keeps the room of the bottom bar free, so the end of the page and the footer stay above it. */}
-      <div className={cn('flex min-w-0 flex-1 flex-col', bottom ? 'pb-[calc(4rem+env(safe-area-inset-bottom))]' : 'pb-[env(safe-area-inset-bottom)]')}>
+      <div className={cn('flex min-w-0 flex-1 flex-col', bottom ? 'pb-[max(calc(4rem+env(safe-area-inset-bottom)),var(--notices-cover,0px))]' : 'pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px))]')}>
         {/* On a phone every control of the top bar is a 44 px touch target, whatever the pointer (lif-theme.css). */}
         <Surface
           level="shell"

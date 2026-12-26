@@ -2,6 +2,7 @@ import { PageHeader } from '@/components/shell/page-header';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
+import { ExternalLink } from '@/components/ui/external-link';
 import { List } from '@/components/ui/list';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
@@ -32,15 +33,17 @@ type DevicePanelProps = {
 export function DevicePanel({ state, refused, onReload, onPair, onRemove, onSignOut, onRetry }: DevicePanelProps) {
   const list = state.status === 'ready' ? state.list : undefined;
   const manages = list?.access === 'token' && list.canManage;
-  const phones = list?.devices.some((device) => !device.manager) ?? false;
+  const alone = (list?.devices.length ?? 0) <= 1;
+  // Two rows of one name are told apart by the way they signed in.
+  const shared = (name: string) => (list?.devices.filter((device) => device.name === name).length ?? 0) > 1;
   const pair = (
-    <Button appearance="primary" onClick={onPair}>
+    <Button appearance="primary" data-pair onClick={onPair}>
       Pair a phone
     </Button>
   );
   return (
     <Stack gap={4}>
-      <PageHeader title="Devices" actions={manages && phones ? pair : undefined} />
+      <PageHeader title="Devices" keepTitle actions={manages && !alone ? pair : undefined} />
       {state.status === 'failed' && (
         <Alert appearance="banner" actions={<Button appearance="outline" onClick={onReload}>Try again</Button>}>
           The devices could not be loaded.
@@ -73,7 +76,7 @@ export function DevicePanel({ state, refused, onReload, onPair, onRemove, onSign
                 name={device.name}
                 lastUsed={device.lastUsed}
                 connected={device.connected}
-                note={[device.manager && 'signed in with the access token', device.current && 'this device'].filter(Boolean).join(', ') || undefined}
+                note={[device.manager ? 'signed in with the access token' : shared(device.name) && 'paired with a code', device.current && 'this device'].filter(Boolean).join(', ') || undefined}
                 action={
                   device.current ? (
                     !list.canManage && (
@@ -91,10 +94,13 @@ export function DevicePanel({ state, refused, onReload, onPair, onRemove, onSign
             ))}
           </List>
           {!list.canManage && <Text variant="description">Devices are managed on the computer that signed in with the access token.</Text>}
-          {manages && !phones && <EmptyState message="No phone is paired yet." actions={pair} />}
-          {manages && phones && <Text variant="description">A paired phone stays signed in for 30 days after its last use.</Text>}
+          {manages && alone && <EmptyState message="No phone is paired yet." actions={pair} />}
+          {manages && !alone && <Text variant="description">A paired phone stays signed in for 30 days after its last use.</Text>}
           {!list.persistent && (
-            <Text variant="description">Paired phones must pair again after each restart of the server. Keeping them needs --token-file and a home folder lif can write to.</Text>
+            <>
+              <Text variant="description">Paired phones must pair again after each restart of the server.</Text>
+              <ExternalLink href={REMOTE_ACCESS}>Remote access</ExternalLink>
+            </>
           )}
         </>
       )}

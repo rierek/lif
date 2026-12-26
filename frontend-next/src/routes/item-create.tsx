@@ -23,6 +23,7 @@ import { newItemStart, openForm } from '@/lib/start-new-item';
 import { useItemCreate } from '@/lib/use-item-create';
 import { focusList } from '@/lib/use-return-focus';
 import type { useItemSheet } from '@/lib/use-item-sheet';
+import { usePageStatus } from '@/lib/page-check';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
@@ -49,6 +50,7 @@ export default function ItemCreate({ sheet, state, page: { view, containers, hid
   const { history } = router;
   const workflow = useWorkflow();
   const connection = useConnectionState();
+  const { signedOut } = usePageStatus();
   const { rows } = useSnapshot();
   const [start, setStart] = useState(() => newItemStart(history.location.state));
   // Where the person was: the focus returns there when the form closes and no drawer takes it.
@@ -183,7 +185,7 @@ export default function ItemCreate({ sheet, state, page: { view, containers, hid
               )
             }
             bannerFocus={session.attention}
-            facts={{ connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
+            facts={{ signedOut, connection: connection === 'live' ? null : connection, sending: session.sending, unanswered: session.unanswered, refused: error !== null }}
             onShowMessage={session.showMessage}
             edge={docked ? 'docked' : 'edge'}
             onSubmit={session.submit}

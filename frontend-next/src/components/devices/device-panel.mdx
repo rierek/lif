@@ -32,10 +32,12 @@ flowchart LR
   DeviceRow --> DevicePanel
   EmptyState["EmptyState (Molecule)"]
   EmptyState -->|"message=This server answers only on this computer. To use lif on a phone, start it for remote access., message=No phone is paired yet."| DevicePanel
+  ExternalLink["ExternalLink (Atom)"]
+  ExternalLink --> DevicePanel
   List["List (Molecule)"]
   List -->|"label=Signed-in devices"| DevicePanel
   PageHeader["PageHeader (Layout)"]
-  PageHeader -->|"title=Devices"| DevicePanel
+  PageHeader -->|"title=Devices, keepTitle=true"| DevicePanel
   Stack["Stack (Layout)"]
   Stack --> DevicePanel
   Text["Text (Atom)"]
@@ -67,6 +69,20 @@ No phone is paired yet.
 #### Preview
 
 <Canvas of={Stories.stateOnlyThisComputer} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SecondSignIn
+
+#### Purpose
+
+A second sign-in with the access token; rows of one name say how they signed in.
+
+#### Preview
+
+<Canvas of={Stories.stateSecondSignIn} />
 
 #### Decisions & Information
 

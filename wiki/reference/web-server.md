@@ -145,7 +145,7 @@ A server that asks for the token keeps a list of the browsers that signed in, it
 | `POST /signout` | a device | 303, the device is removed |
 | `GET /api/devices` | signed in | `access`, `canManage`, `persistent` and `devices`; a paired device gets only itself |
 | `DELETE /api/devices/<id>` | a manager, or the device itself | 204, 403, 404; 500 when the file cannot be written, and then nothing is removed |
-| `POST /api/pairing-code` | a manager | 201 with `code`, `url` and `expires`; `url` is empty when the server does not know its address |
+| `POST /api/pairing-code` | a manager | 201 with `code`, `url`, `expires` and `expiresIn` (seconds); `url` is empty when the server does not know its address |
 | `GET /api/pairing-code` | a manager | `state`: `none`, `waiting`, `used` (with `device`), `locked` or `expired` |
 | `DELETE /api/pairing-code` | a manager | 204, the code stops working |
 

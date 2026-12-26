@@ -43,9 +43,11 @@ export function PairDialog({ open, view, onClose, onNewCode }: PairDialogProps) 
       onOpenChange={(next) => !next && onClose()}
       size="sm"
       title="Pair a phone"
+      // The opener may be gone: the first pairing moves "Pair a phone" from the empty page to its head.
+      finalFocus={() => document.querySelector<HTMLElement>('[data-pair]')}
       footer={
         <>
-          {waiting && view.url && <CopyButton label="Copy link" what="the sign-in link" text={view.url} />}
+          {waiting && view.url && <CopyButton size="default" label="Copy link" what="the sign-in link" text={view.url} />}
           {view.step === 'paired' ? (
             <Button appearance="primary" onClick={onClose}>
               Done
@@ -84,7 +86,7 @@ export function PairDialog({ open, view, onClose, onNewCode }: PairDialogProps) 
         )}
         {view.step === 'paired' && (
           <Text variant="body" role="status">
-            {view.name} is paired. To install lif, tap Share there, then Add to Home Screen.
+            {view.name} is paired. To install lif on an iPhone, tap Share there, then Add to Home Screen.
           </Text>
         )}
         {(view.step === 'expired' || view.step === 'locked' || view.step === 'silent') && (

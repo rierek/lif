@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Request, Route } from '@playwright/test';
 import { expect, test } from './app';
 
 /** Copy an item in the TUI formats (beans-ru8z). */
@@ -10,8 +10,11 @@ const message = (page: Page, text: string | RegExp) => page.getByRole('status').
 const hint = (page: Page) => page.getByRole('status').filter({ hasText: 'Press a key. Esc cancels.' });
 const entry = (page: Page, name: string | RegExp) => page.getByRole('menuitem', { name, exact: typeof name === 'string' });
 const dialog = (page: Page) => page.getByRole('dialog', { name: 'Copy by hand' });
-/** urql sends the query as a GET. */
-const isCopy = (url: URL) => url.pathname.endsWith('/graphql') && url.searchParams.get('operationName') === 'CopyText';
+const isGraphql = (url: URL) => url.pathname.endsWith('/graphql');
+/** The copy query among the requests to the GraphQL endpoint. */
+const isCopy = (request: Request) => (request.postData() ?? '').includes('"operationName":"CopyText"');
+/** `answer` for the copy query; every other request goes on. */
+const onCopy = (page: Page, answer: (route: Route) => unknown) => page.route(isGraphql, async (route) => void (await (isCopy(route.request()) ? answer(route) : route.fallback())));
 /** The app's address of an item: the tests reach it under a path prefix. */
 const addressOf = (page: Page, id: string) => new URL(`items?item=${id}`, page.url()).href;
 const rowOf = (page: Page, title: string) => page.getByRole('row', { name: new RegExp(title) });
@@ -312,7 +315,7 @@ test.describe('copy', () => {
     await family(lif);
     const unhandled: string[] = [];
     page.on('pageerror', (error) => unhandled.push(error.message));
-    await page.route(isCopy, (route) => route.abort());
+    await onCopy(page, (route) => route.abort());
     await app.goto('/items');
     await page.context().clearPermissions();
     await copyFromRow(page, 'Parent', 'Front matter');
@@ -331,7 +334,7 @@ test.describe('copy', () => {
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
     let asked = 0;
-    await page.route(isCopy, async (route) => {
+    await onCopy(page, async (route) => {
       if (++asked === 1) await held;
       await route.fallback();
     });
@@ -340,7 +343,7 @@ test.describe('copy', () => {
     await expect.poll(() => asked).toBe(1);
     await copyFromRow(page, 'Parent', 'ID and title');
     await expect(message(page, 'Copied the ID and title of “Parent”.')).toBeVisible();
-    const answered = page.waitForResponse((response) => isCopy(new URL(response.url())));
+    const answered = page.waitForResponse((response) => isCopy(response.request()));
     release();
     await (await answered).finished();
     // Long enough for the older text to have been dealt with.
@@ -376,7 +379,7 @@ test.describe('copy', () => {
     expect(await clipboard(page)).toBe(await served(lif, 'LIST', parent));
 
     // The page may be behind the server: a child it still holds for done, but whose line was copied, is not left out.
-    await page.route(isCopy, (route) => route.fulfill({ json: { data: { copyText: `${parent} - Parent\n  +-- ${done} - Finished\n` } } }));
+    await onCopy(page, (route) => route.fulfill({ json: { data: { copyText: `${parent} - Parent\n  +-- ${done} - Finished\n` } } }));
     await copyFromRow(page, 'Parent', 'List with open children');
     await expect(message(page, 'Copied “Parent” with 1 open child.')).toBeVisible();
   });
@@ -447,7 +450,7 @@ test.describe('copy', () => {
       };
     });
     let delayed = 0;
-    await page.route(isCopy, async (route) => {
+    await onCopy(page, async (route) => {
       delayed++;
       await page.waitForTimeout(700);
       await route.fallback();
@@ -507,7 +510,7 @@ test.describe('copy', () => {
     await expect.poll(() => clipboard(page)).toBe(`${parent} - Parent\n`);
 
     // The server's own answer for an item that is gone.
-    await page.route(isCopy, (route) => route.continue({ url: route.request().url().replaceAll(parent, 'beans-gone') }));
+    await onCopy(page, (route) => route.continue({ postData: route.request().postData()!.replaceAll(parent, 'beans-gone') }));
     await copyFromRow(page, 'Parent', 'Front matter');
     // An item the page never knew has only its ID.
     await expect(message(page, 'Could not copy: beans-gone is gone. The clipboard is unchanged.')).toBeVisible();
@@ -516,7 +519,7 @@ test.describe('copy', () => {
     await page.unrouteAll();
 
     // A deleted one is named by its title: the server answers for it as it does once the file is gone.
-    await page.route(isCopy, (route) => route.fulfill({ json: { errors: [{ message: `${parent}: item not found` }] } }));
+    await onCopy(page, (route) => route.fulfill({ json: { errors: [{ message: `${parent}: item not found` }] } }));
     await copyFromRow(page, 'Parent', 'Front matter');
     await expect(message(page, 'Could not copy: “Parent” is gone. The clipboard is unchanged.')).toBeVisible();
     await page.unrouteAll();

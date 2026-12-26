@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { forms } from '@/lib/page-check';
+import { forms, hasUnsaved } from '@/lib/page-check';
 
 /** The part of a location a form stands for, the open items and a new one: going anywhere else leaves it. */
 export const formOf = (search: string) => {
@@ -51,7 +51,8 @@ export function useHeldNavigation({ holding, leaves, running, stayed }: HeldNavi
           });
         });
       },
-      enableBeforeUnload: () => holding.current!
+      // `hasUnsaved` is false once the person gave the text up.
+      enableBeforeUnload: () => holding.current! && hasUnsaved()
     });
     return () => {
       forms.delete(holding);

@@ -224,6 +224,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Add middleware
 	router.Use(accessLog(gin.DefaultWriter))
 	router.Use(recoverPanic)
+	router.Use(noStoreAPI)
 
 	// Access guards come first: a refused request takes no WebSocket slot and
 	// reaches no handler.

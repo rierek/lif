@@ -36,6 +36,19 @@ export const stateOnlyThisComputer: Story = {
   }
 };
 
+/** A second sign-in with the access token is no paired phone, and the page does not claim that none is there. */
+export const stateSecondSignIn: Story = {
+  args: { state: { status: 'ready', list: { ...DEVICES, devices: [DESK_DEVICE, { ...PHONE_DEVICE, id: 'd4', name: DESK_DEVICE.name, manager: true }, { ...PHONE_DEVICE, name: DESK_DEVICE.name }] } } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('No phone is paired yet.')).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Pair a phone' })).toBeVisible();
+    // Three rows of one name: each says how it signed in.
+    await expect(canvas.getAllByText(/signed in with the access token/)).toHaveLength(2);
+    await expect(canvas.getByText(/paired with a code/)).toBeVisible();
+  }
+};
+
 /** A server without a token. */
 export const stateOpenServer: Story = {
   args: { state: { status: 'ready', list: { access: 'open', canManage: false, persistent: false, devices: [] } } },
@@ -63,7 +76,10 @@ export const statePairedDevice: Story = {
 export const stateNotKept: Story = {
   args: { state: { status: 'ready', list: { ...DEVICES, persistent: false } } },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(/Paired phones must pair again after each restart/)).toBeVisible();
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Paired phones must pair again after each restart of the server.')).toBeVisible();
+    await expect(canvas.queryByText(/--token-file/)).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Remote access' })).toBeVisible();
   }
 };
 

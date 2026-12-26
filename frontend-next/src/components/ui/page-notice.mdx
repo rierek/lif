@@ -24,10 +24,12 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   PageNotice["PageNotice (Molecule)"]:::self
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> PageNotice
   LoadFailed["LoadFailed (Molecule)"]
   PageNotice -->|"danger=true, role=alert"| LoadFailed
   PageNotices["PageNotices (Page)"]
-  PageNotice -->|"danger=true, role=alert"| PageNotices
+  PageNotice -->|"danger=true, role=alert, yields=true"| PageNotices
   classDef self stroke-width:3px
 ```
 

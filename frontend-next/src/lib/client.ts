@@ -38,5 +38,7 @@ export const connection = createConnection(socketOf(wsClient));
 
 export const client = new Client({
   url: apiUrl('api/graphql'),
-  exchanges: [fetchExchange]
+  exchanges: [fetchExchange],
+  // A query by GET puts search texts into the address, where a proxy logs them.
+  preferGetMethod: false
 });

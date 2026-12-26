@@ -6,6 +6,7 @@ const meta = {
   title: 'Molecules/CopyButton',
   component: CopyButton,
   parameters: { layout: 'padded' },
+  argTypes: { size: { control: 'radio', options: ['default', 'small'] } },
   args: { text: 'demo-f004', what: 'the id' }
 } satisfies Meta<typeof CopyButton>;
 export default meta;

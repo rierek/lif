@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   PageHeader["PageHeader (Layout)"]:::self
   DevicePanel["DevicePanel (Organism)"]
-  PageHeader -->|"title=Devices"| DevicePanel
+  PageHeader -->|"title=Devices, keepTitle=true"| DevicePanel
   Items["Items (Page)"]
   PageHeader -->|"title=Problems, keepTitle=true"| Items
   ProblemsView["ProblemsView (Page)"]

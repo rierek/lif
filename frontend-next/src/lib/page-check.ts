@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type RefObject } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 
 // After each socket start or failed start the page asks for its own root: 401 means signed out, a page that names other asset
 // files means a new server version. No answer leaves everything as it is.
@@ -26,11 +26,37 @@ function set(next: Partial<PageStatus>) {
 /** The script and style sheet files a page names, as written in it. */
 const assets = (page: Document) => Array.from(page.querySelectorAll('script[src], link[rel="stylesheet"]'), (node) => node.getAttribute('src') ?? node.getAttribute('href')!);
 
+/** Set when the page reloads because it is signed out; a good answer clears it. */
+const RELOADED = 'lif.signed-out-reload';
+
+/**
+ * Reloads a signed-out page into the sign-in page, once: a page that comes back signed out again (a proxy that answers the check
+ * and the page differently) does not reload a second time. `false`: it did not.
+ */
+export function reloadSignedOut(): boolean {
+  try {
+    if (sessionStorage.getItem(RELOADED) !== null) return false;
+    sessionStorage.setItem(RELOADED, '1');
+  } catch {
+    // Without storage there is no brake; the reload still takes the items off the screen.
+  }
+  location.reload();
+  return true;
+}
+
+/** A check without an answer ends here, so that the next one can run. */
+const ASK_MS = 10_000;
+
 async function ask(): Promise<void> {
   try {
-    const answer = await fetch(document.baseURI, { cache: 'no-cache' });
+    const answer = await fetch(document.baseURI, { cache: 'no-cache', signal: AbortSignal.timeout(ASK_MS) });
     if (answer.status === 401) return set({ signedOut: true });
     if (!answer.ok) return;
+    try {
+      sessionStorage.removeItem(RELOADED);
+    } catch {
+      // Nothing was stored then.
+    }
     const served = assets(new DOMParser().parseFromString(await answer.text(), 'text/html'));
     // The page holds more than it was served with (parts loaded since), never less, unless the server has other files.
     const held = new Set(assets(document));
@@ -59,6 +85,19 @@ export async function checkPage(): Promise<void> {
   running = false;
 }
 
-/** The forms that hold something to lose (`useHeldNavigation` puts each here while it is mounted). */
+/** The forms that hold something to lose (`useHeldNavigation` and `useUnsaved` put each here while it is mounted). */
 export const forms = new Set<RefObject<boolean>>();
-export const hasUnsaved = () => Array.from(forms).some((form) => form.current);
+let discarded = false;
+export const hasUnsaved = () => !discarded && Array.from(forms).some((form) => form.current);
+/** The person gave the typed text up: the reload that follows asks nothing more. */
+export const discardUnsaved = () => void (discarded = true);
+
+/** For typed text outside the item forms, which no navigation asks about: while `holds`, a lost sign-in does not reload the page. */
+export function useUnsaved(holds: boolean) {
+  const holding = useRef(holds);
+  holding.current = holds;
+  useEffect(() => {
+    forms.add(holding);
+    return () => void forms.delete(holding);
+  }, []);
+}

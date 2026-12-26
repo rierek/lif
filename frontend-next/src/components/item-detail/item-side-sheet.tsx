@@ -25,6 +25,7 @@ import { searchItems } from '@/lib/item-refs';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import type { ItemEdit } from '@/lib/use-item-edit';
+import { usePageStatus } from '@/lib/page-check';
 import { DISABLED_TEXT, itemWriter, useItemWrite } from '@/lib/use-item-write';
 import { FORM_FIRST, itemOffs } from '@/lib/item-off';
 import { useSnapshot, useStoreLoaded } from '@/lib/use-items';
@@ -127,6 +128,7 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
   // The heading takes the focus again once a conflict is resolved: the banner button that had it is gone.
   const [resolved, setResolved] = useState(0);
   const connectionReason = write.disabledReason;
+  const { signedOut } = usePageStatus();
   const reasonCode = gone ? 'not-live' : (connectionReason ?? (editing && edit?.text?.conflict ? 'conflict' : null));
   const reason = reasonCode && DISABLED_TEXT[reasonCode];
   const blocked = write.disabledReason === 'conflict' || write.disabledReason === 'not-live' || write.disabledReason === 'waiting';
@@ -309,7 +311,7 @@ export function ItemSideSheet({ id, actions, edit, onEditingChange, onItemOff, c
               }
               banner={notices}
               bannerFocus={edit.attention}
-              facts={{ reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, inPart: edit.inPart, refused: edit.error !== null, dirty, saved: edit.saved }}
+              facts={{ signedOut, reason: reasonCode, textLoading: edit.stale, saving: edit.saving || write.view.state === 'saving', leaving: edit.leaving, slow: edit.slow, unanswered: edit.unanswered, inPart: edit.inPart, refused: edit.error !== null, dirty, saved: edit.saved }}
               onShowMessage={edit.showMessage}
               onSaveStay={() => void edit.save(true)}
               disabled={reason}

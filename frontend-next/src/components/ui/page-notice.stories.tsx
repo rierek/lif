@@ -19,9 +19,9 @@ export const Default: Story = {};
 
 /** Signed out with unsaved text: the red frame, announced at once. */
 export const stateSignedOut: Story = {
-  args: { danger: true, role: 'alert', children: 'This device is signed out. Your text is not saved.', actions: <Button appearance="primary">Sign in</Button> },
+  args: { danger: true, role: 'alert', children: 'This device is signed out. Copy your text, then sign in.', actions: <Button appearance="primary">Sign in</Button> },
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent('Your text is not saved.');
+    await expect(within(canvasElement).getByRole('alert')).toHaveTextContent('Copy your text, then sign in.');
   }
 };
 

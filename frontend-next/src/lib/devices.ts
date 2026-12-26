@@ -23,7 +23,8 @@ export type DeviceList = {
   devices: Device[];
 };
 
-type PairingCode = { code: string; url: string; expires: string };
+/** `expiresIn`: the seconds the code still works, by the server's clock. */
+type PairingCode = { code: string; url: string; expiresIn: number };
 type PairingState = { state: 'waiting' | 'locked' | 'expired' | 'none' } | { state: 'used'; device: { id: string; name: string } };
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -40,7 +41,7 @@ export async function removeDevice(id: string): Promise<void> {
 }
 export const createCode = () => call<PairingCode>('api/pairing-code', { method: 'POST' });
 export const codeState = () => call<PairingState>('api/pairing-code');
-/** `keepalive`: it reaches the server also when the page is left at once. */
+/** `keepalive`: the request still goes out when the page closes. */
 export const cancelCode = () => call<void>('api/pairing-code', { method: 'DELETE', keepalive: true });
 
 /**

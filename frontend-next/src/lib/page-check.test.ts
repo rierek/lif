@@ -12,13 +12,27 @@ async function load(held: string[]) {
     parseFromString = (text: string) => page(text.split(' '));
   });
   vi.stubGlobal('fetch', fetched);
+  vi.stubGlobal('location', { href: 'http://lif.test/items', reload });
+  vi.stubGlobal('sessionStorage', { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => stored.set(key, value), removeItem: (key: string) => stored.delete(key) });
   // Dynamic: the module keeps its status, so each case loads it anew after `resetModules`.
   return await import('./page-check');
 }
 
-vi.mock('react', () => ({ useSyncExternalStore: (_: unknown, read: () => unknown) => read() }));
+vi.mock('react', () => ({
+  useSyncExternalStore: (_: unknown, read: () => unknown) => read(),
+  useRef: (current: unknown) => ({ current }),
+  useEffect: (effect: () => void) => effect()
+}));
 
-beforeEach(() => fetched.mockReset());
+// `sessionStorage` of a tab: it stays over a reload, so it outlives the module.
+const stored = new Map<string, string>();
+const reload = vi.fn();
+
+beforeEach(() => {
+  fetched.mockReset();
+  reload.mockReset();
+  stored.clear();
+});
 afterEach(() => vi.unstubAllGlobals());
 
 describe('checkPage', () => {
@@ -53,7 +67,6 @@ describe('checkPage', () => {
 
   it('takes a 401 for an answer, so that Reload can show the sign-in page', async () => {
     const { answers } = await load([]);
-    vi.stubGlobal('location', { href: 'http://lif.test/items' });
     fetched.mockResolvedValueOnce(new Response('', { status: 401 }));
     expect(await answers()).toBe(true);
     fetched.mockResolvedValueOnce(new Response('', { status: 502 }));
@@ -65,5 +78,45 @@ describe('checkPage', () => {
     fetched.mockImplementation(async () => new Response('a.js'));
     await Promise.all([checkPage(), checkPage(), checkPage()]);
     expect(fetched).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up a check without an answer, so that the next one runs', async () => {
+    const { checkPage, usePageStatus } = await load(['a.js']);
+    const hangs = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(hangs.signal);
+    fetched.mockImplementationOnce((...args: unknown[]) => {
+      const { signal } = args[1] as RequestInit;
+      return new Promise((_, reject) => signal!.addEventListener('abort', () => reject(new DOMException('', 'AbortError'))));
+    });
+    const first = checkPage();
+    expect(timeout).toHaveBeenCalledWith(10_000);
+    hangs.abort();
+    await first;
+    timeout.mockRestore();
+    fetched.mockResolvedValueOnce(new Response('', { status: 401 }));
+    await checkPage();
+    expect(usePageStatus().signedOut).toBe(true);
+  });
+
+  it('reloads a signed-out page once, until a check is answered again', async () => {
+    let mod = await load(['a.js']);
+    expect(mod.reloadSignedOut()).toBe(true);
+    // The page that came back.
+    mod = await load(['a.js']);
+    expect(mod.reloadSignedOut()).toBe(false);
+    expect(reload).toHaveBeenCalledOnce();
+    fetched.mockResolvedValueOnce(new Response('a.js'));
+    await mod.checkPage();
+    expect(mod.reloadSignedOut()).toBe(true);
+  });
+
+  it('counts typed text outside the item forms until the person gives it up', async () => {
+    const { useUnsaved, hasUnsaved, discardUnsaved } = await load([]);
+    useUnsaved(false);
+    expect(hasUnsaved()).toBe(false);
+    useUnsaved(true);
+    expect(hasUnsaved()).toBe(true);
+    discardUnsaved();
+    expect(hasUnsaved()).toBe(false);
   });
 });

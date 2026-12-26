@@ -133,6 +133,7 @@ func TestServePairingCode(t *testing.T) {
 	var answer struct {
 		Code, URL string
 		Expires   time.Time
+		ExpiresIn int
 	}
 	if err := json.Unmarshal([]byte(body), &answer); err != nil || status != 201 || header.Get("Cache-Control") != "no-store" {
 		t.Fatalf("POST /api/pairing-code: status %d, %s (%v)", status, body, err)
@@ -142,6 +143,9 @@ func TestServePairingCode(t *testing.T) {
 	}
 	if left := time.Until(answer.Expires); left < 4*time.Minute || left > 5*time.Minute {
 		t.Errorf("the code is valid for %v, want five minutes", left)
+	}
+	if answer.ExpiresIn < 240 || answer.ExpiresIn > 300 {
+		t.Errorf("expiresIn %d seconds, want five minutes", answer.ExpiresIn)
 	}
 	state(`{"state":"waiting"}`)
 

@@ -131,7 +131,11 @@ func (s *signIn) createCode(c *gin.Context, address string) {
 		link = address + signInPath + "?code=" + url.QueryEscape(code)
 	}
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusCreated, gin.H{"code": code, "url": link, "expires": expires.UTC().Format(time.RFC3339)})
+	c.JSON(http.StatusCreated, gin.H{
+		"code": code, "url": link, "expires": expires.UTC().Format(time.RFC3339),
+		// The browser counts down with this: its clock may differ from ours.
+		"expiresIn": int(time.Until(expires).Round(time.Second).Seconds()),
+	})
 }
 
 func (s *signIn) codeState(c *gin.Context) {

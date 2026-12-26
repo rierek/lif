@@ -20,8 +20,8 @@ type Server = {
   /** Stops the server and starts it again on the same port and store. */
   restart(): Promise<void>;
   call(method: string, path: string): Promise<Response>;
-  /** A browser of its own, signed in with a pairing code as "Test phone". */
-  phone(browser: Browser, path?: string): Promise<Page>;
+  /** A browser of its own, signed in with a pairing code. */
+  phone(browser: Browser, path?: string, opts?: { name?: string; ios?: boolean }): Promise<Page>;
 };
 
 const test = lifTest.extend<{ server: Server }>({
@@ -48,13 +48,15 @@ const test = lifTest.extend<{ server: Server }>({
         await stop();
         ({ server } = await startServe(process.env.LIF_SERVE_BINARY!, args, options));
       },
-      async phone(browser, path = '/items') {
+      async phone(browser, path = '/items', { name = 'Test phone', ios = false } = {}) {
         const context = await browser.newContext({ viewport: { ...SIZES.phone }, hasTouch: true });
         contexts.push(context);
+        // iOS says whether the page runs as an installed app; no other browser has the property.
+        if (ios) await context.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: false }));
         const page = await context.newPage();
         const { code } = await (await call('POST', '/api/pairing-code')).json();
         await page.goto(`${app}${path}`);
-        await signIn(page, code);
+        await signIn(page, code, name);
         return page;
       }
     });
@@ -73,9 +75,11 @@ async function freePort(): Promise<number> {
 }
 
 /** The sign-in page as a person uses it. */
-async function signIn(page: Page, code: string) {
+async function signIn(page: Page, code: string, name = 'Test phone') {
+  // The same field takes the access token, so it asks for no numeric keyboard.
+  await expect(page.getByLabel('Pairing code')).not.toHaveAttribute('inputmode');
   await page.getByLabel('Pairing code').fill(code);
-  await page.getByLabel('Name of this device').fill('Test phone');
+  await page.getByLabel('Name of this device').fill(name);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
 }
@@ -110,10 +114,13 @@ test('the computer pairs a phone with the code of the dialog, sees it and remove
   const phone = await context.newPage();
   await phone.goto(`${server.app}/items`);
   await signIn(phone, code);
-  await expect(dialog).toContainText('Test phone is paired. To install lif, tap Share there, then Add to Home Screen.', { timeout: 3_000 });
+  await expect(dialog).toContainText('Test phone is paired. To install lif on an iPhone, tap Share there, then Add to Home Screen.', { timeout: 3_000 });
+  // The page behind the dialog agrees with it.
+  await expect(page.getByRole('list', { name: 'Signed-in devices', includeHidden: true })).toContainText('Test phone');
+  await expect(page.getByText('No phone is paired yet.')).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole('list', { name: 'Signed-in devices' })).toContainText('Test phone');
+  await expect(page.getByRole('button', { name: 'Pair a phone' })).toBeFocused();
 
   // The phone sees its own row only, with Sign out.
   await phone.goto(`${server.app}/devices`);
@@ -141,11 +148,66 @@ test('closing the dialog ends the unused code', async ({ server, page }) => {
   expect(answer.status).toBe(401);
 });
 
-test('Sign out on the own row of a paired phone leads to the sign-in page', async ({ server, browser }) => {
+test('Sign out on the own row of a paired phone asks first and leads to the sign-in page', async ({ server, browser }) => {
   const phone = await server.phone(browser, '/devices');
+  // The page names itself on a phone, where no tab does.
+  await expect(phone.getByRole('heading', { name: 'Devices' })).toBeInViewport();
   await phone.getByRole('button', { name: 'Sign out' }).click();
+  const question = phone.getByRole('dialog', { name: 'Sign out?' });
+  await expect(question).toContainText('You need a new code from your computer to sign in again.');
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expect(question).toBeHidden();
+  await phone.getByRole('button', { name: 'Sign out' }).click();
+  await question.getByRole('button', { name: 'Sign out' }).click();
   await expect(signInPage(phone)).toBeVisible();
   await expect.poll(async () => (await (await server.call('GET', '/api/devices')).json()).devices.length).toBe(0);
+});
+
+test('after Remove the focus goes to the next row, then to "Pair a phone"', async ({ server, page, browser }) => {
+  await server.phone(browser, '/items', { name: 'First phone' });
+  await server.phone(browser, '/items', { name: 'Second phone' });
+  await openDevices(page, server.app);
+  const names = await page.locator('button[aria-label^="Remove "]').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')!));
+  for (const [step, name] of names.entries()) {
+    await page.getByRole('button', { name }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(page.getByRole('button', { name: names[step + 1] ?? 'Pair a phone' })).toBeFocused();
+  }
+});
+
+test('the dialog outlives one lost request, gives up after two, and counts down by the server', async ({ server, page }) => {
+  // The computer's clock is an hour ahead.
+  await page.clock.install({ time: Date.now() + 3_600_000 });
+  await openDevices(page, server.app);
+  let lose = 1;
+  await page.route('**/api/pairing-code', (route) => (route.request().method() === 'GET' && lose-- > 0 ? route.abort() : route.fallback()));
+  await page.getByRole('button', { name: 'Pair a phone' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Pair a phone' });
+  await expect(dialog).toContainText(/Works once, for [45]:\d\d more minutes\./);
+  await expect.poll(() => lose).toBeLessThan(0);
+  await expect(dialog.getByTestId('pairing-code')).toBeVisible();
+  lose = Infinity;
+  await expect(dialog).toContainText('The server did not answer.', { timeout: 10_000 });
+});
+
+test('a closed tab ends the unused code', async ({ server, page }) => {
+  await openDevices(page, server.app);
+  await page.getByRole('button', { name: 'Pair a phone' }).click();
+  await expect(page.getByTestId('pairing-code')).toBeVisible();
+  await page.goto('about:blank');
+  await expect.poll(async () => (await (await server.call('GET', '/api/pairing-code')).json()).state).toBe('none');
+});
+
+test('no answer of the API is stored, and no query goes into an address', async ({ server, page }) => {
+  const seen: string[] = [];
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith('/api/')) seen.push(`${response.request().method()} ${url.pathname}${url.search} ${response.headers()['cache-control']}`);
+  });
+  await openDevices(page, server.app);
+  await expect(page.getByText('No phone is paired yet.')).toBeVisible();
+  expect(seen).toContain('POST /api/graphql no-store');
+  expect(seen.filter((line) => !/^(POST \/api\/graphql|GET \/api\/devices) no-store$/.test(line))).toEqual([]);
 });
 
 test('a server without a token says that it answers only on this computer', async ({ lif, page }) => {
@@ -159,6 +221,20 @@ test.describe('signed out', () => {
     const { devices } = await (await server.call('GET', '/api/devices')).json();
     await server.call('DELETE', `/api/devices/${devices[0].id}`);
   };
+  const TEXT = 'This device is signed out. Copy your text, then sign in.';
+
+  /** A phone with a changed title in the open form, then removed: the notice stands and the text stays. */
+  async function typedAndRemoved(server: Server, browser: Browser, id: string) {
+    const phone = await server.phone(browser, `/items?item=${id}`);
+    const app = new App(phone, server.app);
+    await app.edit.pencil().click();
+    await app.edit.title().fill('Half typed, and more');
+    await removePhone(server);
+    const notice = phone.getByRole('alert').filter({ hasText: TEXT });
+    await expect(notice).toBeVisible();
+    await expect(app.edit.title()).toHaveValue('Half typed, and more');
+    return { phone, app, notice };
+  }
 
   test('with nothing unsaved the page reloads into the sign-in page and shows no item', async ({ server, lif, browser }) => {
     const id = await lif.create('Seen on the phone');
@@ -169,26 +245,86 @@ test.describe('signed out', () => {
     await expect(phone.getByText('Seen on the phone')).toHaveCount(0);
   });
 
-  test('with unsaved text the page stays; Sign in asks the leave question, then returns to the item', async ({ server, lif, browser }) => {
+  test('with unsaved text the page stays; Sign in asks in the notice, then returns to the item', async ({ server, lif, browser }) => {
     const id = await lif.create('Half typed');
-    const phone = await server.phone(browser, `/items?item=${id}`);
-    const app = new App(phone, server.app);
-    await app.edit.pencil().click();
-    await app.edit.title().fill('Half typed, and more');
-    await removePhone(server);
-    const notice = phone.getByRole('alert').filter({ hasText: 'This device is signed out. Your text is not saved.' });
-    await expect(notice).toBeVisible();
-    await expect(app.edit.title()).toHaveValue('Half typed, and more');
+    const { phone, app, notice } = await typedAndRemoved(server, browser, id);
+    // One message: no paused-changes line and no connection state beside the notice.
+    await expect(phone.getByText('Changes are paused.')).toHaveCount(0);
+    await expect(phone.getByTestId('connection')).toHaveCount(0);
+    // The drawer ends above the notice.
+    const drawerEnd = await phone.getByRole('dialog').evaluate((node) => node.getBoundingClientRect().bottom);
+    expect(drawerEnd).toBeLessThanOrEqual((await notice.boundingBox())!.y);
 
     await notice.getByRole('button', { name: 'Sign in' }).click();
-    await phone.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Keep editing' }).click();
+    const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and sign in?' });
+    await expect(phone.getByText(TEXT)).toHaveCount(0);
+    await question.getByRole('button', { name: 'Keep editing' }).click();
     await expect(app.edit.title()).toHaveValue('Half typed, and more');
     await notice.getByRole('button', { name: 'Sign in' }).click();
-    await phone.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard' }).click();
+    await question.getByRole('button', { name: 'Discard' }).click();
     await expect(signInPage(phone)).toBeVisible();
     const { code } = await (await server.call('POST', '/api/pairing-code')).json();
     await signIn(phone, code);
     await expect(phone).toHaveURL(`${server.app}/items?item=${id}`);
+  });
+
+  test('once the form is discarded the page reloads by itself', async ({ server, lif, browser }) => {
+    const { phone, app } = await typedAndRemoved(server, browser, await lif.create('Dropped'));
+    await app.edit.cancel().click();
+    await phone.getByRole('dialog', { name: 'Discard changes?' }).getByRole('button', { name: 'Discard' }).click();
+    await expect(signInPage(phone)).toBeVisible();
+  });
+
+  for (const [dialog, field] of [['Complete', 'Summary'], ['Scrap', 'Reason']] as const) {
+    test(`text in the ${dialog} dialog stays; Sign in works from there`, async ({ server, lif, browser }) => {
+      await lif.create('To close');
+      const phone = await server.phone(browser);
+      const app = new App(phone, server.app);
+      await app.items.rowMenu('To close').click();
+      await app.items.menuEntry(dialog).click();
+      await phone.getByRole('textbox', { name: field }).fill('What was done');
+      await removePhone(server);
+      const notice = phone.getByRole('alert').filter({ hasText: TEXT });
+      await expect(notice).toBeVisible();
+      await expect(phone.getByRole('textbox', { name: field })).toHaveValue('What was done');
+      await notice.getByRole('button', { name: 'Sign in' }).click();
+      await phone.getByRole('button', { name: 'Discard' }).click();
+      await expect(signInPage(phone)).toBeVisible();
+    });
+  }
+
+  test('a typed name of a saved view stays', async ({ server, page }) => {
+    await page.goto(`${server.app}/items?sort=title&token=${TOKEN}`);
+    await page.getByRole('button', { name: 'Save view' }).click();
+    const name = page.getByRole('textbox', { name: 'Name of the new view' });
+    await name.fill('Half a name');
+    // The computer's own sign-in ends.
+    await page.context().clearCookies();
+    await server.restart();
+    await expect(page.getByRole('alert').filter({ hasText: TEXT })).toBeVisible();
+    await expect(name).toHaveValue('Half a name');
+  });
+
+  test('a reload that does not help happens once', async ({ server, page }) => {
+    let loads = 0;
+    page.on('framenavigated', (frame) => frame === page.mainFrame() && loads++);
+    await page.goto(`${server.app}/items?token=${TOKEN}`);
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+    loads = 0;
+    // A proxy that refuses the page's own check but serves the page.
+    await page.route(`${server.app}/`, (route) => (route.request().resourceType() === 'fetch' ? route.fulfill({ status: 401, body: 'no' }) : route.fallback()));
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await expect(page.getByRole('alert').filter({ hasText: 'This device is signed out.' })).toBeVisible();
+    await page.waitForTimeout(1_500);
+    expect(loads).toBe(1);
+  });
+
+  test('a page the browser brings back asks again', async ({ server, page }) => {
+    await page.goto(`${server.app}/items?token=${TOKEN}`);
+    await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+    const asked = page.waitForRequest((request) => request.url() === `${server.app}/` && request.resourceType() === 'fetch', { timeout: 3_000 });
+    await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+    await asked;
   });
 });
 
@@ -225,8 +361,58 @@ test('a new server version is offered after the socket starts again; Later hides
   await expect(notice).toHaveCount(0);
 });
 
-test('a phone browser shows the install hint until it is dismissed once', async ({ server, browser }) => {
+test('Reload of a new version asks before it drops typed text', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed over');
+  const phone = await server.phone(browser, `/items?item=${id}`);
+  const app = new App(phone, server.app);
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed over, not saved');
+  const index = join(server.ui, 'index.html');
+  const html = readFileSync(index, 'utf-8');
+  const entry = /src="\.\/(assets\/[^"]+\.js)"/.exec(html)![1];
+  cpSync(join(server.ui, entry), join(server.ui, 'assets/entry-newer.js'));
+  writeFileSync(index, html.replace(entry, 'assets/entry-newer.js'));
+  await server.restart();
+  const notice = phone.getByRole('status').filter({ hasText: 'A new version of lif is ready.' });
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  const question = phone.getByRole('alert').filter({ hasText: 'Discard your text and reload?' });
+  await question.getByRole('button', { name: 'Keep editing' }).click();
+  await expect(app.edit.title()).toHaveValue('Typed over, not saved');
+  await notice.getByRole('button', { name: 'Reload' }).click();
+  await question.getByRole('button', { name: 'Discard' }).click();
+  await expect(phone.locator('script[src$="entry-newer.js"]')).toHaveCount(1);
+});
+
+test('a phone browser other than iOS shows no install hint', async ({ server, browser }) => {
   const phone = await server.phone(browser);
+  await expect(phone.getByText('Add lif to your home screen.')).toHaveCount(0);
+});
+
+test('the install hint and a part that did not load stand one above the other, under the page', async ({ server, lif, browser }) => {
+  for (let n = 0; n < 12; n++) await lif.create(`Row ${n}`);
+  const phone = await server.phone(browser, '/items', { ios: true });
+  const hint = phone.getByRole('status').filter({ hasText: 'Add lif to your home screen.' });
+  await expect(hint).toBeVisible();
+  // It waits while a drawer is open.
+  await phone.getByText('Row 3').click();
+  await expect(phone.getByRole('dialog')).toBeVisible();
+  await expect(hint).toBeHidden();
+  await phone.keyboard.press('Escape');
+  await expect(hint).toBeVisible();
+
+  await phone.route('**/assets/help-dialog*.js', (route) => route.abort());
+  await phone.getByRole('button', { name: 'Help (?)' }).click();
+  const failed = phone.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
+  await expect(failed).toBeVisible();
+  const [first, second] = [(await failed.boundingBox())!, (await hint.boundingBox())!].sort((a, b) => a.y - b.y);
+  expect(first.y + first.height).toBeLessThanOrEqual(second.y);
+  // Scrolled to the end, the whole page is above the notices.
+  await phone.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect.poll(async () => (await phone.getByRole('main').boundingBox())!.y + (await phone.getByRole('main').boundingBox())!.height).toBeLessThanOrEqual(first.y + 1);
+});
+
+test('a phone browser shows the install hint until it is dismissed once', async ({ server, browser }) => {
+  const phone = await server.phone(browser, '/items', { ios: true });
   const hint = phone.getByRole('status').filter({ hasText: 'Add lif to your home screen. Tap Share, then Add to Home Screen.' });
   await expect(hint).toBeVisible();
   await hint.getByRole('button', { name: 'Not now' }).click();
@@ -273,4 +459,29 @@ test('text and buttons keep clear of notch, status bar and home indicator in bot
       )
       .toEqual([]);
   }
+});
+
+test('a drawer, a dialog and a bottom sheet keep clear of the safe areas', async ({ server, lif, browser }) => {
+  const id = await lif.create('Inside the lines');
+  const phone = await server.phone(browser, '/devices');
+  const session = await phone.context().newCDPSession(phone);
+  const insets = { top: 47, bottom: 34, left: 0, right: 0 };
+  await session.send('Emulation.setSafeAreaInsetsOverride' as never, { insets } as never);
+  const { height } = SIZES.phone;
+  /** The buttons and links of the open layer that stand outside the safe area. */
+  const outside = (selector: string) =>
+    phone.locator(selector).evaluateAll((parts, { top, bottom }) => (parts.length === 0 ? ['nothing'] : parts.map((part) => ({ part, box: part.getBoundingClientRect() })).filter(({ box }) => box.width > 0 && box.height > 0 && (box.top < top || box.bottom > bottom)).map(({ part }) => part.getAttribute('aria-label') ?? part.textContent)), { top: insets.top, bottom: height - insets.bottom });
+
+  await phone.getByRole('button', { name: 'Sign out' }).click();
+  await expect.poll(() => outside('[role="dialog"] button')).toEqual([]);
+  await phone.keyboard.press('Escape');
+
+  await phone.goto(`${server.app}/items?item=${id}`);
+  await expect(phone.getByRole('dialog').getByRole('button', { name: 'Close' })).toBeVisible();
+  await expect.poll(() => outside('[role="dialog"]')).toEqual([]);
+  await phone.keyboard.press('Escape');
+  await expect(phone.getByRole('dialog')).toHaveCount(0);
+
+  await phone.getByRole('button', { name: 'Filter', exact: true }).click();
+  await expect.poll(() => outside('[role="dialog"]')).toEqual([]);
 });

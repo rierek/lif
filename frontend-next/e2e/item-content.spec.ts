@@ -402,8 +402,9 @@ test.describe('item content', () => {
     const subject = await lif.create('Held', { blockedBy: gate });
     // The blocked answer comes late, as on a slow link: a view that asks before it has it would ask twice.
     await app.page.route(
-      (url) => url.search.includes('operationName=BlockedIds'),
+      (url) => url.pathname.endsWith('/graphql'),
       async (route) => {
+        if (!(route.request().postData() ?? '').includes('"operationName":"BlockedIds"')) return route.fallback();
         await new Promise((resolve) => setTimeout(resolve, 600));
         await route.continue();
       }

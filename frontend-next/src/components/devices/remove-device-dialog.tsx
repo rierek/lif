@@ -3,25 +3,27 @@ import { useRef } from 'react';
 import { Dialog } from '@/components/dialog/dialog';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
+import type { Device } from '@/lib/devices';
 
 type RemoveDeviceDialogProps = {
-  /** The name of the device to remove; `undefined`: the dialog is closed. */
-  name?: string;
+  /** The device to sign out; `undefined`: the dialog is closed. The device that asks signs itself out. */
+  device?: Pick<Device, 'name' | 'manager' | 'current'>;
   /** Cancel, Escape and the close button. */
   onCancel: () => void;
-  /** "Remove": the host signs the device out. */
+  /** "Remove" or "Sign out": the host signs the device out. */
   onRemove: () => void;
 };
 
-/** Asks before a device is signed out: it must pair again. The focus starts on Cancel. */
-export function RemoveDeviceDialog({ name, onCancel, onRemove }: RemoveDeviceDialogProps) {
+/** Asks before a device is signed out: getting back in takes a new code or the access token. The focus starts on Cancel. */
+export function RemoveDeviceDialog({ device, onCancel, onRemove }: RemoveDeviceDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
+  const action = device?.current ? 'Sign out' : 'Remove';
   return (
     <Dialog
-      open={name !== undefined}
+      open={device !== undefined}
       onOpenChange={(open) => !open && onCancel()}
       size="sm"
-      title={`Remove ${name}?`}
+      title={device?.current ? 'Sign out?' : `Remove ${device?.name}?`}
       initialFocus={cancel}
       footer={
         <>
@@ -29,13 +31,13 @@ export function RemoveDeviceDialog({ name, onCancel, onRemove }: RemoveDeviceDia
             Cancel
           </Button>
           <Button appearance="danger" onClick={onRemove}>
-            Remove
+            {action}
           </Button>
         </>
       }
     >
       <Text variant="body" render={<DialogPrimitive.Description />}>
-        It is signed out at once and must pair again.
+        {device?.current ? 'You need a new code from your computer to sign in again.' : `It is signed out at once and must ${device?.manager ? 'sign in' : 'pair'} again.`}
       </Text>
     </Dialog>
   );

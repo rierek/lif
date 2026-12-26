@@ -1,17 +1,17 @@
-import { useRouter } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
-import { hasUnsaved, usePageStatus } from '@/lib/page-check';
-import { basepath } from '@/lib/paths';
+import { checkPage, discardUnsaved, hasUnsaved, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
 const HINT_KEY = 'lif.install-hint';
+/** How often a signed-out page looks whether the typed text is gone. */
+const LOOK_MS = 500;
 
-/** Whether this is a phone browser that was not asked before: the installed app runs in its own display mode. */
+/** Whether this is an iPhone browser that was not asked before. `standalone` exists on iOS only; it is `true` in the installed app. */
 function wantsInstallHint(): boolean {
-  // `standalone` is what iOS sets in an installed app; lib.dom does not know it.
+  // lib.dom does not know the property.
   const ios: Navigator & { standalone?: boolean } = navigator;
-  if (!matchMedia('(pointer: coarse)').matches || matchMedia('(display-mode: standalone)').matches || ios.standalone) return false;
+  if (ios.standalone !== false) return false;
   try {
     return localStorage.getItem(HINT_KEY) === null;
   } catch {
@@ -20,32 +20,41 @@ function wantsInstallHint(): boolean {
 }
 
 /**
- * The one notice of the app, the first that applies: signed out with unsaved text (else the page reloads into the sign-in page
- * at once), a new server version, the install hint of a phone.
+ * The one notice of the app, the first that applies: signed out (with nothing typed the page reloads into the sign-in page at
+ * once), a new server version, the install hint of an iPhone.
  */
 export function PageNotices({ phone }: { phone: boolean }) {
-  const { history } = useRouter();
   const { signedOut, newer } = usePageStatus();
-  const [held, setHeld] = useState(false);
+  /** Signed out and still here: with text to lose, or because a reload did not help. */
+  const [stays, setStays] = useState<'text' | 'braked'>();
+  /** The reload that was asked for while text is unsaved; the notice then asks whether to drop it. */
+  const [asked, setAsked] = useState(false);
   const [later, setLater] = useState<string>();
   const [hint, setHint] = useState(wantsInstallHint);
-  const stop = useRef<() => void>(undefined);
 
   useEffect(() => {
-    if (!signedOut) return setHeld(false);
-    if (hasUnsaved()) setHeld(true);
-    else location.reload();
+    // A page the browser brought back from its memory missed what happened meanwhile.
+    const back = (event: PageTransitionEvent) => {
+      if (event.persisted) void checkPage();
+    };
+    addEventListener('pageshow', back);
+    return () => removeEventListener('pageshow', back);
+  }, []);
+  useEffect(() => {
+    if (!signedOut) return setStays(undefined);
+    // Looked at again and again: a form that is saved or dropped leaves no reason to keep the items on screen.
+    const look = () => {
+      if (hasUnsaved()) setStays('text');
+      else if (reloadSignedOut()) clearInterval(timer);
+      else setStays('braked');
+    };
+    const timer = setInterval(look, LOOK_MS);
+    look();
+    return () => clearInterval(timer);
   }, [signedOut]);
 
-  // Leaving the form asks its own question; once the page is free, the sign-in page takes this place and returns here.
-  const signIn = () => {
-    const back = location.href;
-    stop.current?.();
-    stop.current = history.subscribe(() => {
-      if (!hasUnsaved()) location.assign(back);
-    });
-    history.push(`${basepath === '/' ? '' : basepath}/items`);
-  };
+  /** iOS asks nothing before a reload, so the app asks. */
+  const reload = () => (hasUnsaved() ? setAsked(true) : location.reload());
   const dismiss = () => {
     setHint(false);
     try {
@@ -55,19 +64,45 @@ export function PageNotices({ phone }: { phone: boolean }) {
     }
   };
 
+  if (asked) {
+    return (
+      <PageNotice
+        key="ask"
+        danger
+        role="alert"
+        actions={
+          <>
+            <Button onClick={() => setAsked(false)}>Keep editing</Button>
+            <Button
+              appearance="danger"
+              onClick={() => {
+                discardUnsaved();
+                location.reload();
+              }}
+            >
+              Discard
+            </Button>
+          </>
+        }
+      >
+        {signedOut ? 'Discard your text and sign in?' : 'Discard your text and reload?'}
+      </PageNotice>
+    );
+  }
   if (signedOut) {
-    return held ? (
-      <PageNotice danger role="alert" actions={<Button appearance="primary" onClick={signIn}>Sign in</Button>}>
-        This device is signed out. Your text is not saved.
+    return stays ? (
+      <PageNotice key="signed-out" danger role="alert" actions={<Button appearance="primary" onClick={reload}>Sign in</Button>}>
+        {stays === 'text' ? 'This device is signed out. Copy your text, then sign in.' : 'This device is signed out.'}
       </PageNotice>
     ) : null;
   }
   if (newer !== null && newer !== later) {
     return (
       <PageNotice
+        key="version"
         actions={
           <>
-            <Button appearance="primary" onClick={() => location.reload()}>
+            <Button appearance="primary" onClick={reload}>
               Reload
             </Button>
             <Button onClick={() => setLater(newer)}>Later</Button>
@@ -79,6 +114,8 @@ export function PageNotices({ phone }: { phone: boolean }) {
     );
   }
   return phone && hint ? (
-    <PageNotice actions={<Button onClick={dismiss}>Not now</Button>}>Add lif to your home screen. Tap Share, then Add to Home Screen.</PageNotice>
+    <PageNotice key="install" yields actions={<Button onClick={dismiss}>Not now</Button>}>
+      Add lif to your home screen. Tap Share, then Add to Home Screen.
+    </PageNotice>
   ) : null;
 }

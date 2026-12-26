@@ -45,7 +45,7 @@ export const statePaired: Story = {
   args: { view: { step: 'paired', name: "Ada's phone" } },
   play: async ({ args }) => {
     const box = await dialog();
-    await expect(box).toHaveTextContent("Ada's phone is paired. To install lif, tap Share there, then Add to Home Screen.");
+    await expect(box).toHaveTextContent("Ada's phone is paired. To install lif on an iPhone, tap Share there, then Add to Home Screen.");
     await userEvent.click(within(box).getByRole('button', { name: 'Done' }));
     await expect(args.onClose).toHaveBeenCalledOnce();
   }

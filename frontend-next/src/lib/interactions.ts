@@ -35,7 +35,6 @@ export const INTERACTIONS = [
   { id: 'go.as-board', label: 'Show as board', other: 'view board kanban columns switch', group: 'Go to', scope: 'app' },
   { id: 'go.as-waves', label: 'Show as waves', other: 'view waves graph dependencies switch', group: 'Go to', scope: 'app' },
   { id: 'app.search', label: 'Search this list', other: 'filter focus filter search items', group: 'Go to', scope: 'app' },
-  { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
   { id: 'item.type', label: 'Set type', other: 'change kind', group: 'Item', scope: 'item' },
   { id: 'item.priority', label: 'Set priority', other: 'change importance', group: 'Item', scope: 'item' },
   { id: 'item.parent', label: 'Move to parent', other: 'set parent', group: 'Item', scope: 'item' },

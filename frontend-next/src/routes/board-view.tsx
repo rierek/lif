@@ -1,4 +1,3 @@
-import { CircleDashed } from 'lucide-react';
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ColumnArchive } from '@/components/board/board-list';
 import { ItemBoard } from '@/components/board/item-board';
@@ -135,10 +134,8 @@ export default function BoardView({ state, onChange, found, settings, onSettings
       finished: workflow.status(row.status).archive,
       create: workflow.type(row.type).childTypes?.length === 0 ? undefined : verbs.create,
       // No "Move": the board does not show the hand order. The ways to another status and another parent stand alone.
-      move: [
-        { id: 'item.status', label: 'Set status…', glyph: CircleDashed, run: (opener) => setStatus(row.id, opener) },
-        parentAction(row.id, row, workflow.types, moveToParent)
-      ],
+      status: setStatus,
+      move: [parentAction(row.id, row, workflow.types, moveToParent)],
       connection
     });
 

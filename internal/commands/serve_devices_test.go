@@ -290,14 +290,7 @@ func TestServeRemovedDeviceStartsNoOperation(t *testing.T) {
 	p := startTokenServer(t)
 	phone := p.phone(t, "Phone")
 	conn := p.silentSocket(t, "/api/graphql", "Connection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Protocol: graphql-transport-ws\r\n", phone.session(t))
-	send := func(text string) {
-		t.Helper()
-		// A masked text frame of a client, with the mask 0.
-		frame := []byte{0x81, 0x80 | 126, byte(len(text) >> 8), byte(len(text)), 0, 0, 0, 0}
-		if _, err := conn.Write(append(frame, text...)); err != nil {
-			t.Fatal(err)
-		}
-	}
+	send := func(text string) { sendFrame(t, conn, text) }
 	create := func(id, title string) {
 		t.Helper()
 		send(`{"id":"` + id + `","type":"subscribe","payload":{"query":"mutation { createItem(input: {title: \"` + title + `\"}) { id } }"}}`)
@@ -324,6 +317,49 @@ func TestServeRemovedDeviceStartsNoOperation(t *testing.T) {
 	_, _ = io.Copy(io.Discard, conn) // until the server cuts the connection
 	if got := items(); strings.Contains(got, "After") {
 		t.Errorf("items %s: the removed device made a change", got)
+	}
+}
+
+// sendFrame sends a text frame of a client, with the mask 0.
+func sendFrame(t *testing.T, conn net.Conn, text string) {
+	t.Helper()
+	frame := []byte{0x81, 0x80 | 126, byte(len(text) >> 8), byte(len(text)), 0, 0, 0, 0}
+	if _, err := conn.Write(append(frame, text...)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What a removed device types into its open terminal does not reach the shell.
+func TestServeRemovedDeviceTypesNothing(t *testing.T) {
+	t.Setenv("SHELL", "/bin/sh")
+	p := startServeProcess(t, append(tokenArgs(t, heldToken), "--allow-remote-terminal")...)
+	p.token = tokenLine.FindStringSubmatch(p.log)[1]
+	phone := newBrowser(p.url(""))
+	phone.signIn(t, p.token, "Phone").follow(t)
+	id := phone.devices(t).row(t, "Phone").ID
+	conn := p.silentSocket(t, "/api/terminal", "Connection: Upgrade\r\nUpgrade: websocket\r\n", phone.session(t))
+	run := func(command string) { sendFrame(t, conn, `{"type":"input","data":"`+command+`\n"}`) }
+	made := func(name string) bool {
+		_, err := os.Stat(filepath.Join(p.project, name))
+		return err == nil
+	}
+	sendFrame(t, conn, `{"type":"init","sessionId":"__central__","cols":80,"rows":24}`)
+	run("touch before")
+	for deadline := time.Now().Add(10 * time.Second); !made("before"); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the terminal does not work before the removal, so the test shows nothing")
+		}
+	}
+
+	if status, _, _ := p.do(t, "DELETE", "/api/devices/"+id, p.token, "", ""); status != 204 {
+		t.Fatalf("DELETE: status %d", status)
+	}
+	// The write may fail: the server may have closed the connection already.
+	text := `{"type":"input","data":"touch after\n"}`
+	_, _ = conn.Write(append([]byte{0x81, 0x80 | byte(len(text)), 0, 0, 0, 0}, text...))
+	time.Sleep(700 * time.Millisecond) // longer than endedSocketGrace, which would let it through
+	if made("after") {
+		t.Error("the shell ran a command the removed device sent")
 	}
 }
 

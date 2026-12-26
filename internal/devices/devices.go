@@ -425,8 +425,11 @@ func (s *Store) update(wait time.Duration, change func([]record) ([]record, erro
 		}
 		f.Close()
 		lock, err := filelock.Acquire(lockPath, wait)
-		if err != nil {
+		if errors.Is(err, filelock.ErrTimeout) { // held by another server, not a file that takes no change
 			return fmt.Errorf("%s: %w", lockPath, err)
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrNotSaved, err)
 		}
 		defer lock.Release()
 		if err := s.load(); err != nil {

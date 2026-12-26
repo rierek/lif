@@ -244,3 +244,15 @@ func TestRestore_refusesAnUnreadableFileBeforeAnyMove(t *testing.T) {
 	})
 	wantNone(t, filepath.Join(c.Root(), trFile))
 }
+
+// The store lost its whole attachments folder since the delete.
+func TestRestore_createsTheAttachmentsFolder(t *testing.T) {
+	c := newTrashCore(t)
+	if err := c.Delete("tp-aaaa", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(c.Root(), AttachmentsDir)); err != nil {
+		t.Fatal(err)
+	}
+	wantRestorable(t, c)
+}

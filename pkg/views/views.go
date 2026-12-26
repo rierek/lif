@@ -31,6 +31,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/rierek/lif/internal/fserr"
 	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
@@ -173,7 +174,7 @@ func readFile(dir string) ([]byte, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", FileName, err)
+		return nil, fmt.Errorf("reading %s: %w", FileName, fserr.Pathless(err))
 	}
 	if !info.Mode().IsRegular() {
 		return nil, fmt.Errorf("%s is malformed: not a regular file", FileName)
@@ -184,7 +185,7 @@ func readFile(dir string) ([]byte, error) {
 		return err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", FileName, err)
+		return nil, fmt.Errorf("reading %s: %w", FileName, fserr.Pathless(err))
 	}
 	defer f.Close()
 	// Check the opened file again: the path may have been replaced meanwhile.
@@ -193,7 +194,7 @@ func readFile(dir string) ([]byte, error) {
 	}
 	content, err := io.ReadAll(io.LimitReader(f, maxFileBytes+1))
 	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", FileName, err)
+		return nil, fmt.Errorf("reading %s: %w", FileName, fserr.Pathless(err))
 	}
 	if len(content) > maxFileBytes {
 		return nil, fmt.Errorf("%s is malformed: larger than %d bytes", FileName, maxFileBytes)
@@ -298,25 +299,25 @@ func writeAtomic(path string, content []byte) error {
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".tmp.*")
 	if err != nil {
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	defer os.Remove(tmp.Name()) // a no-op after the rename
 	if _, err := tmp.Write(content); err != nil {
 		tmp.Close()
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	if err := tmp.Sync(); err != nil {
 		tmp.Close()
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	if err := os.Chmod(tmp.Name(), mode); err != nil {
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	if err := fsretry.Do(func() error { return os.Rename(tmp.Name(), path) }); err != nil {
-		return fmt.Errorf("writing %s: %w", FileName, err)
+		return fmt.Errorf("writing %s: %w", FileName, fserr.Pathless(err))
 	}
 	return nil
 }

@@ -312,12 +312,21 @@ test.describe('desk: drag', () => {
     const carry = async (top: number) => {
       const x = column.x + 60;
       // The first card from the middle of the window down, and where in it that point is.
-      const { y, grab } = await page.evaluate((x) => {
-        for (let y = 400; ; y += 4) {
-          const card = document.elementFromPoint(x, y)?.closest('[data-board-item]');
-          if (card) return { y, grab: y - card.getBoundingClientRect().top };
-        }
-      }, x);
+      let at: { y: number; grab: number } | null = null;
+      await expect
+        .poll(async () => {
+          at = await page.evaluate((x) => {
+            // No card stands there before the board is drawn.
+            for (let y = 400; y < window.innerHeight; y += 4) {
+              const card = document.elementFromPoint(x, y)?.closest('[data-board-item]');
+              if (card) return { y, grab: y - card.getBoundingClientRect().top };
+            }
+            return null;
+          }, x);
+          return at;
+        })
+        .not.toBeNull();
+      const { y, grab } = at!;
       await page.mouse.move(x, y);
       await page.mouse.down();
       await page.mouse.move(x + 12, y, { steps: 3 });

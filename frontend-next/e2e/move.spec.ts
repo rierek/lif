@@ -147,6 +147,23 @@ test.describe('move by menu', () => {
     await expect(said(page, 'Moved “Delta” to place 1 of 3 in “Plan”. This view keeps its own order.')).toBeVisible();
   });
 
+  test('on a phone the submenu stands beside the menu, its long reasons wrapped', async ({ lif, app, page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone only');
+    const { parent } = await plan(lif);
+    await app.goto(`/items?item=${parent}`);
+    await rowMenu(app, 'Alpha').click();
+    await entry(page, 'Move').click();
+    await expect(entry(page, 'To the top')).toBeVisible();
+    const menus = page.getByRole('menu');
+    await expect
+      .poll(async () => {
+        const [menu, beside] = await Promise.all([menus.first().boundingBox(), menus.last().boundingBox()]);
+        // Their borders may share a pixel.
+        return beside!.x + beside!.width <= menu!.x + 2;
+      })
+      .toBe(true);
+  });
+
   test('in Roadmap without a sort the hand order is on screen, and the message does not say otherwise', async ({ lif, app, page }) => {
     const { ids } = await plan(lif);
     await app.goto(`/items?view=roadmap&item=${ids.Alpha}`);

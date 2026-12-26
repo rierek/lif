@@ -1,17 +1,23 @@
 import { test, expect } from './app';
 
-test('the help dialog opens the licences of what ships', async ({ app, page }) => {
+test('the help dialog shows the licences of what ships, readable and with a way back', async ({ app, page }) => {
   await app.goto('/items');
   await page.getByRole('button', { name: 'Help (?)' }).click();
-  const link = page.getByRole('dialog', { name: 'Legend and keys' }).getByRole('link', { name: 'Licences' });
+  const help = page.getByRole('dialog', { name: 'Legend and keys' });
 
-  const answer = page.context().waitForEvent('response', (r) => r.url().endsWith('/licences.txt'));
-  const opened = page.waitForEvent('popup');
-  await link.click();
+  const answer = page.waitForResponse((r) => r.url().endsWith('/licences.txt'));
+  await help.getByRole('button', { name: 'Licences' }).click();
+  // Tools read the file at its address, as plain text.
   expect((await answer).headers()['content-type']).toBe('text/plain; charset=utf-8');
 
   // A package of the first load, one that only a late chunk uses, one that a source map names, one that only the reviewed list knows, and the font.
-  const text = (await opened).locator('body');
-  for (const name of ['react-dom ', 'mermaid ', 'langium ', 'fmin ', 'heap ', '@fontsource-variable/geist ']) await expect(text).toContainText(name);
-  await expect(text).toContainText('SIL OPEN FONT LICENSE');
+  const shown = page.getByRole('dialog', { name: 'Licences' });
+  for (const name of ['react-dom ', 'mermaid ', 'langium ', 'fmin ', 'heap ', '@fontsource-variable/geist ']) await expect(shown).toContainText(name);
+  await expect(shown).toContainText('SIL OPEN FONT LICENSE');
+  // In the app, not in a page of its own, and no wider than the screen.
+  expect(page.context().pages()).toHaveLength(1);
+  const sideways = await shown.evaluate((dialog) => [...dialog.querySelectorAll('*')].filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX === 'auto').length);
+  expect(sideways).toBe(0);
+  await shown.getByRole('button', { name: 'Back to help' }).click();
+  await expect(help.getByRole('button', { name: 'Licences' })).toBeVisible();
 });

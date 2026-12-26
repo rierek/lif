@@ -196,7 +196,7 @@ export function useItemEdit(id: string, editing: boolean, onEditingChange: (edit
   const copy = useFormCopy<ItemCopy>(id, editing, dirty || (editing && mayExist !== null), () => {
     const draft = itemWriter.draft(id);
     const { body: _, ...patch } = draft?.patch ?? {};
-    return { title: name.current, baseEtag: draft?.baseEtag ?? '', patch, text: textDirty ? { base: text.base, draft: text.draft } : null, newParent, mayExist: saving && newParent ? newParent.title : mayExist, added };
+    return { title: name.current, baseEtag: draft?.baseEtag ?? '', patch, text: textDirty ? { base: text.base, draft: text.draft, conflict: text.conflict } : null, newParent, mayExist: saving && newParent ? newParent.title : mayExist, added };
   });
 
   useEffect(() => {

@@ -20,8 +20,8 @@ export interface ItemCopy {
   /** The version the change of the fields is based on. */
   baseEtag: string;
   patch: ItemPatch;
-  /** The description, when it was changed, with the version it was typed over. */
-  text: { base: Version; draft: string } | null;
+  /** The description, when it was changed, with the version it was typed over and whether it met a newer one. */
+  text: { base: Version; draft: string; conflict: boolean } | null;
   newParent: { title: string; type: string } | null;
   /** The title of a new parent whose create got no answer, or had none yet when the page ended: it may exist. */
   mayExist: string | null;
@@ -55,21 +55,59 @@ const keepers = new Set<() => boolean>();
 /** The person signed out: nothing more is kept. */
 let off = false;
 
-/** Every key of a copy starts so; the number is the version of the shape. */
+/**
+ * Every key of a copy starts so. The number is the version of the shape, and copies of another number are removed unread: whoever
+ * raises it migrates the old copies, or makes Reload ask before it goes.
+ */
 const ALL = 'lif.form:';
 const VERSIONED = `${ALL}1:`;
-const prefix = () => `${VERSIONED}${new URL(document.baseURI).pathname}:`;
+
+/** The project's name is part of every key: two projects can use one port one after the other. Without it nothing is read or written. */
+let project: string | undefined;
+export const currentProject = (): string | undefined => project;
+export function setProject(name: string): void {
+  project = name;
+  notify();
+}
+export const useProjectName = (): string | undefined => useSyncExternalStore(subscribe, currentProject);
+const prefix = () => `${VERSIONED}${new URL(document.baseURI).pathname}:${encodeURIComponent(project!)}:`;
+
+type Unknown = Record<string, unknown>;
+const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
+const isText = (value: unknown) => typeof value === 'string';
+const isTexts = (value: unknown) => Array.isArray(value) && value.every(isText);
+/** Every value of a patch is a text, `null`, a list of texts or a list of extra keys with their texts. */
+const isPatch = (value: unknown) =>
+  isObject(value) && Object.values(value).every((entry) => entry === null || isText(entry) || isTexts(entry) || (Array.isArray(entry) && entry.every((extra) => isObject(extra) && isText(extra.key) && isText(extra.value))));
+
+/** Whether `copy` has the whole shape of the copy of `id`: a form takes its values as they are. */
+function isCopy(id: string, copy: unknown): boolean {
+  if (!isObject(copy) || !isPatch(copy.patch) || !isTexts(copy.added)) return false;
+  if (isNew(id)) {
+    const { prefix, parent, start, sent } = copy;
+    return isText(prefix) && (parent === undefined || isText(parent)) && isObject(start) && (sent === undefined || (isObject(sent) && isText(sent.title) && isTexts(sent.before)));
+  }
+  const { title, baseEtag, text, newParent, mayExist } = copy;
+  return (
+    isText(title) &&
+    isText(baseEtag) &&
+    (text === null || (isObject(text) && isText(text.draft) && typeof text.conflict === 'boolean' && isObject(text.base) && isText(text.base.body) && isText(text.base.etag))) &&
+    (newParent === null || (isObject(newParent) && isText(newParent.title) && isText(newParent.type))) &&
+    (mayExist === null || isText(mayExist))
+  );
+}
 
 // Storage may be blocked (every access throws) or full: the form then works without a copy.
 
 /** `undefined` also for a stored value this version cannot read; it is removed. */
 export function readCopy<T extends ItemCopy | NewCopy>(id: string): T | undefined {
+  if (project === undefined) return undefined;
   try {
     const stored = window[PLACE].getItem(prefix() + id);
     if (stored === null) return undefined;
     try {
-      const copy = JSON.parse(stored) as T;
-      if (typeof copy?.patch === 'object' && Array.isArray(copy.added)) return copy;
+      const copy: unknown = JSON.parse(stored);
+      if (isCopy(id, copy)) return copy as T;
     } catch {
       // Not JSON.
     }
@@ -91,7 +129,9 @@ export function removeCopy(id: string): void {
 
 /** `false`: the copy is not stored. */
 export function writeCopy(id: string, copy: ItemCopy | NewCopy): boolean {
-  if (off) return false;
+  // After "Sign out" there is nothing to keep.
+  if (off) return true;
+  if (project === undefined) return false;
   try {
     window[PLACE].setItem(prefix() + id, JSON.stringify(copy));
     notify();
@@ -108,8 +148,7 @@ export const keepCopies = (): boolean => Array.from(keepers, (keep) => keep()).e
 
 const keys = () => Array.from({ length: window[PLACE].length }, (_, i) => window[PLACE].key(i)!).filter((key) => key.startsWith(ALL));
 
-/** The person signed out: every copy goes, and the page that leaves writes none. */
-export function clearCopies(): void {
+function wipe(): void {
   off = true;
   try {
     for (const key of keys()) window[PLACE].removeItem(key);
@@ -117,9 +156,19 @@ export function clearCopies(): void {
     // Nothing is stored then.
   }
 }
+// The other tabs of this browser hold copies of their own.
+const tabs = typeof window !== 'undefined' && 'BroadcastChannel' in window ? new BroadcastChannel('lif.form') : null;
+if (tabs) tabs.onmessage = wipe;
+
+/** The person signed out: every copy goes, in every tab, and no more are written. */
+export function clearCopies(): void {
+  wipe();
+  tabs?.postMessage(null);
+}
 
 /** The copies no form is open for. */
 function waiting(): string[] {
+  if (project === undefined) return [];
   try {
     const start = prefix();
     const ids: string[] = [];

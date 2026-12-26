@@ -36,6 +36,6 @@ export function createState({ signedOut = false, connection, sending, unanswered
   if (connection === 'stale') return state('The list may be out of date. Changes are paused.', true, unanswered || refused, unanswered);
   if (connection === 'read-only') return state('The server refuses changes. Create tries again.', titleEmpty, refused, unanswered);
   if (unanswered) return state('No answer from the server.', titleEmpty, true, true);
-  if (titleEmpty) return state('Enter a title to create the item.', true, refused);
+  if (titleEmpty) return state(restored ? 'Your unsaved text is back. Enter a title to create the item.' : 'Enter a title to create the item.', true, refused);
   return refused ? state('Not created.', false, true) : state(restored ? RESTORED : '');
 }

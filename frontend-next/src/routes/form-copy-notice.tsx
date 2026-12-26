@@ -33,7 +33,7 @@ export function FormCopyNotice({ id, more }: { id: string; more: number }) {
         state: { ...OPENED_HERE, newItem: start } as HistoryState
       });
     };
-    return <FormCopyTold id={id} more={more} title={patch.title || 'New item'} says="Unsaved text in a new item." open={open} />;
+    return <FormCopyTold id={id} more={more} title={patch.title || 'New item'} says={patch.title ? `Unsaved text in the new item “${patch.title}”.` : 'Unsaved text in a new item.'} open={open} />;
   }
 
   const row = rows.get(id);

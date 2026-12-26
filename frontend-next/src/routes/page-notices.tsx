@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { PageNotice } from '@/components/ui/page-notice';
 import { keepCopies, useWaitingCopy, useWaitingCount } from '@/lib/form-copy';
 import { lazyPart } from '@/lib/lazy-part';
+import { useProject } from '@/lib/use-project';
 import { discardUnsaved, hasBoxText, hasUnsaved, pageBack, reloadSignedOut, usePageStatus } from '@/lib/page-check';
 
 const CopyNotice = lazyPart(() => import('@/routes/form-copy-notice').then((m) => m.FormCopyNotice));
@@ -33,11 +34,12 @@ function wantsInstallHint(): boolean {
 }
 
 /**
- * The one notice of the app, the first that applies: signed out (with nothing typed the page reloads into the sign-in page at
- * once, and with text that has a copy it goes on the button), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
+ * The one notice of the app, the first that applies: signed out (unless typed text would be lost, the page reloads into the sign-in page at
+ * once), unsaved text of a form that is not open, a new server version, the install hint of an iPhone.
  */
 export function PageNotices({ phone }: { phone: boolean }) {
   const { signedOut, newer } = usePageStatus();
+  useProject();
   const unsaved = useWaitingCopy();
   const waiting = useWaitingCount();
   /** Signed out and still here: with text to lose, or because a reload did not help. */
@@ -72,11 +74,14 @@ export function PageNotices({ phone }: { phone: boolean }) {
   }, []);
   useEffect(() => {
     if (!signedOut) return setStays(undefined);
-    // Looked at again and again: a form that is saved or dropped leaves no reason to keep the items on screen.
+    // A lost phone must not go on showing items: the page leaves unless that would cost typed text. Looked at again and again:
+    // a box that is saved or dropped leaves no reason to stay.
     const look = () => {
-      if (hasUnsaved()) setStays(covered() ? 'kept' : 'text');
-      else if (reloadSignedOut()) clearInterval(timer);
-      else setStays('braked');
+      const typed = hasUnsaved();
+      if (typed && !covered()) return setStays('text');
+      // The text has a copy: the browser asks nothing.
+      if (reloadSignedOut(discardUnsaved)) clearInterval(timer);
+      else setStays(typed ? 'kept' : 'braked');
     };
     const timer = setInterval(look, LOOK_MS);
     look();
@@ -121,7 +126,7 @@ export function PageNotices({ phone }: { phone: boolean }) {
           </>
         }
       >
-        {signedOut ? 'Discard your text and sign in?' : 'Discard your text and reload?'}
+        {signedOut ? 'Discard the text that cannot be kept and sign in?' : 'Discard the text that cannot be kept and reload?'}
       </PageNotice>
     );
   }

@@ -209,21 +209,36 @@ test.describe('the edit form', () => {
     lif.run(['delete', id, '--force']);
     await lif.waitCount(0);
     await app.goto('/items');
-    await expect(notice(page)).toContainText('“demo-priority” no longer exists.');
+    await expect(notice(page)).toContainText('“demo-priority” no longer exists. Its unsaved changes cannot be restored.');
     await expect(notice(page).getByRole('button', { name: 'Copy text' })).toHaveCount(0);
   });
 
   test('of another shape or version is ignored and removed', async ({ page, lif, app }) => {
     const id = await lif.create('demo-shape');
     await app.goto('/items');
-    await page.evaluate((id) => {
-      sessionStorage.setItem(`lif.form:1:/lif/:${id}`, '{"other":true}');
+    const { projectName } = await lif.graphql<{ projectName: string }>('{ projectName }');
+    await page.evaluate(([id, project]) => {
+      sessionStorage.setItem(`lif.form:1:/lif/:${encodeURIComponent(project)}:${id}`, '{"patch":null,"added":[]}');
       sessionStorage.setItem(`lif.form:/lif/:${id}`, '{"patch":{},"added":[]}');
-    }, id);
+    }, [id, projectName] as const);
     await openForm(app, 'demo-shape', id);
     await expect(app.edit.title()).toHaveValue('demo-shape');
     await expect(notice(page)).toHaveCount(0);
     expect(await stored(page)).toEqual([]);
+  });
+
+  test('comes back with the conflict of the description that stood before the reload, and Save stays off', async ({ page, lif, app }) => {
+    const id = await lif.create('demo-banner', { body: 'as written' });
+    await openForm(app, 'demo-banner', id);
+    await typeBody(app, ' by me');
+    lif.run(['update', id, '--body', 'rewritten on disk']);
+    await expect(app.edit.banner()).toBeVisible();
+    await reload(page);
+    await expect(app.edit.banner()).toBeVisible();
+    await expect(editor(app)).toContainText('as written by me');
+    await expect(app.edit.save()).toBeDisabled();
+    await page.keyboard.press('ControlOrMeta+s');
+    expect(await bodyOf(lif, id)()).toContain('rewritten on disk');
   });
 
   test('of an item that is not open is told by the notice: Open brings the form, Discard asks first', async ({ page, lif, app }) => {
@@ -267,7 +282,7 @@ test.describe('the edit form', () => {
     await notice(page).getByRole('button', { name: 'Copy text' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('words worth keeping');
     await notice(page).getByRole('button', { name: 'Discard' }).click();
-    await expect(app.edit.discardDialog()).toContainText('“demo-gone” no longer exists. Its unsaved text goes for good.');
+    await expect(app.edit.discardDialog()).toContainText('“demo-gone” no longer exists. Its unsaved changes go for good.');
     await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
     await expect(notice(page)).toHaveCount(0);
     expect(await stored(page)).toEqual([]);
@@ -326,13 +341,22 @@ test.describe('the form of a new item', () => {
     await expect(notice(page)).toHaveCount(0);
   });
 
+  test('without a title says that the text is back', async ({ page, lif, app }) => {
+    await lif.create('demo-other');
+    await app.goto('/items?new=1');
+    await typeBody(app, 'only a description');
+    await reload(page);
+    await expect(editor(app)).toContainText('only a description');
+    await expect(newForm(app).getByRole('status')).toContainText('Your unsaved text is back. Enter a title to create the item.');
+  });
+
   test('is told by the notice from the list; Open brings it back with its parent, Cancel clears the copy', async ({ page, lif, app }) => {
     const parent = await lif.create('demo-epic', { type: 'epic' });
     await app.goto(`/items?new=1&parent=${parent}`);
     await newTitle(app).fill('demo-later');
     page.once('dialog', (dialog) => void dialog.accept());
     await app.goto('/items');
-    await expect(notice(page)).toContainText('Unsaved text in a new item.');
+    await expect(notice(page)).toContainText('Unsaved text in the new item “demo-later”.');
     await notice(page).getByRole('button', { name: 'Open' }).click();
     await expect(newTitle(app)).toHaveValue('demo-later');
     await expect(newForm(app).getByTestId('parent-field')).toContainText('demo-epic');
@@ -386,20 +410,20 @@ test.describe('the copies of new items', () => {
     await newTitle(app).fill('demo-second');
     page.once('dialog', (dialog) => void dialog.accept());
     await app.goto('/items');
-    await expect(notice(page)).toContainText('Unsaved text in a new item. 1 more after this one.');
+    await expect(notice(page)).toContainText(/Unsaved text in the new item “demo-(first|second)”\. 1 more after this one\./);
     expect(await stored(page)).toHaveLength(2);
     // Open over another changed form asks first; what is discarded there does not come back.
     await notice(page).getByRole('button', { name: 'Open' }).click();
     const first = await newTitle(app).inputValue();
     const other = first === 'demo-first' ? 'demo-second' : 'demo-first';
-    await expect(notice(page)).toContainText('Unsaved text in a new item.');
+    await expect(notice(page)).toContainText(`Unsaved text in the new item “${other}”.`);
     await notice(page).getByRole('button', { name: 'Open' }).click();
     await app.edit.discardDialog().getByRole('button', { name: 'Discard' }).click();
     await expect(newTitle(app)).toHaveValue(other);
     await expect(newForm(app).getByText(RESTORED)).toBeVisible();
     page.once('dialog', (dialog) => void dialog.accept());
     await app.goto('/items');
-    await expect(notice(page)).toContainText('Unsaved text in a new item.');
+    await expect(notice(page)).toContainText(`Unsaved text in the new item “${other}”.`);
     await expect(notice(page)).not.toContainText('more');
     expect(await stored(page)).toHaveLength(1);
   });

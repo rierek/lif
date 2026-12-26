@@ -33,13 +33,14 @@ const RELOADED = 'lif.signed-out-reload';
  * Reloads a signed-out page into the sign-in page, once: a page that comes back signed out again (a proxy that answers the check
  * and the page differently) does not reload a second time. `false`: it did not.
  */
-export function reloadSignedOut(): boolean {
+export function reloadSignedOut(leaving?: () => void): boolean {
   try {
     if (sessionStorage.getItem(RELOADED) !== null) return false;
     sessionStorage.setItem(RELOADED, '1');
   } catch {
     // Without storage there is no brake; the reload still takes the items off the screen.
   }
+  leaving?.();
   location.reload();
   return true;
 }

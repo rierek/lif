@@ -46,7 +46,7 @@ export function DiscardChangesDialog({ open, title, unanswered = false, creates 
     >
       {/* In the body, not under the title: a body without content reads as a broken dialog. */}
       <Text variant="body" render={<DialogPrimitive.Description className="wrap-anywhere" />}>
-        {unanswered ? 'The change may still be saved.' : creates ? `“${title}” is not created yet.` : gone ? `“${title}” no longer exists. Its unsaved text goes for good.` : `Your changes to “${title}” are not saved.`}
+        {unanswered ? 'The change may still be saved.' : creates ? `“${title}” is not created yet.` : gone ? `“${title}” no longer exists. Its unsaved changes go for good.` : `Your changes to “${title}” are not saved.`}
       </Text>
     </Dialog>
   );

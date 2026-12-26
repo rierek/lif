@@ -32,10 +32,12 @@ export const useFindPending = () => useSyncExternalStore(idSets.subscribe, () =>
  */
 export function useFound(filter: ItemFilter | undefined, archived = false): Found {
   const { rows: all } = useSnapshot();
-  const { ids, error, pending } = useSyncExternalStore(idSets.subscribe, idSets.getState);
+  const { ids, error, pending: unanswered } = useSyncExternalStore(idSets.subscribe, idSets.getState);
   // The key is the filter as asked, so a change of the view alone asks again.
   const asked = filter && (archived ? filter : unarchived(filter));
   const key = asked && JSON.stringify(asked);
+  // A typed text that still waits out the debounce is not answered either.
+  const delayed = useSyncExternalStore(idSets.subscribe, () => idSets.asked() !== key);
   const search = useRef<string | undefined>(undefined);
   const started = useRef(false);
   // A layout effect: `pending` is set before the old set is painted under a new filter.
@@ -48,5 +50,5 @@ export function useFound(filter: ItemFilter | undefined, archived = false): Foun
   }, [key]);
   useEffect(() => () => idSets.stop(), []);
   const rows = useMemo(() => (ids ? narrow(all, ids) : [...all.values()]), [all, ids]);
-  return { rows, ids, error, pending, retry: idSets.retry };
+  return { rows, ids, error, pending: unanswered || delayed, retry: idSets.retry };
 }

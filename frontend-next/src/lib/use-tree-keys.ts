@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { arrowKey } from './single-keys';
 
 /** What the keys need of a row of the tree. */
 export interface TreeKeyRow {
@@ -9,13 +10,13 @@ export interface TreeKeyRow {
   open: boolean;
 }
 
-const NAV = new Set(['j', 'k', 'h', 'l', 'g', 'G', 'ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
+const NAV = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown']);
 
 export interface TreeKeyDeps<R extends TreeKeyRow> {
   rows: readonly R[];
   /** The row that holds the cursor (the tab stop). */
   current: string | null;
-  /** A filter decides what is open: h does not fold, it goes to the parent. */
+  /** A filter decides what is open: ArrowLeft does not fold, it goes to the parent. */
   locked: boolean;
   /** Put the cursor on a row and focus it. */
   moveTo: (key: string) => void;
@@ -25,8 +26,8 @@ export interface TreeKeyDeps<R extends TreeKeyRow> {
 }
 
 /**
- * The keyboard of a tree grid (the `tree.…` entries of the interaction map): j k h l g G, the arrows, Home, End and the page keys move
- * and fold the cursor row; Escape clears or closes; a move key while nothing has focus brings the cursor row into focus.
+ * The keyboard of a tree grid (the `tree.…` entries of the interaction map): the arrows and their twins (`arrowKey`), Home, End and
+ * the page keys move and fold the cursor row; Escape clears or closes; a move key while nothing has focus brings the cursor row into focus.
  * Returns the handler for the grid's `onKeyDown`; the rows carry their key in `data-key`.
  */
 export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
@@ -47,19 +48,15 @@ export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
       return undefined;
     };
     switch (key) {
-      case 'j':
       case 'ArrowDown':
         go(i + 1);
         break;
-      case 'k':
       case 'ArrowUp':
         go(i - 1);
         break;
-      case 'g':
       case 'Home':
         go(0);
         break;
-      case 'G':
       case 'End':
         go(d.rows.length - 1);
         break;
@@ -69,12 +66,10 @@ export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
       case 'PageUp':
         go(i - 10);
         break;
-      case 'l':
       case 'ArrowRight':
         if (r.container && !r.open) d.setOpen(r, true);
         else if (r.container && r.open && d.rows[i + 1]) go(i + 1);
         break;
-      case 'h':
       case 'ArrowLeft': {
         const up = parent();
         if (r.container && r.open && !d.locked) d.setOpen(r, false);
@@ -95,9 +90,10 @@ export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target as HTMLElement;
       if (/^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName) || target.isContentEditable) return;
-      if ((target === document.body || target === document.documentElement) && NAV.has(event.key) && d.current) {
+      const key = arrowKey(event);
+      if ((target === document.body || target === document.documentElement) && NAV.has(key) && d.current) {
         // Nothing has focus: the key moves from the cursor row.
-        if (onKey(event.key, d.current)) event.preventDefault();
+        if (onKey(key, d.current)) event.preventDefault();
       }
     };
     document.addEventListener('keydown', handler);
@@ -108,6 +104,6 @@ export function useTreeKeys<R extends TreeKeyRow>(deps: TreeKeyDeps<R>) {
   return (event: KeyboardEvent<HTMLElement>) => {
     if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-key]');
-    if (row?.dataset.key && onKey(event.key, row.dataset.key)) event.preventDefault();
+    if (row?.dataset.key && onKey(arrowKey(event), row.dataset.key)) event.preventDefault();
   };
 }

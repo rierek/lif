@@ -17,7 +17,8 @@ const isCopy = (request: Request) => (request.postData() ?? '').includes('"opera
 const onCopy = (page: Page, answer: (route: Route) => unknown) => page.route(isGraphql, async (route) => void (await (isCopy(route.request()) ? answer(route) : route.fallback())));
 /** The app's address of an item: the tests reach it under a path prefix. */
 const addressOf = (page: Page, id: string) => new URL(`items?item=${id}`, page.url()).href;
-const rowOf = (page: Page, title: string) => page.getByRole('row', { name: new RegExp(title) });
+// By the title cell: the blocked mark of another row names this item too.
+const rowOf = (page: Page, title: string) => page.getByRole('row').filter({ has: page.getByTestId('title').filter({ hasText: new RegExp(title) }) });
 /** The text the server renders, which a Go test holds equal to the TUI yank. */
 const served = async (lif: { graphql: <T>(q: string) => Promise<T> }, format: string, ...ids: string[]) =>
   (await lif.graphql<{ copyText: string }>(`{ copyText(ids: ${JSON.stringify(ids)}, format: ${format}) }`)).copyText;
@@ -190,7 +191,7 @@ test.describe('copy', () => {
     await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
     await nothing();
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: /View settings/ }).click();
+    await page.getByRole('button', { name: /^View: / }).click();
     await nothing();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^Search/ }).first().click();
@@ -231,8 +232,9 @@ test.describe('copy', () => {
     expect(await served(lif, 'LINE', high, low)).toBe(lines);
 
     await rowOf(page, 'Alpha').getByRole('button', { name: /Row actions/ }).click();
-    // Its own group between separators, before Delete, which stays last.
-    await expect(page.getByRole('menu').locator(':scope [role="separator"] + [role="menuitem"]:has-text("Copy 2 selected") + [role="separator"] + [role="menuitem"]:last-child')).toHaveText('Delete');
+    // The menu of the checked rows (D108): Copy closes it as a group of its own, and nothing about one item stands in it.
+    await expect(page.getByRole('menu').locator(':scope [role="separator"] + [role="menuitem"]:has-text("Copy 2 selected"):last-child')).toBeVisible();
+    await expect(entry(page, 'Delete')).toHaveCount(0);
     await entry(page, 'Copy 2 selected').click();
     await expect(page.getByRole('menu').last().getByRole('menuitem')).toHaveText([/^ID and title/, /^Address/]);
     await entry(page, 'Address').click();

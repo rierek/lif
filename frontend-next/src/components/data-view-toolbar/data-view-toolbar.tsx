@@ -11,6 +11,8 @@ import { usePopupTrigger } from "./lazy-popup"
 export interface DataViewToolbarLabels {
   group: string
   search: string
+  /** lif (beans-6j62): what the empty search field says where its name (`search`) is not enough. */
+  searchPlaceholder?: string
   filter: string
   sort: string
   /** The name of the search button while the field is open. */
@@ -129,6 +131,8 @@ export interface DataViewToolbarProps<T> {
   defaultOrder?: string
   /** Content after that, at the end of the row. It stands right after the groups, so the bar ends with it. Pass icon `Button`s. */
   after?: ReactNode
+  /** lif (beans-6j62): content at the end of the open search field (where it looks). A folded search shows none. */
+  searchEnd?: ReactNode
   /** Chips of the host (a scope, say), shown with the filter chips. */
   extraChips?: ReactNode
   /** What Clear all does. Default: `clearAll`, which empties the search, the filters and both flags. */
@@ -187,6 +191,7 @@ export function DataViewToolbar<T>({
   scopes,
   defaultOrder,
   after,
+  searchEnd,
   renderValue,
   className,
   extraChips,
@@ -249,14 +254,23 @@ export function DataViewToolbar<T>({
     </span>
   )
 
+  const slots = groups?.filter((group) => group) ?? []
+  const divided = (group: ReactNode, i: number) => (
+    <Fragment key={i}>
+      <Divider />
+      {group}
+    </Fragment>
+  )
+
   return (
     <div ref={root} className={cn("@container relative z-20 flex w-full flex-col gap-2", className)} data-slot="data-view-toolbar">
       <div className="relative has-data-[slot=row-cover]:*:first:invisible">
       <div className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1.5 max-[28rem]:gap-x-1">
         {before}
         <div className="text-sm">{result}</div>
-        <div role="group" aria-label={labels.group} className="inline-flex items-center gap-0.5">
-          <CompactSearch value={state.search} onChange={(search) => onChange({ ...state, search })} labels={labels} />
+        {/* A narrow bar gives the open search field a row of its own; the buttons beside it then share the next row. */}
+        <div role="group" aria-label={labels.group} className="inline-flex items-center gap-0.5 @max-md:has-[[data-slot=search][data-open]]:contents">
+          <CompactSearch value={state.search} onChange={(search) => onChange({ ...state, search })} labels={labels} end={searchEnd} />
           <Button {...filterPopup.props} label={filterCount > 0 ? labels.filterSet(filterCount) : labels.filter} icon={FilterIcon} className={ICON_CELL}>
             {filterCount > 0 && (
               <span aria-hidden className={ICON_COUNT} data-slot="filter-count">
@@ -276,12 +290,9 @@ export function DataViewToolbar<T>({
           {menu}
         </div>
         {extra}
-        {groups?.filter((group) => group).map((group, i) => (
-            <Fragment key={i}>
-              <Divider />
-              {group}
-            </Fragment>
-          ))}
+        {slots.slice(0, -2).map(divided)}
+        {/* The last two wrap together: Help never stands alone on a line. */}
+        {slots.length > 0 && <div className="flex items-center gap-x-2 max-[28rem]:gap-x-1">{slots.slice(-2).map(divided)}</div>}
         {after}
       </div>
       {cover}
@@ -346,7 +357,7 @@ export function DataViewToolbar<T>({
 }
 
 /** The search of the icon bar: an icon button that opens into a field. A text keeps the field open; Escape clears it, then closes the field. */
-function CompactSearch({ value, onChange, labels }: { value: string; onChange: (value: string) => void; labels: Pick<DataViewToolbarLabels, "search" | "closeSearch"> }) {
+function CompactSearch({ value, onChange, labels, end }: { value: string; onChange: (value: string) => void; labels: Pick<DataViewToolbarLabels, "search" | "searchPlaceholder" | "closeSearch">; end: ReactNode }) {
   const [asked, setAsked] = useState(false)
   const open = asked || value !== ""
   const field = useRef<HTMLInputElement>(null)
@@ -361,7 +372,7 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
     button.current?.focus()
   }
   return (
-    <div data-slot="search" className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring" : "border-transparent")}>
+    <div data-slot="search" data-open={open || undefined} className={cn("flex items-center rounded-md border", open ? "border-border-strong bg-canvas has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus-ring @max-md:basis-full" : "border-transparent")}>
       <Button
         ref={button}
         icon={SearchIcon}
@@ -381,8 +392,10 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
           ref={field}
           type="search"
           aria-label={labels.search}
-          placeholder={labels.search}
+          placeholder={labels.searchPlaceholder ?? labels.search}
           value={value}
+          // A field that has the focus stays open when its text goes, also one that a text in the address opened.
+          onFocus={() => setAsked(true)}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key !== "Escape") return
@@ -390,9 +403,10 @@ function CompactSearch({ value, onChange, labels }: { value: string; onChange: (
             if (value !== "") onChange("")
             else close()
           }}
-          className="min-h-(--control-height) w-40 min-w-0 bg-transparent pr-2 text-sm text-text placeholder:text-text-muted focus-visible:outline-none"
+          className="min-h-(--control-height) w-40 min-w-0 @max-3xl:w-24 bg-transparent pr-2 text-sm text-ellipsis text-text placeholder:text-text-muted focus-visible:outline-none @max-md:flex-1"
         />
       )}
+      {open && end}
     </div>
   )
 }

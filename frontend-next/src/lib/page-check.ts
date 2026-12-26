@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { lostSignOut } from '@/lib/form-copy';
 
 // After each socket start or failed start the page asks for its own root: 401 means signed out, a page that names other asset
 // files means a new server version. No answer leaves everything as it is.
@@ -67,11 +68,13 @@ export function pageBack(): void {
 const ASK_MS = 10_000;
 
 async function ask(): Promise<void> {
+  const neverArrived = lostSignOut();
   try {
     const answer = await fetch(document.baseURI, { cache: 'no-cache', signal: AbortSignal.timeout(ASK_MS) });
     if (answer.status === 401) return set({ signedOut: true });
     if (!answer.ok) return;
     unmark();
+    neverArrived();
     const served = assets(new DOMParser().parseFromString(await answer.text(), 'text/html'));
     // The page holds more than it was served with (parts loaded since), never less, unless the server has other files.
     const held = new Set(assets(document));

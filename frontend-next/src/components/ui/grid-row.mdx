@@ -31,13 +31,13 @@ flowchart LR
   ItemList["ItemList (Organism)"]
   GridRow -->|"wrap=true"| ItemList
   ItemRoadmap["ItemRoadmap (Organism)"]
-  GridRow -->|"tone=faint"| ItemRoadmap
+  GridRow -->|"tone=faint, wrap=true"| ItemRoadmap
   ItemRow["ItemRow (Organism)"]
   GridRow --> ItemRow
   TrashList["TrashList (Organism)"]
-  GridRow --> TrashList
+  GridRow -->|"wrap=true"| TrashList
   TreeGrid["TreeGrid (Molecule)"]
-  GridRow -->|"width=toggle, header=true, width=glyph"| TreeGrid
+  GridRow --> TreeGrid
   classDef self stroke-width:3px
 ```
 
@@ -77,7 +77,7 @@ A roadmap section: the top row heads it (taller, on the group tone of the surfac
 #### Decisions & Information
 
 - Wave 7 for the roadmap (lab lesson 4, the visual grouping of expanded sections): `section`, `guides`, `position`, a roving tab stop (`tabbable`) and `rowRef`. `tone` replaced the boolean `dim`.
-- `GridCell` got the roadmap widths (`status`, `bar`, `percent`, `count`, `chips`) and `header` for the header row of TreeGrid. Inside a TreeGrid the id, the status name, the percentage and on a phone the bar give way to the title as the grid gets narrower (container queries).
+- `GridCell` got the roadmap widths (`status`, `bar`, `percent`, `count`, `chips`) and `header` for the header row of TreeGrid. Inside a TreeGrid the id, the status name, the bar with its percentage, the count and Blocked give way to the title as the grid gets narrower, on a phone too (container queries); `GridInstead` shows what a column said where it is gone.
 - The toggle is no tab stop (`tabIndex={-1}`): the arrow keys fold the row only in a TreeGrid whose owner handles its keys with `useTreeKeys` (as ItemRoadmap does), so Tab leaves the grid from the cursor row (review of wave 7). A tree of GridRows without `useTreeKeys` folds by click only.
 
 ## States
@@ -95,6 +95,20 @@ The row open beside the list: the current wash.
 #### Decisions & Information
 
 None recorded.
+
+### Found
+
+#### Purpose
+
+The row a way led to ("Show in Roadmap"): the focus ring beside the current wash.
+
+#### Preview
+
+<Canvas of={Stories.stateFound} />
+
+#### Decisions & Information
+
+A wash alone contrasts 1.1:1 with a plain row, and a script-set focus shows no ring after a click (look review of the joined head).
 
 ### Dim
 

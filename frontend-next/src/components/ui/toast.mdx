@@ -112,6 +112,20 @@ Undo is on its way: its button is off so a second press does nothing.
 
 None recorded.
 
+### WithUndo
+
+#### Purpose
+
+The Undo button names its key: the hint "u" behind the word, `aria-keyshortcuts="u"` on the button.
+
+#### Preview
+
+<Canvas of={Stories.stateWithUndo} />
+
+#### Decisions & Information
+
+- With "Single-key shortcuts" off both go. A touch screen shows no hint.
+
 ## Accessibility
 
 Announced by the `status` region it stands in; Undo and Dismiss are Buttons with their own names and the 44 px hit area of a small Button under a coarse pointer. The host removes the message by itself, so it does not trap a keyboard user.

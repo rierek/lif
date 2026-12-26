@@ -1,0 +1,72 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './search-places-menu.stories';
+
+<Meta of={Stories} />
+
+# SearchPlacesMenu
+
+## Purpose
+
+The button at the end of the open search field that says and sets where the search looks: "in title, description ⌄" (beans-6j62). It is not a filter of the rows.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> SearchPlacesMenu
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| SearchPlacesMenu
+  SearchPlacesPopup["SearchPlacesPopup (Molecule)"]
+  SearchPlacesPopup --> SearchPlacesMenu
+  ItemToolbar["ItemToolbar (Organism)"]
+  SearchPlacesMenu --> ItemToolbar
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The words are short: title, description, fields; all three read "everywhere". The menu loads on the first focus, hover or press of the button. A view holds the choice (`searchChoice`); the usual two places are no choice.
+
+## Variants
+
+### Everywhere
+
+#### Purpose
+
+All three places are chosen.
+
+#### Preview
+
+<Canvas of={Stories.varEverywhere} />
+
+#### Decisions & Information
+
+None recorded.
+
+## States
+
+None.
+
+## Accessibility
+
+A button named "Search in …" that opens a menu of checkboxes. A check keeps the menu open.
+
+<Canvas of={Stories.interactionPick} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

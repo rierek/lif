@@ -1,30 +1,45 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, screen, userEvent, waitFor, within } from 'storybook/test';
 import type { Row } from '@/lib/live-store';
-import { buildModel, flatten } from '@/lib/roadmap';
+import { EMPTY_STATE } from '@/components/data-view/data-view';
+import { findColumns } from '@/components/find/find-columns';
+import { buildModel, flatten, type RoadmapRow } from '@/lib/roadmap';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { useFold } from '@/lib/use-fold';
 import { buildWorkflow } from '@/lib/workflow';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
-import { items, workflow as sampleWorkflow } from '@/testing/items';
+import { emptyElements, items, workflow as sampleWorkflow } from '@/testing/items';
 import { progressById } from '@/testing/progress';
-import { ItemRoadmap } from './item-roadmap';
+import { ItemRoadmap, type NoteAction } from './item-roadmap';
 
 const workflow = buildWorkflow(sampleWorkflow);
 
-/** Folds rows and keeps the open item, as the roadmap page does. */
-function Stateful({ source, progress, counted, onOpenItem }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void }) {
+/** The values the head filters offer, as the page hands them over. */
+const filter = { rows: items, columns: findColumns(workflow, []) };
+
+/** What the core counts where the tree shows no row: the archived items. */
+const archivedCounts: Record<string, number> = { 'demo-x003': 4, 'demo-x004': 1 };
+
+/** Folds rows and keeps the open item and the view, as the roadmap page does. */
+function Stateful({ source, progress, counted, onOpenItem, onHideProgress, noteActions }: { source: readonly Row[]; progress: boolean; counted: boolean; onOpenItem: (id: string) => void; onHideProgress: () => void; noteActions?: (row: RoadmapRow) => readonly NoteAction[] }) {
+  const [state, setState] = useState(EMPTY_STATE);
   const model = useMemo(() => buildModel(source, workflow), [source]);
-  // The feature with tasks under it starts open too, so the stories have leaves to open.
-  const folds = useFold(new Set([...model.expanded, 'demo-f004']), false);
+  // The feature with tasks under it starts open too, so the stories have leaves to open; the empty elements show their note.
+  const folds = useFold(new Set([...model.expanded, 'demo-f004', ...emptyElements.map((row) => row.id)]), false);
+  const figures = useMemo(() => {
+    const byId = progressById(source);
+    for (const [id, total] of Object.entries(archivedCounts)) if (byId.has(id)) byId.set(id, { id, total, completed: total, percent: 100 });
+    return byId;
+  }, [source]);
   const [selected, setSelected] = useState<string | null>(null);
-  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: [] }, folds.expanded), [model, folds.expanded]);
+  const rows = useMemo(() => flatten(model, workflow, { filtering: false, matched: new Set(), hideDone: false, fold: true, sort: state.sort }, folds.expanded), [model, state.sort, folds.expanded]);
   return (
     <ItemRoadmap
       rows={rows}
       progress={progress}
-      figures={counted ? progressById(source) : null}
+      figures={counted ? figures : null}
+      noteActions={noteActions}
       selected={selected}
       locked={false}
       onToggle={(row, open) => folds.setOpen(row.key, open)}
@@ -33,6 +48,10 @@ function Stateful({ source, progress, counted, onOpenItem }: { source: readonly 
         onOpenItem(id);
       }}
       onEscape={() => false}
+      state={state}
+      onChange={setState}
+      filter={filter}
+      onHideProgress={onHideProgress}
     />
   );
 }
@@ -41,10 +60,10 @@ const meta = {
   title: 'Organisms/ItemRoadmap',
   component: ItemRoadmap,
   parameters: { layout: 'padded' },
-  args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn() },
+  args: { rows: [], progress: true, figures: null, selected: null, locked: false, onToggle: fn(), onOpenItem: fn(), onEscape: fn(), state: EMPTY_STATE, onChange: fn(), filter, onHideProgress: fn() },
   // `parameters.source`: the rows of the store; the sample items by default.
   render: function Render(args, { parameters }) {
-    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} />;
+    return <Stateful source={(parameters.source as Row[] | undefined) ?? items} progress={args.progress} counted={parameters.counted !== false} onOpenItem={args.onOpenItem} onHideProgress={args.onHideProgress} noteActions={args.noteActions} />;
   }
 } satisfies Meta<typeof ItemRoadmap>;
 export default meta;
@@ -70,7 +89,27 @@ const manyOdd = [
   ...['The toggle of a row has no hover wash', 'A long title of a row truncates before the id and keeps its tooltip with the whole of it', 'The help lists a key twice', 'A filter chip loses its value on reload'].map((title, i) => ({ ...odd, id: `demo-b10${i}`, title }))
 ];
 
-/** Progress off in the View settings: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
+/** The heads of the sorting columns and of Progress are the buttons of their menus, with ⌄; Progress only hides. */
+export const varHeadMenus: Story = {
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const names = () => canvas.getAllByRole('button', { name: /, column menu/ }).map((head) => head.getAttribute('data-column-head'));
+    await expect(names()).toEqual(['title', 'id', 'status', 'blocked', 'progress']);
+    for (const head of canvas.getAllByRole('button', { name: /, column menu/ })) await expect(head.querySelector('svg.lucide-chevron-down')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Title, column menu' }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Descending' }, { timeout: 10000 }));
+    await userEvent.keyboard('{Escape}');
+    await expect(await canvas.findByRole('button', { name: 'Title, column menu, sorted descending' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    await userEvent.click(canvas.getByRole('button', { name: 'Progress, column menu' }));
+    await expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(['Hide progress']);
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Hide progress' }));
+    await expect(args.onHideProgress).toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  }
+};
+
+/** Progress off in the view button: the tree has no bar, percentage or done-of-all column, in the header or in a row. */
 export const varNoProgress: Story = {
   args: { progress: false },
   play: async ({ canvasElement }) => {
@@ -106,17 +145,56 @@ export const stateNoNumbersYet: Story = {
   }
 };
 
-/** The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again. */
+const showThem = fn();
+const newChild = fn();
+/** The buttons of the page: "Show them" where the archive holds items, "New child" where the element is not finished. */
+const noteActions = (off?: string) => (row: RoadmapRow) => [
+  ...(row.node.key in archivedCounts ? [{ label: 'Show them', run: showThem }] : []),
+  ...(row.node.key === 'demo-x004' ? [] : [{ label: 'New child', run: newChild, disabled: off }])
+];
+
+/**
+ * Open elements without rows say the true reason, with their ways out: nothing in it, all in the archive, and a finished one that
+ * takes no child. Enter on the row presses the first button; Tab reaches both.
+ */
+export const stateEmptyElements: Story = {
+  args: { noteActions: noteActions() },
+  parameters: { source: emptyElements },
+  play: async ({ canvasElement }) => {
+    const notes = within(canvasElement).getAllByTestId('roadmap-note');
+    await expect(notes.map((note) => note.textContent)).toEqual(['No items hereNew child', 'All 4 items are in the archive.Show themNew child', '1 item is in the archive.Show them']);
+    notes[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(showThem).toHaveBeenCalledOnce();
+    await userEvent.tab();
+    await expect(document.activeElement).toHaveTextContent('Show them');
+    await userEvent.tab();
+    await expect(document.activeElement).toHaveTextContent('New child');
+    await userEvent.keyboard('{Enter}');
+    await expect(newChild).toHaveBeenCalledOnce();
+  }
+};
+
+/** Offline: "New child" is off with the reason. */
+export const stateEmptyElementsOffline: Story = {
+  args: { noteActions: noteActions('No connection to the server. Changes are paused.') },
+  parameters: { source: emptyElements },
+  play: async ({ canvasElement }) => {
+    for (const button of within(canvasElement).getAllByRole('button', { name: /New child|No connection/ })) await expect(button).toBeDisabled();
+  }
+};
+
+/** The twins of the arrows move the cursor and fold: k moves down, i up, j folds the open row, l unfolds it again. */
 export const interactionKeys: Story = {
   play: async ({ canvasElement }) => {
     const grid = within(canvasElement).getByRole('treegrid');
     const first = within(grid).getAllByRole('row').find((r) => r.hasAttribute('data-key'))!;
     first.focus();
-    await userEvent.keyboard('j');
-    await expect(document.activeElement).not.toBe(first);
     await userEvent.keyboard('k');
+    await expect(document.activeElement).not.toBe(first);
+    await userEvent.keyboard('i');
     await expect(document.activeElement).toBe(first);
-    await userEvent.keyboard('h');
+    await userEvent.keyboard('j');
     await expect(first).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('l');
     await expect(first).toHaveAttribute('aria-expanded', 'true');

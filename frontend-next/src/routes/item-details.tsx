@@ -4,6 +4,8 @@ import { ItemContent } from '@/components/item-detail/item-content';
 import { ancestors } from '@/components/item-detail/item-detail-model';
 import type { ItemNav } from '@/components/item-detail/item-link';
 import { ItemSideSheet, type ItemSideSheetProps } from '@/components/item-detail/item-side-sheet';
+
+// The page places the form ahead of a menu pick through this module, which it loads anyway.
 import { TypeGlyph } from '@/components/item/type-glyph';
 import { Breadcrumb } from '@/components/ui/breadcrumb';
 import { DrawerSpine } from '@/components/ui/drawer-spine';
@@ -11,11 +13,13 @@ import { SheetStack } from '@/components/ui/sheet-stack';
 import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import { moveActions, type MoveVerbs } from '@/lib/move-actions';
 import { orderConfig, siblingGroup, siblingPlaces, type Place } from '@/lib/order';
-import { openParentIds, scopableIds } from '@/lib/scope';
+import { openParentIds, roadmapOff, scopableIds } from '@/lib/scope';
 import { layoutSteps } from '@/lib/sheet-stack';
 import { useItemEdit } from '@/lib/use-item-edit';
 import { useConnectionState, useSnapshot } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
+
+export { placeEditForm } from '@/components/item-detail/item-side-sheet';
 
 export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit' | 'onEditingChange' | 'onClose' | 'children'> & {
   /** The stack of items, the first step first and the open one last. */
@@ -25,7 +29,7 @@ export type ItemDetailsProps = Omit<ItemSideSheetProps, 'id' | 'actions' | 'edit
   /** Set the list scope to an item (a view change: the open item stays, the sheet's history mark goes). */
   onScope: (id: string) => void;
   /** What the item menus of a sheet (its head, its child rows) ask of the page: Complete, Scrap, Delete (the page opens their dialogs), Archive, Unarchive, the moves and "New child". */
-  verbs: Pick<ItemActionVerbs, 'copy' | 'waves' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
+  verbs: Pick<ItemActionVerbs, 'copy' | 'roadmap' | 'waves' | 'status' | 'complete' | 'scrap' | 'remove' | 'archive' | 'unarchive' | 'create' | 'itemOff'> & MoveVerbs;
   /** "Edit" of a child row of step `from`. */
   onEdit: (id: string, from: number) => void;
   /** The item whose edit form is open, or `null`; only the top step shows a form. */
@@ -81,7 +85,8 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
   // Once per change of the store, not once per row.
   const scopable = useMemo(() => scopableIds(rows.values()), [rows]);
   const openParents = useMemo(() => openParentIds(rows.values(), workflow), [rows, workflow]);
-  const { place, unparent, moveToParent, ...common } = verbs;
+  // The head of the drawer has the status control, so only the menus of the child rows offer "Set status…".
+  const { place, unparent, moveToParent, status, ...common } = verbs;
   /** The item menu of the head and of each child row. `row`: the live row, or the answer about an archived item. */
   const menu = (
     id: string,
@@ -92,6 +97,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
     itemActions(id, {
       ...common,
       ...more,
+      roadmapOff: roadmapOff(id, rows, workflow),
       // An archived item has no child in the list: the answer about it says whether it has some.
       waves: scopable.has(id) || (row?.archived && row.children?.length) ? verbs.waves : undefined,
       unarchive: verbs.unarchive && ((target, trigger) => verbs.unarchive!(target, trigger, row?.title)),
@@ -141,6 +147,7 @@ export default function ItemDetails({ path, sheets: fullSheets, onScope, verbs, 
               title: row.title,
               open: nav(index).open,
               edit: (id) => onEdit(id, index),
+              status,
               scope: scopable.has(row.id) ? onScope : undefined
             })
           }

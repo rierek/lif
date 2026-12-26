@@ -115,11 +115,13 @@ export const stateEmpty: Story = {
   parameters: { app: { rows: [] } }
 };
 
-/** An empty project in the Roadmap view: how to create the first line. */
+/** An empty project in the Roadmap view: what to do first, with its button. */
 export const stateRoadmapEmpty: Story = {
   parameters: { app: { url: '/items?view=roadmap', rows: [] } },
   play: async ({ canvas }) => {
-    await expect(await canvas.findByTestId('roadmap-empty', {}, LAZY)).toHaveTextContent('lif create');
+    const empty = await canvas.findByTestId('roadmap-empty', {}, LAZY);
+    await expect(empty).toHaveTextContent('Create a milestone, then add work under it.');
+    await expect(within(empty).getByRole('button', { name: 'New milestone' })).toBeVisible();
   }
 };
 
@@ -159,14 +161,14 @@ export const stateNewItem: Story = {
   }
 };
 
-/** A search that finds nothing in the List: the headline, the search text with the number of items searched, and one action. */
+/** A search that finds nothing in the List: the headline, the search text and its places with the number of items searched, and the ways out. */
 export const stateNoMatches: Story = {
   parameters: { app: { url: '/items?q=zzz-nothing' } },
   play: async ({ canvas }) => {
     const empty = await canvas.findByTestId('found-nothing');
     await expect(within(empty).getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
-    await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing.`);
-    await expect(within(empty).getAllByRole('button').map((button) => button.textContent)).toEqual(['Clear search', 'Search the archive']);
+    await expect(empty).toHaveTextContent(`Nothing in ${items.length} items matches zzz-nothing in title, description.`);
+    await expect(within(empty).getAllByRole('button').map((button) => button.textContent)).toEqual(['Search everywhere', 'Clear search', 'Search the archive']);
   }
 };
 

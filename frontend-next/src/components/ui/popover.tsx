@@ -78,7 +78,7 @@ export function PopoverList({ children }: { children: ReactNode }) {
 /** One action of a panel, on the look of a menu row: its name and, at the end, a short note. */
 export function PopoverRow({ children, detail, onClick }: { children: ReactNode; detail?: string | number; onClick: () => void }) {
   return (
-    <Button appearance="ghost" className={cn(MENU_ROW, 'justify-start py-1 text-text')} onClick={onClick}>
+    <Button appearance="ghost" className={cn(MENU_ROW, 'justify-start text-text')} onClick={onClick}>
       <span className="min-w-0 flex-1 wrap-anywhere">{children}</span>
       {detail !== undefined && <Text variant="meta">{detail}</Text>}
     </Button>

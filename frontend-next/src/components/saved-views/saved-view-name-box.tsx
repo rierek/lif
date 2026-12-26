@@ -10,6 +10,8 @@ export interface SavedViewNameBoxProps {
   label: string;
   /** The name it starts with, selected (a rename); without one the box is empty. */
   initial?: string;
+  /** The words of the button that saves. */
+  action?: string;
   /** Where "Save" and "Cancel" stand: beside the box (the title line), under it (the phone sheet), nowhere (the sidebar). */
   buttons?: 'beside' | 'below' | 'none';
   /** Why saving is off now (no connection, read-only): the box keeps its text. */
@@ -20,8 +22,8 @@ export interface SavedViewNameBoxProps {
   onCancel: () => void;
 }
 
-/** The box a view gets its name in: Enter or "Save" saves, Escape or "Cancel" closes. A refused name stays, with the reason under it. */
-export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off, onSubmit, onCancel }: SavedViewNameBoxProps) {
+/** The box a view gets its name in: Enter or the button saves, Escape or "Cancel" closes. A refused name stays, with the reason under it. */
+export function SavedViewNameBox({ label, initial = '', action = 'Save', buttons = 'beside', off, onSubmit, onCancel }: SavedViewNameBoxProps) {
   const form = useRef<HTMLFormElement>(null);
   const reason = useId();
   const box = useId();
@@ -42,7 +44,7 @@ export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off,
   return (
     <form
       ref={form}
-      className="flex min-w-0 grow flex-wrap items-center justify-end gap-2"
+      className={cn('flex min-w-0 grow flex-wrap items-center gap-2', labelled ? 'justify-start' : 'justify-end')}
       onSubmit={(event) => {
         event.preventDefault();
         void submit();
@@ -75,9 +77,9 @@ export function SavedViewNameBox({ label, initial = '', buttons = 'beside', off,
         />
       </span>
       {buttons !== 'none' && (
-        <span className={cn('flex gap-2', buttons === 'below' && 'basis-full justify-end')}>
+        <span className={cn('flex gap-2', labelled && 'max-md:basis-full', buttons === 'below' && 'basis-full justify-end')}>
           <Button appearance="outline" className="py-0" disabled={disabled} onClick={() => void submit()}>
-            Save
+            {action}
           </Button>
           <Button onClick={onCancel}>Cancel</Button>
         </span>

@@ -26,8 +26,12 @@ flowchart LR
   Announce["Announce (Atom)"]:::self
   BoardGrid["BoardGrid (Molecule)"]
   Announce --> BoardGrid
+  BoardList["BoardList (Molecule)"]
+  Announce --> BoardList
   Items["Items (Page)"]
   Announce --> Items
+  SavedViewHeader["SavedViewHeader (Organism)"]
+  Announce --> SavedViewHeader
   SavedViewList["SavedViewList (Molecule)"]
   Announce --> SavedViewList
   classDef self stroke-width:3px

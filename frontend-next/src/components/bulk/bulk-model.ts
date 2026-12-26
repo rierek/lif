@@ -91,7 +91,7 @@ function patchOf(row: Row, field: BulkField, value: string, defaultPriority: str
 }
 
 /** What a bulk change did, in one sentence with the field and the value; `undefined` for links, which the bar only counts. */
-export function doneSentence(field: BulkField, value: string, count: number, titleOf: (id: string) => string): string | undefined {
+export function doneSentence(field: BulkField, value: string, count: number, titleOf: (id: string) => string, was: readonly Row[] = []): string | undefined {
   const items = `${count} item${count === 1 ? '' : 's'}`;
   switch (field) {
     case 'status':
@@ -100,8 +100,13 @@ export function doneSentence(field: BulkField, value: string, count: number, tit
       return `Set ${field} of ${items} to ${value}.`;
     case 'archived':
       return `${value === 'true' ? 'Archived' : 'Unarchived'} ${items}.`;
-    case 'parent':
-      return value ? `Moved ${items} to “${shortTitle(titleOf(value))}”.` : `Removed the parent of ${items}.`;
+    case 'parent': {
+      if (value) return `Moved ${items} to “${shortTitle(titleOf(value))}”.`;
+      // The one parent they all had is named, as for a single item (`movedOut`); `titleOf` answers the ID where it knows no title.
+      const from = was.every((row) => row.parentId === was[0]!.parentId) ? was[0]?.parentId : undefined;
+      const title = from ? titleOf(from) : undefined;
+      return title !== undefined && title !== from ? `Moved ${items} out of “${shortTitle(title)}”.` : `Removed the parent of ${items}.`;
+    }
     case 'addTags':
       return `Added “${value}” to ${items}.`;
     case 'removeTags':

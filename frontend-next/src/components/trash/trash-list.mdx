@@ -7,7 +7,7 @@ import * as Stories from './trash-list.stories';
 
 ## Purpose
 
-The deleted items, one line each, with Restore.
+The deleted items with Restore, one line each; on a phone the delete time stands under the title.
 
 The Trash page shows it. Each line holds the type, the title, the ID, when it was deleted and a Restore button named for the item.
 
@@ -29,7 +29,7 @@ flowchart LR
   Button["Button (Atom)"]
   Button -->|"appearance=outline, size=small"| TrashList
   GridRow["GridRow (Molecule)"]
-  GridRow --> TrashList
+  GridRow -->|"wrap=true"| TrashList
   Text["Text (Atom)"]
   Text -->|"variant=description, variant=id, tone=dim"| TrashList
   Timestamp["Timestamp (Atom)"]

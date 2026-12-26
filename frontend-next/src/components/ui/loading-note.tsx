@@ -30,11 +30,12 @@ export function LoadingNote({ what }: LoadingNoteProps) {
     const timer = setTimeout(() => setSlow(true), SLOW_MS);
     return () => clearTimeout(timer);
   }, []);
-  return (
-    slow && (
-      <Text variant="body" role="status">
-        Loading {what}
-      </Text>
-    )
+  // `data-loading` says from the first moment that the view is on its way: `focusMain` waits for it.
+  return slow ? (
+    <Text variant="body" role="status" data-loading="">
+      Loading {what}
+    </Text>
+  ) : (
+    <span hidden data-loading="" />
   );
 }

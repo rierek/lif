@@ -14,7 +14,7 @@ export function TrashPage() {
   const trash = useTrash();
   return (
     <Stack gap={4}>
-      <PageHeader title="Trash" actions={<EmptyTrashDialog count={trash.items?.length ?? 0} onConfirm={trash.empty} />} />
+      <PageHeader title="Trash" keepTitle actions={<EmptyTrashDialog count={trash.items?.length ?? 0} onConfirm={trash.empty} />} />
       <Text variant="description">A deleted item waits here, with its attachments and links, until you restore it or empty the trash.</Text>
       {trash.result && (
         <Text variant="body" role="status" data-testid="trash-result">

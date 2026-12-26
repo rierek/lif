@@ -84,6 +84,7 @@ suite('the sentence and way out of each rule', () => {
     expect(one({ rule: 'commit-unverified', warning: true }).way).toBeUndefined();
     expect(plain(one({ rule: 'parentless', ...of }, context(row('demo-a'))).sentence)).toBe('“Login” has no parent. Allowed: epic, milestone.');
     expect(one({ rule: 'unknown-type', field: 'default_type', text: 'config says x' })).toMatchObject({ group: 'Project settings', way: { kind: 'copy', text: 'config says x' } });
+    expect(one({ rule: 'theme', file: '.lif.yml', text: 'unknown theme' }).sentence).toEqual(['.lif.yml: unknown theme']);
   });
 
   it('shows the server’s words for a rule it does not know', () => {

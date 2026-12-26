@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { ItemToolbarPage } from './pages';
+import { closeColumns, ItemToolbarPage, openColumns } from './pages';
 
 // The item drawer and its URL (`/items?item=<id>`): open, switch, close, history, focus, not-found.
 // The docked column (a list that stays usable beside the drawer) exists from md up: those tests skip on the phone project.
@@ -15,6 +15,14 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('at 320 px nothing in the drawer scrolls sideways, also with a long file name', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const id = await lif.create('Onetitlewordsolongthatthefilenameoffersnoplacetobreakit', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await expect(page.getByTestId('path')).toContainText(id);
+    expect(await page.getByRole('dialog').evaluate((sheet) => Math.max(...[sheet, ...sheet.querySelectorAll('*')].map((el) => (getComputedStyle(el).overflowX === 'auto' || getComputedStyle(el).overflowY === 'auto' ? el.scrollWidth - el.clientWidth : 0))))).toBe(0);
+  });
+
   test('the drawer docks only while the list keeps its width beside it (beans-ugtn)', async ({ page, app, lif }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'a phone has the sheet at every width');
     await lif.create('Narrow item');
@@ -375,9 +383,9 @@ test.describe('item drawer', () => {
       await app.goto(`/items?item=${a}`);
       await expect(app.items.drawerTitle('Drawer Alpha')).toBeVisible();
       await expect(page.getByRole('columnheader', { name: 'Type' })).toBeHidden();
-      await page.getByRole('button', { name: 'View settings' }).click();
+      await openColumns(page);
       await page.getByRole('menuitemcheckbox', { name: 'ID' }).click();
-      await page.keyboard.press('Escape');
+      await closeColumns(page);
       await expect(page.getByRole('columnheader', { name: 'ID' })).toBeVisible();
 
       await app.items.closeButton().click();

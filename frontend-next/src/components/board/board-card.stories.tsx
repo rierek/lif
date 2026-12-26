@@ -60,7 +60,7 @@ export const varPriorityBlocked: Story = {
   args: { row: rowOf('bd-b03') },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('img', { name: 'Blocked' })).toBeInTheDocument();
+    await expect(await canvas.findByRole('img', { name: /^Blocked/ })).toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: /high priority, blocked$/ })).toBeInTheDocument();
   }
 };
@@ -72,7 +72,7 @@ export const varLongId: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const item = canvas.getByRole('listitem').getBoundingClientRect();
-    const blocked = await canvas.findByRole('img', { name: 'Blocked' });
+    const blocked = await canvas.findByRole('img', { name: /^Blocked/ });
     await expect(blocked.getBoundingClientRect().right).toBeLessThanOrEqual(item.right);
     await expect(canvas.getByTitle('Moves without a mouse').getBoundingClientRect().width).toBeGreaterThanOrEqual(48);
   }

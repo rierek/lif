@@ -1,3 +1,5 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { ItemToolbarPage } from './pages';
@@ -142,4 +144,20 @@ test.describe('sort and the URL', () => {
     await expect(find(page).sortButton()).toBeVisible();
     expect(errors).toEqual([]);
   });
+});
+
+// Criterion 16 (beans-6j62).
+test('a saved view keeps its search places and counts what its list shows', async ({ page, lif }, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the counts stand in the sidebar');
+  await lif.create('Phone holder');
+  await lif.create('Cable', { tags: ['phone'] });
+  await lif.create('Adapter', { extra: { device: 'phone' } });
+  writeFileSync(join(lif.lifPath, 'views.yml'), 'views:\n  - id: tagged\n    name: "Tagged phone"\n    query: "q=phone&in=meta"\n');
+  await page.goto(`${lif.baseURL}/items`);
+
+  await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'Tagged phone, 2 items' }).click();
+  await expect(count(page)).toHaveText('2 of 3');
+  await expect.poll(async () => (await titles(page)).sort()).toEqual(['Adapter', 'Cable']);
+  expect(new URL(page.url()).searchParams.getAll('in')).toEqual(['meta']);
+  await expect(page.getByText('Changed', { exact: true })).toHaveCount(0);
 });

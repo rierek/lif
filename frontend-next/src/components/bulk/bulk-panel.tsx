@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { MENU_SURFACE } from '@/components/ui/menu-surface';
 import { Popover } from '@/components/ui/popover';
 import { Text } from '@/components/ui/text';
+import { useSingleKeys } from '@/lib/single-keys';
 import { cn } from '@/lib/utils';
 import { failureText, sharedFailure, undoFailureText, type BulkOutcome, type Created } from './bulk-model';
 
@@ -129,6 +130,7 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
   });
 
   // The report folds to its first line while the focus is on a row it would hide; "Show" opens it again.
+  const singleKeys = useSingleKeys();
   const [foldedFor, setFoldedFor] = useState<BulkOutcome | null>(null);
   const folded = problem !== null && foldedFor === problem;
   useEffect(() => {
@@ -211,6 +213,8 @@ export function BulkPanel({ count, reason = null, busy = false, onClear, onUndo,
             aria-disabled={off !== null || undefined}
             onClick={off === null ? onUndo : undefined}
             // Tight, its glyph alone: the count, Clear, Undo and "More" then fit one line.
+            // No printed hint: the bar has no room for it without folding a field menu into "More".
+            aria-keyshortcuts={onUndo && singleKeys ? 'u' : undefined}
             {...(fit.tight ? { label: 'Undo', title: off ?? 'Undo' } : { children: 'Undo' })}
           />
         )}

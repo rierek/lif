@@ -36,20 +36,24 @@ flowchart LR
   DropdownMenu --> AppSettingsPopup
   BulkValueMenu["BulkValueMenu (Molecule)"]
   DropdownMenu --> BulkValueMenu
+  ColumnMenuPopup["ColumnMenuPopup (Molecule)"]
+  DropdownMenu -->|"label=Filter"| ColumnMenuPopup
   FindingRow["FindingRow (Molecule)"]
   DropdownMenu --> FindingRow
+  GroupMenuPopup["GroupMenuPopup (Molecule)"]
+  DropdownMenu --> GroupMenuPopup
   ItemMenu["ItemMenu (Molecule)"]
   DropdownMenu --> ItemMenu
-  LaneMenu["LaneMenu (Molecule)"]
-  DropdownMenu --> LaneMenu
   SavedViewMenuItems["SavedViewMenuItems (Molecule)"]
   DropdownMenu --> SavedViewMenuItems
+  SearchPlacesPopup["SearchPlacesPopup (Molecule)"]
+  DropdownMenu -->|"label=Search in"| SearchPlacesPopup
   ValueMenu["ValueMenu (Molecule)"]
   DropdownMenu --> ValueMenu
-  ViewSettingsPopup["ViewSettingsPopup (Molecule)"]
-  DropdownMenu --> ViewSettingsPopup
-  ViewSwitcher["ViewSwitcher (Molecule)"]
-  DropdownMenu --> ViewSwitcher
+  ViewMenuPopup["ViewMenuPopup (Molecule)"]
+  DropdownMenu -->|"label=Columns"| ViewMenuPopup
+  ViewTitleMenuItems["ViewTitleMenuItems (Molecule)"]
+  DropdownMenu --> ViewTitleMenuItems
   classDef self stroke-width:3px
 ```
 
@@ -69,7 +73,7 @@ A highlighted item takes the brand tint; a danger item is red; the popup sits on
 
 #### Purpose
 
-Named groups of settings split by a separator (the view settings cog): a `DropdownMenuGroup` with a `label`; a checkbox item can be `disabled`.
+Named groups of settings split by a separator (the view menu): a `DropdownMenuGroup` with a `label`; a checkbox item can be `disabled`.
 
 #### Preview
 
@@ -83,7 +87,7 @@ Named groups of settings split by a separator (the view settings cog): a `Dropdo
 
 #### Purpose
 
-Settings that are on or off (the roadmap's gear): a click flips one and the menu stays open.
+Settings that are on or off (the roadmap's options): a click flips one and the menu stays open.
 
 #### Preview
 

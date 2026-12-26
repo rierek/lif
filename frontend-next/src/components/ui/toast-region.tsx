@@ -10,6 +10,8 @@ export const NOTICES_ID = 'notices';
  * full-screen dialog keep that much room, so nothing stays under a notice.
  */
 const COVER = '--notices-cover';
+/** The same for the messages, which pass: only what ends a page makes room for them. */
+const SAID_COVER = '--messages-cover';
 
 /**
  * Where messages appear: a live region (`role="status"`) fixed at the foot of the page, over its content, and under it the area of
@@ -20,13 +22,15 @@ const COVER = '--notices-cover';
  */
 export function ToastRegion() {
   const notices = useRef<HTMLDivElement>(null);
+  const messages = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const area = notices.current!;
     const root = document.documentElement.style;
     let last = '';
+    const from = ({ top, height }: DOMRect) => (height ? `${Math.ceil(window.innerHeight - top)}px` : '');
     const measure = () => {
-      const { top, height } = area.getBoundingClientRect();
-      const covered = height ? `${Math.ceil(window.innerHeight - top)}px` : '';
+      root.setProperty(SAID_COVER, from(messages.current!.getBoundingClientRect()));
+      const covered = from(area.getBoundingClientRect());
       if (covered === last) return;
       last = covered;
       root.setProperty(COVER, covered);
@@ -37,18 +41,20 @@ export function ToastRegion() {
     };
     const sized = new ResizeObserver(measure);
     sized.observe(area);
+    sized.observe(messages.current!);
     addEventListener('resize', measure);
     return () => {
       sized.disconnect();
       removeEventListener('resize', measure);
       root.removeProperty(COVER);
+      root.removeProperty(SAID_COVER);
       root.scrollPaddingBottom = '';
     };
   }, []);
   // `aria-live` also keeps both heard while a modal sheet hides the rest of the page.
   return (
     <div className="pointer-events-none fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[calc(5rem+env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-50 flex flex-col md:right-auto md:bottom-[calc(1rem+env(safe-area-inset-bottom))] md:left-auto md:ml-4">
-      <div id={MESSAGES_ID} role="status" aria-live="polite" />
+      <div ref={messages} id={MESSAGES_ID} role="status" aria-live="polite" />
       <div ref={notices} id={NOTICES_ID} aria-live="polite" className="flex flex-col gap-2 not-empty:mt-2" />
     </div>
   );

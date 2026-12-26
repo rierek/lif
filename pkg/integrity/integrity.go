@@ -85,7 +85,8 @@ type Finding struct {
 	// Via are items in path order: of a cycle all of them, of a redundant edge
 	// those between its two ends.
 	Via []string
-	// File is the file or directory concerned, relative to its store.
+	// File is the file or directory concerned, relative to its store, or the
+	// name of the config file for a finding on the configuration.
 	File string
 	// Reason says why an unreadable file cannot be read, ConflictLine is the
 	// line of its first Git conflict marker (0 without one) and Worktree names
@@ -163,8 +164,23 @@ func Check(core *itemcore.Core, cfg *config.Config, repoDir string) Report {
 	r.requiredFields(cfg, items, repoDir)
 	r.redundantEdges(items)
 	r.parentless(cfg, items)
+	r.nameConfigFile(cfg)
 	r.describeItems(items)
 	return r
+}
+
+// nameConfigFile says on each finding of the configuration which file holds it:
+// those are the findings that name neither an item nor a file.
+func (r *Report) nameConfigFile(cfg *config.Config) {
+	if cfg == nil || cfg.ConfigFile() == "" {
+		return
+	}
+	for i := range r.Findings {
+		// Skipped commit verification is about the repository, not about a setting.
+		if f := &r.Findings[i]; len(f.ItemIDs) == 0 && f.File == "" && f.Rule != CommitUnverified {
+			f.File = filepath.Base(cfg.ConfigFile())
+		}
+	}
 }
 
 // add appends a finding and returns it for its structured values, valid until
@@ -258,12 +274,25 @@ func (r *Report) itemFields(cfg *config.Config, items []*item.Item) {
 				r.add(InvalidTag, fmt.Sprintf("item %s carries invalid tag '%s': %v", b.ID, tag, err), b.ID).set("tags", tag)
 			}
 		}
+		// A loop of parents is one finding of the link check; the rank of its links is no second one.
 		if p, ok := byID[b.Parent]; ok && cfg.IsValidType(b.Type) && cfg.IsValidType(p.Type) &&
-			!itemcore.IsValidParent(cfg, b.Type, p.Type) {
+			!itemcore.IsValidParent(cfg, b.Type, p.Type) && !inParentLoop(byID, b) {
 			r.add(InvalidParent, fmt.Sprintf("item %s (%s) cannot sit under parent %s (%s): %s",
 				b.ID, b.Type, p.ID, p.Type, parentRuleHint(cfg, b.Type)), b.ID, p.ID).set("parent", p.ID)
 		}
 	}
+}
+
+// inParentLoop reports whether the parents of b lead back to it.
+func inParentLoop(byID map[string]*item.Item, b *item.Item) bool {
+	seen := make(map[*item.Item]bool)
+	for p := byID[b.Parent]; p != nil && !seen[p]; p = byID[p.Parent] {
+		if p == b {
+			return true
+		}
+		seen[p] = true
+	}
+	return false
 }
 
 // parentRuleHint names what the configuration allows as parent for a type.

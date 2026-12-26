@@ -2,13 +2,14 @@ import type { CDPSession, Page } from '@playwright/test';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from './app';
+import { columnEntry, columnHead } from './pages';
 
 // Moving a card on the Board (drag, keys, menu, touch) and taking finished cards to the archive.
 
 const cardOf = (page: Page, title: string) => page.locator('[data-board-item]', { has: page.getByRole('button', { name: new RegExp(`^${title}, `) }) });
 const title = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^${name}, `) });
 // The columns of a new project, in order.
-const COLUMNS = ['in-progress', 'todo', 'draft', 'completed', 'scrapped'] as const;
+const COLUMNS = ['draft', 'todo', 'in-progress', 'completed', 'scrapped'] as const;
 const cell = (page: Page, status: (typeof COLUMNS)[number], lane = 0) => page.getByTestId('board-cell').nth(lane * COLUMNS.length + COLUMNS.indexOf(status));
 const said = (page: Page, text: string | RegExp) => page.getByRole('status').filter({ hasText: text });
 const banner = (page: Page) => page.getByTestId('board-banner');
@@ -109,8 +110,8 @@ test.describe('desk: drag', () => {
     await drawer(page).getByRole('button', { name: 'Close' }).click();
     await drag(page, 'Alpha', cell(page, 'todo'));
     expect(front(lif, id)).toBe(before);
-    await drag(page, 'Alpha', page.getByTestId('board-head').nth(2));
-    await expect.poll(() => statusOf(lif, id)).toBe('draft');
+    await drag(page, 'Alpha', page.getByTestId('board-head').nth(COLUMNS.indexOf('in-progress')));
+    await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
   });
 
   test('a lifted card names the effect and dims what refuses it, and Escape ends the drag only', async ({ lif, app, page }) => {
@@ -237,8 +238,8 @@ test.describe('desk: drag', () => {
     await page.keyboard.press('Shift+ArrowLeft');
     await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. A change of this item is still on its way.');
     feed.release();
-    await expect(said(page, 'Set status of “Alpha” to draft.')).toBeVisible();
-    expect(statusOf(lif, id)).toBe('draft');
+    await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
+    expect(statusOf(lif, id)).toBe('in-progress');
   });
 
   test('a parent changed during the drag is a conflict, not a refusal of the lane; "Apply again" moves in the new lane', async ({ lif, app, page }) => {
@@ -381,7 +382,7 @@ test.describe('desk: keys and menu', () => {
   });
 
   test('Shift with an arrow moves one column and keeps the focus; at the end it says so', async ({ lif, app, page }) => {
-    const id = await lif.create('Alpha', { status: 'in-progress' });
+    const id = await lif.create('Alpha', { status: 'draft' });
     await app.goto('/items?view=board');
     await title(page, 'Alpha').focus();
     await page.keyboard.press('Shift+ArrowLeft');
@@ -391,14 +392,14 @@ test.describe('desk: keys and menu', () => {
     await expect(said(page, 'Set status of “Alpha” to todo.')).toBeVisible();
     await expect(cell(page, 'todo').getByRole('button', { name: /^Alpha, / })).toBeFocused();
     await page.keyboard.press('Shift+ArrowRight');
-    await expect.poll(() => statusOf(lif, id)).toBe('draft');
-    await expect(said(page, 'Set status of “Alpha” to draft.')).toBeVisible();
-    await expect(cell(page, 'draft').getByRole('button', { name: /^Alpha, / })).toBeFocused();
+    await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+    await expect(said(page, 'Set status of “Alpha” to in-progress.')).toBeVisible();
+    await expect(cell(page, 'in-progress').getByRole('button', { name: /^Alpha, / })).toBeFocused();
     await page.keyboard.press('Shift+ArrowRight');
     await expect(page.getByRole('dialog', { name: /Complete/ })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(title(page, 'Alpha')).toBeFocused();
-    expect(statusOf(lif, id)).toBe('draft');
+    expect(statusOf(lif, id)).toBe('in-progress');
   });
 
   test('"s" and "Set status…" open the palette at its step, and Escape closes it', async ({ lif, app, page }) => {
@@ -411,7 +412,7 @@ test.describe('desk: keys and menu', () => {
     await expect(palette(page)).toHaveCount(0);
     await expect(title(page, 'Alpha')).toBeFocused();
     await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
-    await expect(page.getByRole('menuitem')).toHaveText([/^Open/, /^Edit/, /^Set status…/, /^Complete/, /^Scrap/, /^Move to parent…/, /^Copy/, /^Delete/]);
+    await expect(page.getByRole('menuitem')).toHaveText([/^Open/, /^Edit/, /^Show in Roadmap/, /^Set status…/, /^Complete/, /^Scrap/, /^Move to parent…/, /^Copy/, /^Delete/]);
     await expect(entry(page, 'Set status…').locator('svg')).toHaveClass(/lucide-arrow-right-left/);
     await entry(page, 'Set status…').click();
     await palette(page).getByRole('option', { name: 'in-progress' }).click();
@@ -461,9 +462,9 @@ test.describe('desk: keys and menu', () => {
     await lif.create('Bravo', { status: 'completed' });
     await app.goto('/items?view=board');
     await change(page, 'Bravo');
-    const all = page.getByRole('button', { name: 'Archive all 1 completed cards' });
+    const all = await columnEntry(page, 'completed', 'Archive all 1');
     await expect(all).toBeDisabled();
-    await expect(all).toHaveAttribute('title', 'Save or cancel the changes of the form first.');
+    await expect(all).toHaveAccessibleDescription('Save or cancel the changes of the form first.');
   });
 
   test('while the server is away a move is refused with the reason', async ({ lif, app, page }) => {
@@ -471,19 +472,19 @@ test.describe('desk: keys and menu', () => {
     await lif.create('Bravo', { status: 'completed' });
     await app.goto('/items?view=board');
     await expect(title(page, 'Alpha')).toBeVisible();
+    // The menu of a column loads on its first use: once here, before the server is away.
+    await columnHead(page, 'completed').click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await page.keyboard.press('Escape');
     await lif.stopServer();
     await expect(page.getByRole('button', { name: 'New item' })).toBeDisabled({ timeout: 15_000 });
     await title(page, 'Alpha').focus();
     await page.keyboard.press('Shift+ArrowRight');
     await expect(banner(page)).toContainText('“Alpha”: Nothing was changed. The list may be out of date. Changes are paused.');
-    // Off, but still under the pointer, with its reason, and a tab stop.
-    const all = page.getByRole('button', { name: 'Archive all 1 completed cards' });
+    // Off, with its reason under it.
+    const all = await columnEntry(page, 'completed', 'Archive all 1');
     await expect(all).toBeDisabled();
-    await expect(all).toHaveAttribute('title', 'The list may be out of date. Changes are paused.');
-    const at = (await all.boundingBox())!;
-    expect(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.title, [at.x + at.width / 2, at.y + at.height / 2] as const)).toBe('The list may be out of date. Changes are paused.');
-    await all.focus();
-    await expect(all).toBeFocused();
+    await expect(all).toHaveAccessibleDescription('The list may be out of date. Changes are paused.');
     await lif.startServer();
   });
 });
@@ -537,12 +538,12 @@ test.describe('touch on the desk board', () => {
     const grip = (await cardOf(page, 'Alpha').locator('[data-grip]').boundingBox())!;
     expect(grip.width).toBeGreaterThanOrEqual(44);
     expect(grip.height).toBeGreaterThanOrEqual(44);
-    // The first column is in progress, left of the card.
-    const target = (await cell(page, 'in-progress').boundingBox())!;
+    // The first column is draft, left of the card.
+    const target = (await cell(page, 'draft').boundingBox())!;
     await swipe(cdp, { x: grip.x + 14, y: grip.y + 30 }, { x: target.x + 60, y: grip.y + 30 });
-    await expect(hand(page)).toContainText('Set status to in-progress');
+    await expect(hand(page)).toContainText('Set status to draft');
     await touch(cdp, 'touchEnd');
-    await expect.poll(() => statusOf(lif, id)).toBe('in-progress');
+    await expect.poll(() => statusOf(lif, id)).toBe('draft');
     // The grip takes no focus: the drop gives it to the card.
     await expect(title(page, 'Alpha')).toBeFocused();
   });
@@ -566,7 +567,8 @@ test.describe('archive', () => {
   /** The button of the completed column; a phone shows that status first. */
   const openCompleted = async (page: Page, phone: boolean, count: number) => {
     if (phone) await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: `completed ${count}` }).click();
-    return page.getByRole('button', { name: `Archive all ${count} completed cards` });
+    if (phone) return page.getByRole('button', { name: `Archive all ${count} completed cards` });
+    return columnEntry(page, 'completed', `Archive all ${count}`);
   };
 
   test('a finished card leaves by its menu without a question, and Undo brings it back', async ({ lif, app, page }, testInfo) => {
@@ -608,8 +610,13 @@ test.describe('archive', () => {
     await app.goto('/items?view=board');
     // Another card than the first is the current one.
     await title(page, 'Bravo').focus();
-    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
-    await all.focus();
+    await columnHead(page, 'completed').focus();
+    // Enter opens the menu on "Show all in the list", the entry below is "Archive all".
+    await page.keyboard.press('Enter');
+    const all = page.getByRole('menuitem', { name: 'Archive all 2' });
+    await expect(page.getByRole('menuitem', { name: 'Show all in the list' })).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await expect(all).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Archived 2 items.')).toBeVisible();
     await expect(title(page, 'Alpha')).toBeFocused();
@@ -624,7 +631,7 @@ test.describe('archive', () => {
     await lif.create('Poster two', { parent: second, status: 'completed' });
     await lif.create('Ticket', { parent: first, status: 'completed' });
     await app.goto(`/items?view=board&group=epic&lane=${first}&q=poster`);
-    await page.getByRole('button', { name: 'Archive all 1 completed cards' }).click();
+    await (await columnEntry(page, 'completed', 'Archive all 1')).click();
     await expect(said(page, 'Archived “Poster one”.')).toBeVisible();
     expect(archived(lif)).toBe(1);
   });
@@ -641,14 +648,13 @@ test.describe('archive', () => {
       await route.continue();
     });
     await app.goto('/items?view=board');
-    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
-    await all.click();
+    await (await columnEntry(page, 'completed', 'Archive all 2')).click();
     await page.getByRole('button', { name: 'Actions for Alpha', exact: true }).click();
     await entry(page, 'Complete').click();
     load();
     await expect(page.getByRole('dialog', { name: /Complete/ })).toBeVisible();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-    await expect(all).toBeEnabled();
+    await expect(await columnEntry(page, 'completed', 'Archive all 2')).toBeEnabled();
     expect(archived(lif)).toBe(0);
   });
 
@@ -658,14 +664,14 @@ test.describe('archive', () => {
     await lif.waitCount(2);
     await page.route(/\/item-action-flow-[^/]*\.js$/, (route) => route.abort());
     await app.goto('/items?view=board');
-    const all = page.getByRole('button', { name: 'Archive all 2 completed cards' });
-    await all.click();
+    await (await columnEntry(page, 'completed', 'Archive all 2')).click();
     await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await expect(all).toBeEnabled();
-    await all.click();
-    // Two frames: a button that stays busy is drawn so by then, and the look below cannot pass before it.
+    const again = await columnEntry(page, 'completed', 'Archive all 2');
+    await expect(again).toBeEnabled();
+    await again.click();
+    // Two frames: a column that stays busy is drawn so by then, and the look below cannot pass before it.
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-    await expect(all).toBeEnabled();
+    await expect(await columnEntry(page, 'completed', 'Archive all 2')).toBeEnabled();
     expect(archived(lif)).toBe(0);
   });
 
@@ -681,13 +687,14 @@ test.describe('archive', () => {
       await route.continue();
     });
     await app.goto('/items?view=board');
-    await page.getByRole('button', { name: 'Archive all 2 completed cards' }).click();
+    await (await columnEntry(page, 'completed', 'Archive all 2')).click();
     await expect.poll(() => writes.length).toBe(1);
-    await page.getByRole('button', { name: 'Archive all 1 scrapped cards' }).click();
+    await (await columnEntry(page, 'scrapped', 'Archive all 1')).click();
     await expect.poll(() => writes.length).toBe(2);
     writes[0]!();
     await expect(said(page, 'Archived 2 items.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Archiving…' })).toBeVisible();
+    await expect(await columnEntry(page, 'scrapped', 'Archiving…')).toBeDisabled();
+    await page.keyboard.press('Escape');
     writes[1]!();
     await expect.poll(() => archived(lif)).toBe(3);
   });

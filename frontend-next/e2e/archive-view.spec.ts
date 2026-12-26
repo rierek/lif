@@ -151,6 +151,21 @@ test.describe('archive view', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 
+  test('"Open archive" takes the message and its Undo along', async ({ lif, app, page }) => {
+    const id = await lif.create('Poster draft', { status: 'completed' });
+    await app.goto(`/items?item=${id}`);
+    await app.items.drawerMenu().click();
+    await app.items.menuEntry('Archive').click();
+    const messages = page.locator('#messages');
+    await messages.getByRole('button', { name: 'Open archive' }).click();
+    await expect(page).toHaveURL(/\/archive/);
+    await expect(titles(page)).toHaveText(['Poster draft']);
+    await expect(messages.getByRole('button', { name: 'Open archive' })).toHaveCount(0);
+    await messages.getByRole('button', { name: 'Undo' }).click();
+    await expect(messages).toContainText('Restored');
+    await expect(titles(page)).toHaveCount(0);
+  });
+
   test('"Open archive" marks and focuses the row of the item just archived, also far down the list', async ({ lif, app, page }) => {
     // Forty items changed later than the one archived here: its row is far below the fold.
     const newer = lif.writeItems(40);
@@ -196,7 +211,7 @@ test.describe('archive view', () => {
 
     await type(page, 'Rent the string lights');
     await expect(palette(page).getByText('No item outside the archive matches “Rent the string lights”.')).toBeVisible();
-    await expect(palette(page).getByRole('option')).toHaveText(['Search the archive for “Rent the string lights”', /^New item “Rent the string lights”/]);
+    await expect(palette(page).getByRole('option')).toHaveText(['Search the archive for “Rent the string lights”', /^New item “Rent the string lights”/, 'Search in: title, description…']);
     await expect(lead(page)).toHaveAttribute('data-highlighted');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/archive/);
@@ -207,7 +222,7 @@ test.describe('archive view', () => {
     await expect(app.items.domRow('Book the market square')).toBeVisible();
     await type(page, 'zzqx');
     await expect(palette(page).getByText('Nothing matches “zzqx”.')).toBeVisible();
-    await expect(palette(page).getByRole('option')).toHaveText([/^New item “zzqx”/, 'Search the archive for “zzqx”']);
+    await expect(palette(page).getByRole('option')).toHaveText([/^New item “zzqx”/, 'Search the archive for “zzqx”', 'Search in: title, description…']);
   });
 
   test('an exact archived ID, in any letter case, leads the palette and opens the item, also when a live title names it', async ({ lif, app, page }) => {
@@ -230,7 +245,8 @@ test.describe('archive view', () => {
   test('until the server has named the archived item of the ID, no live hit can be opened', async ({ lif, app, page }) => {
     const gone = await lif.create('Poster draft', { status: 'completed' });
     await archive(lif, gone);
-    await lif.create(`Follow up ${gone}`);
+    // More hits than the palette shows: "Show all" stands among them.
+    for (let n = 1; n <= 9; n++) await lif.create(`Follow up ${n} ${gone}`);
     let release = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route(
@@ -242,11 +258,26 @@ test.describe('archive view', () => {
     );
     await app.goto('/items');
     await type(page, gone);
-    const hit = palette(page).getByRole('option', { name: /^Follow up/ });
+    const hit = palette(page).getByRole('option', { name: /^Follow up/ }).first();
+    const searchIn = palette(page).getByRole('option', { name: /^Search in:/ });
+    const showAll = palette(page).getByRole('option', { name: 'Show all 9 in the list' });
     await expect(hit).toHaveAttribute('aria-disabled', 'true');
+    await expect(searchIn).toHaveAttribute('aria-disabled', 'true');
+    await expect(showAll).toHaveAttribute('aria-disabled', 'true');
     release();
     await expect(lead(page)).toHaveText(/^Poster draft/);
     await expect(hit).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(searchIn).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(showAll).not.toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('the archived item of the ID as the only hit still offers where to search', async ({ lif, app, page }) => {
+    const gone = await lif.create('Poster draft', { status: 'completed' });
+    await archive(lif, gone);
+    await app.goto('/items');
+    await type(page, gone);
+    await expect(lead(page)).toHaveText(/^Poster draft/);
+    await expect(palette(page).getByRole('option', { name: /^Search in:/ })).toBeVisible();
   });
 
   test('the palette keeps the drawer of the Archive view: a hit opens there, and Edit opens its form there', async ({ lif, app, page }) => {

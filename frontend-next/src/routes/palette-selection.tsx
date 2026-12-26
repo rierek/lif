@@ -91,7 +91,7 @@ export function usePaletteSelection({ selection, text, step, setStep, close, kee
   const actions: Entry[] = (['status', 'type', 'priority', 'parent', 'tags'] as const).map((next) => {
     const entry = interaction(`item.${next}`);
     // Off and found by its name, it holds the active place: Enter must not run a lesser match in its stead.
-    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, off, hold: !!off, onRun: () => setStep(next) };
+    return { id: `item.${next}`, name: entry.label, other: entry.other, icon: <Icon glyph={FIELD_GLYPH[next]} />, keyHint: entry.keys?.[0], off, hold: !!off, onRun: () => setStep(next) };
   });
 
   // Only the finished rows go into the archive.

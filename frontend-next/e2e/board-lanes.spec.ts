@@ -2,9 +2,9 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { test, expect } from './app';
-import { ItemToolbarPage } from './pages';
+import { closeColumns, ItemToolbarPage, openColumns } from './pages';
 
-// The lanes of the Board against the real server: "Group by", the lane heads and their folds and keys, "Lanes" and the address.
+// The lanes of the Board against the real server: "Group by", the lane heads and their folds and keys, the picked lanes and the address.
 
 const board = (page: Page) => page.getByRole('region', { name: 'Board' });
 const head = (page: Page, lane: string) => board(page).getByRole('button', { name: new RegExp(`^${lane}, \\d+ cards?$`) });
@@ -28,7 +28,7 @@ test.beforeEach(async ({ lif }, testInfo) => {
 
 test('every card stands in one lane; open ones lead, finished ones end, and only the lane with work under way is open', async ({ page, app }) => {
   await app.goto('/items?view=board');
-  await page.getByRole('button', { name: 'View settings' }).click();
+  await page.getByRole('button', { name: 'Group: None' }).click();
   await page.getByRole('menuitemradio', { name: 'Epic' }).click();
   await page.keyboard.press('Escape');
   expect(view(page).get('group')).toBe('epic');
@@ -78,13 +78,28 @@ test('the keys on a lane head fold, unfold and walk; Escape on a search opens wh
   await expect(head(page, 'Summer fair')).toHaveAttribute('aria-expanded', 'true');
 });
 
+test('criterion 6: "Group: …" offers each type that can hold items, milestones included, and groups by one', async ({ page, lif, app }) => {
+  const release = await lif.create('demo-release', { type: 'milestone' });
+  await lif.create('demo-poster', { parent: release });
+  await app.goto('/items?view=board');
+  await page.getByRole('button', { name: 'Group: None' }).click();
+  await expect(page.getByRole('menuitemradio')).toHaveText(['None', 'Milestone', 'Epic', 'Feature', 'Priority', 'Type']);
+  await page.getByRole('menuitemradio', { name: 'Milestone' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Group: Milestone' })).toBeVisible();
+  await expect(laneNames(page)).toHaveText([/^demo-release/, /^No milestone/]);
+  await head(page, 'demo-release').click();
+  await expect(board(page).getByRole('list', { name: /in “demo-release”/ })).toContainText('demo-poster');
+  expect(view(page).get('group')).toBe('milestone');
+});
+
 test('picked lanes show alone, stand in the address with group and columns, and Clear all leaves them', async ({ page, app }) => {
   await app.goto('/items?view=board&group=epic');
-  await page.getByRole('button', { name: 'Lanes: 4 of 4' }).click();
+  await page.getByRole('button', { name: 'Group: Epic', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Winter market (1)' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Summer fair (2)' }).click();
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('button', { name: 'Lanes: 2 of 4' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Group: Epic, 2 of 4' })).toBeVisible();
   await expect(laneNames(page)).toHaveText([/^Summer fair/, /^Winter market/]);
   expect(view(page).getAll('lane')).toHaveLength(2);
   await expect(page.locator('[data-slot="result"]')).toHaveText('3 cards');
@@ -92,13 +107,13 @@ test('picked lanes show alone, stand in the address with group and columns, and 
   // A link with search, group, lanes and a hidden column shows all of them.
   await page.goto(`${page.url()}&q=a&f.type=task&hidecol=scrapped`);
   await expect(new ItemToolbarPage(page).search()).toHaveValue('a');
-  await expect(page.getByTestId('board-head')).toHaveText([/^in-progress/, /^todo/, /^draft/, /^completed/]);
-  await expect(page.getByRole('button', { name: /^Lanes: 2 of / })).toBeVisible();
+  await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
+  await expect(page.getByRole('button', { name: /^Group: Epic, 2 of / })).toBeVisible();
   await new ItemToolbarPage(page).clearAll().click();
   await expect.poll(() => view(page).get('q')).toBeNull();
   expect([view(page).get('group'), view(page).getAll('lane').length, view(page).getAll('hidecol')]).toEqual(['epic', 2, ['scrapped']]);
   // Another group drops the picked lanes.
-  await page.getByRole('button', { name: 'View settings' }).click();
+  await page.getByRole('button', { name: /^Group: / }).click();
   await page.getByRole('menuitemradio', { name: 'Priority' }).click();
   await page.keyboard.press('Escape');
   await expect(laneNames(page)).toHaveText([/high/, /normal/]);
@@ -140,27 +155,29 @@ test('a saved view of the board opens as saved, and "Changed" appears only after
   await app.goto('/items');
   await page.getByRole('navigation', { name: 'Views' }).getByRole('link', { name: 'By epic' }).click();
   await expect(laneNames(page)).toHaveText([/^Summer fair/]);
-  await expect(page.getByTestId('board-head')).toHaveText([/^in-progress/, /^todo/, /^draft/, /^completed/]);
-  const changed = page.getByRole('main').getByText('Changed', { exact: true });
+  await expect(page.getByTestId('board-head')).toHaveText([/^draft/, /^todo/, /^in-progress/, /^completed/]);
+  const changed = page.locator('main h1').getByText('Changed', { exact: true });
   await expect(changed).toHaveCount(0);
-  await page.getByRole('button', { name: 'View settings' }).click();
+  await openColumns(page);
   await page.getByRole('menuitemcheckbox', { name: 'draft' }).click();
-  await page.keyboard.press('Escape');
+  await closeColumns(page);
   await expect(changed).toBeVisible();
 });
 
 test('a picked lane stays picked without a card in a shown column, opens, and a held arrow folds once', async ({ page, app }) => {
   await app.goto('/items?view=board&group=priority&lane=high&hidecol=todo');
   await expect(page.getByText(/in hidden columns or lanes\.$/)).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Lanes: 1 of / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Group: Priority, 1 of / })).toBeVisible();
 
   await app.goto('/items?view=board&group=epic');
   await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'false');
-  await page.getByRole('button', { name: /^Lanes: / }).click();
+  await page.getByRole('button', { name: /^Group: / }).click();
   await page.getByRole('menuitemcheckbox', { name: /^Winter market/ }).click();
   await page.keyboard.press('Escape');
   await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'true');
   await expect(board(page).getByRole('list', { name: /in “Winter market”/ })).toHaveCount(1);
+  // The closed menu gives the focus back to its button: the head takes it after that.
+  await expect(page.getByRole('button', { name: /^Group: / })).toBeFocused();
 
   // The second keydown of a key held down is a repeat: it folds and unfolds nothing.
   await head(page, 'Winter market').focus();
@@ -170,6 +187,16 @@ test('a picked lane stays picked without a card in a shown column, opens, and a 
   await page.keyboard.down('ArrowLeft');
   await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'true');
   await page.keyboard.up('ArrowLeft');
+});
+
+test('a focused card that another program moves into a folded lane hands the focus to the head of that lane', async ({ page, lif, app }) => {
+  const banner = await lif.create('Paint the banner', { parent: fair });
+  const winter = (await lif.graphql<{ items: { id: string; title: string }[] }>('{ items { id title } }')).items.find((item) => item.title === 'Winter market')!.id;
+  await app.goto('/items?view=board&group=epic');
+  await card(page, 'Paint the banner').focus();
+  lif.run(['update', banner, '--parent', winter]);
+  await expect(head(page, 'Winter market')).toBeFocused();
+  await expect(head(page, 'Winter market')).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('a live change never opens a lane a person folded', async ({ page, lif, app }) => {
@@ -224,7 +251,7 @@ test('the left column hint takes its click, though a lane head lies behind it', 
   await expect(card(page, 'Book the hall')).toBeVisible();
   const before = await open.count();
   await page.locator('[data-board]').evaluate((el) => el.scrollTo(el.scrollWidth, 0));
-  const hint = board(page).getByRole('button', { name: /^(in-progress \d|\d+ more columns)/ });
+  const hint = board(page).getByRole('button', { name: /^(draft \d|\d+ more columns)/ });
   await expect(hint).toBeVisible();
   const behind = await hint.evaluate((el) => {
     const { left, top, width, height } = el.getBoundingClientRect();
@@ -247,10 +274,10 @@ test('beside an open drawer at 1024 a lane head keeps its title', async ({ page,
 test('phone: a grouped board shows one section per lane of the picked status', async ({ page, app }) => {
   await app.goto('/items?view=board&group=epic');
   await expect(page.getByRole('heading', { name: /^Summer fair/ })).toBeVisible();
-  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^completed/ }).click();
+  await page.getByRole('group', { name: 'Status' }).getByRole('button', { name: /^completed \d/ }).click();
   await expect(page.getByRole('heading', { name: /^Old fair/ })).toBeVisible();
   await expect(page.getByRole('list', { name: 'completed in “Old fair”, 5 cards' }).getByRole('listitem')).toHaveCount(3);
-  await expect(page.getByRole('button', { name: 'Lanes: 4 of 4' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Group: Epic', exact: true })).toBeVisible();
 });
 
 test.describe('lane heads in columns', () => {

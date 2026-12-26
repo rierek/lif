@@ -296,11 +296,12 @@ test.describe('ways to start a new item', () => {
     await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
     await page.setViewportSize({ width: 1110, height: 800 });
     await app.goto(`/items?f.type=bug&item=${id}`);
-    await expect(page.getByRole('button', { name: 'Save view' })).toBeVisible();
+    const menu = page.locator('main h1 button');
+    await expect(menu).toBeVisible();
     await expect(newItem(app, page)).toBeInViewport({ ratio: 1 });
     const button = (await newItem(app, page).boundingBox())!;
-    const save = (await page.getByRole('button', { name: 'Save view' }).boundingBox())!;
-    expect(save.x + save.width <= button.x || save.y >= button.y + button.height).toBe(true);
+    const title = (await menu.boundingBox())!;
+    expect(title.x + title.width <= button.x || title.y >= button.y + button.height).toBe(true);
   });
 
   test('n opens the form and c opens it with the open item as parent; neither acts in a text field', async ({ page, lif, app }) => {
@@ -448,19 +449,6 @@ test.describe('an empty store, short title lines and the row of a new item', () 
     await expect(app.items.drawerTitle('One row')).toBeVisible();
     await expect(button).toHaveText('');
     await expect(button).toHaveAttribute('title', 'New item (n)');
-  });
-
-  test('the actions of a changed view take the whole second row of a short title line, under "New item"', async ({ page, lif, app, viewport }) => {
-    test.skip(viewport!.width < SIZES.tablet.width, 'the line of a phone has its own order');
-    await page.setViewportSize({ width: 1110, height: 800 });
-    const id = await lif.create('A bug', { type: 'bug' });
-    await app.goto(`/items?saved=ready&ready=1&f.type=bug&item=${id}`);
-    const at = async (name: string) => (await page.getByRole('button', { name, exact: true }).boundingBox())!;
-    await expect(page.getByRole('button', { name: 'Discard' })).toBeVisible();
-    const [add, save, discard] = [await at('New item'), await at('Save'), await at('Discard')];
-    expect(save.y).toBeGreaterThanOrEqual(add.y + add.height);
-    expect(discard.y).toBe(save.y);
-    expect(discard.x + discard.width).toBeCloseTo(add.x + add.width, 0);
   });
 
   test('after a create the new row is whole in view beside its drawer', async ({ page, lif, app, viewport }) => {

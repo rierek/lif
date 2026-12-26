@@ -263,14 +263,23 @@ test('Sign out removes the copies of another tab too', async ({ server, lif, bro
   const copies = () => phone.evaluate(() => Object.keys(sessionStorage).filter((key) => key.startsWith('lif.form:')));
   await phone.evaluate(() => dispatchEvent(new PageTransitionEvent('pagehide')));
   expect(await copies()).toHaveLength(1);
+  // No page that tab loads from here on may show the typed text, not even for a moment.
+  let shown = false;
+  phone.on('console', (message) => void (shown ||= message.text() === 'typed text shown'));
+  await phone.addInitScript(() =>
+    setInterval(() => {
+      const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input, textarea'), (field) => field.value);
+      if ([...fields, document.body?.textContent ?? ''].some((text) => text.includes('private'))) console.log('typed text shown');
+    }, 20)
+  );
   const other = await phone.context().newPage();
   await other.goto(`${server.app}/devices`);
-  await other.getByRole('button', { name: 'Sign out' }).click();
-  await other.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
-  await expect(signInPage(other)).toBeVisible();
-  // The first tab is signed out with it and leaves, keeping nothing.
+  await signOutHere(server, other);
+  // The first tab is signed out with it and leaves. It may get to the sign-in page before the mark of the sign-out stands: its
+  // copy then stays in storage until the next load there, which removes it unread.
   await expect(signInPage(phone)).toBeVisible();
-  expect(await copies()).toEqual([]);
+  await nothingLeft(server, phone, app, id);
+  expect(shown).toBe(false);
 });
 
 /** A form with typed text in one tab, and the Devices page in another of the same browser. */
@@ -317,6 +326,99 @@ test('Sign out with a slow answer leaves another tab nothing', async ({ server, 
   await signOutHere(server, other);
   await expect(signInPage(phone)).toBeVisible();
   await nothingLeft(server, phone, app, id);
+});
+
+/** The server handles "Sign out" and the page gets no answer. */
+const loseSignOutAnswer = (page: Page) =>
+  page.route(
+    /\/signout$/,
+    async (route) => {
+      await route.fetch({ maxRedirects: 0 });
+      await route.abort('connectionreset');
+    },
+    { times: 1 }
+  );
+
+async function pressSignOut(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Sign out' }).click();
+}
+
+test('a sign-out whose answer is lost takes the text of the other tabs', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  await other.goto(`${server.app}/devices`);
+  await loseSignOutAnswer(other);
+  await pressSignOut(other);
+  await expect(signInPage(other)).toBeVisible();
+  await expect(signInPage(phone)).toBeVisible();
+  await nothingLeft(server, phone, app, id);
+});
+
+test('"Try again" after a lost answer, which a signed-out device gets a 401 for, is no refusal', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  await other.goto(`${server.app}/devices`);
+  // The page cannot learn what it is before the button is pressed again: its own check gets no answer.
+  const check = (url: URL) => url.href === `${server.app}/`;
+  await other.route(check, (route) => route.abort('connectionreset'));
+  await loseSignOutAnswer(other);
+  await pressSignOut(other);
+  const stays = other.getByRole('alert').filter({ hasText: 'This device is still signed in.' });
+  const answered = other.waitForResponse(/\/signout$/);
+  await stays.getByRole('button', { name: 'Try again' }).click();
+  expect((await answered).status()).toBe(401);
+  await other.unroute(check);
+  await expect(signInPage(other)).toBeVisible({ timeout: 15_000 });
+  await expect(signInPage(phone)).toBeVisible();
+  await nothingLeft(server, phone, app, id);
+});
+
+test('a sign-out that never arrived takes no text once the server has said that the device is signed in', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed later');
+  const phone = await server.phone(browser, '/devices');
+  const app = new App(phone, server.app);
+  await phone.route(/\/signout$/, (route) => route.abort('connectionreset'));
+  const checked = phone.waitForResponse(`${server.app}/`);
+  await pressSignOut(phone);
+  expect((await checked).status()).toBe(200);
+  // The same page goes on: to the item through the app, not by a load.
+  await phone.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Items' }).click();
+  await app.items.row('Typed later').click();
+  await app.edit.pencil().click();
+  await app.edit.title().fill('Typed later, and kept');
+  const { devices } = await (await server.call('GET', '/api/devices')).json();
+  await server.call('DELETE', `/api/devices/${devices[0].id}`);
+  await expect(signInPage(phone)).toBeVisible();
+  const { code } = await (await server.call('POST', '/api/pairing-code')).json();
+  await signIn(phone, code);
+  await expect(phone).toHaveURL(`${server.app}/items?item=${id}`);
+  await expect(app.edit.title()).toHaveValue('Typed later, and kept');
+});
+
+test('after "Sign out" elsewhere the page is blank also where its reload does not come', async ({ server, lif, browser }) => {
+  const id = await lif.create('Typed in a tab');
+  const { phone, app, other } = await twoTabs(server, browser, id);
+  await expect(app.edit.title()).toBeVisible();
+  // An answer without content leaves the document in place, as a stopped reload does. Locators wait for such a navigation, so the
+  // page tells of itself.
+  await phone.route(
+    (url) => url.pathname === '/items',
+    (route) => route.fulfill({ status: 204 })
+  );
+  await phone.evaluate(() => setInterval(() => getComputedStyle(document.documentElement).display === 'none' && console.log('blank'), 100));
+  const blank = phone.waitForEvent('console', { predicate: (message) => message.text() === 'blank', timeout: 10_000 });
+  await other.goto(`${server.app}/devices`);
+  await signOutHere(server, other);
+  await blank;
+});
+
+test('the flag of the sign-in page leaves the address also with an "=", and nothing else of it changes', async ({ server, page }) => {
+  await page.goto(`${server.app}/items?token=${TOKEN}`);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  await page.goto(`${server.app}/items?q=a%20b&text-kept=`);
+  await expect(page.getByTestId('connection')).toHaveAttribute('data-state', 'live');
+  expect(page.url()).toBe(`${server.app}/items?q=a%20b`);
 });
 
 test('Sign out reaches a tab that slept meanwhile', async ({ server, lif, browser }) => {
@@ -369,6 +471,12 @@ test.describe('signed out', () => {
     await expect(phone.getByText('Half typed')).toHaveCount(0);
     expect(asked).toEqual([]);
     await expect(phone.getByText(KEPT_LINE)).toBeVisible();
+    await expect(phone.getByLabel('Pairing code')).toBeFocused();
+    // A wrong code keeps the line.
+    await phone.getByLabel('Pairing code').fill('1234 5678');
+    await phone.getByRole('button', { name: 'Sign in' }).click();
+    await expect(phone.getByRole('alert')).toBeVisible();
+    await expect(phone.getByText(KEPT_LINE)).toBeVisible();
     const { code } = await (await server.call('POST', '/api/pairing-code')).json();
     await signIn(phone, code);
     await expect(phone).toHaveURL(`${server.app}/items?item=${id}`);
@@ -420,7 +528,8 @@ test.describe('signed out', () => {
 
   test('a typed name of a saved view stays', async ({ server, page }) => {
     await page.goto(`${server.app}/items?sort=title&token=${TOKEN}`);
-    await page.getByRole('button', { name: 'Save view' }).click();
+    await page.locator('main h1 button').click();
+    await page.getByRole('menuitem', { name: 'Save as new view…' }).click();
     const name = page.getByRole('textbox', { name: 'Name of the new view' });
     await name.fill('Half a name');
     // The computer's own sign-in ends.

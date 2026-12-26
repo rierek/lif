@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from '@tanstack/react-router';
-import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, CornerLeftUp, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowUpDown, Check, CircleCheckBig, CircleDashed, CircleX, Copy, CornerLeftUp, Flag, Focus, Pencil, Shapes, SignalHigh, Tag, Tags, Trash2, Waves, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { CommandPaletteRow, CommandPaletteStep } from '@/components/command-palette/command-palette';
 import { tagOptions } from '@/components/find/facet-state';
@@ -13,8 +13,8 @@ import { Text } from '@/components/ui/text';
 import type { ItemFilter } from '@/graphql/writes/generated';
 import { useArchivedTarget } from '@/lib/use-archived-target';
 import { WRITES_OFF } from '@/lib/connection';
-import { requestEdit } from '@/lib/edit-request';
 import { heldBack, holdUntilListed } from '@/lib/held-back';
+import { openEdit } from '@/lib/item-keys';
 import { allowed, ARCHIVED_REASON, interaction, noParentReason, type ActionTarget, type InteractionId, type ItemFacts } from '@/lib/interactions';
 import type { ItemPatch, Row } from '@/lib/live-store';
 import { addNotice } from '@/lib/notices';
@@ -24,7 +24,8 @@ import { placeOff, PLACES } from '@/lib/move-actions';
 import { orderConfig, siblingGroup, siblingPlaces } from '@/lib/order';
 import { matches, shortTitle } from '@/lib/palette';
 import { undoWrite, writeItem } from '@/lib/palette-write';
-import { scopableIds } from '@/lib/scope';
+import { roadmapOff, scopableIds } from '@/lib/scope';
+import { showInRoadmap } from '@/lib/show-in-roadmap';
 import { showWaves } from '@/lib/show-waves';
 import { itemWriter } from '@/lib/use-item-write';
 import { searchKey, useItemSearch } from '@/lib/use-item-search';
@@ -161,12 +162,16 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
       say({
         message,
         // Held until the list shows the item where it was: only then can a card of the Board take the focus again.
-        undo: finding && !finding.undone ? undefined : () =>
+        undo: finding && !finding.undone ? undefined : () => {
+          // As for a move of the page (`lib/item-commands.ts`): a form opened meanwhile would send its text along.
+          const held = heldBack(id);
+          if (held) return say({ message: `Nothing was undone. ${held}` });
           void holdUntilListed(id, undo).then((result) => {
             say({ message: result });
             onMoved?.(id);
             finding?.undone?.();
-          })
+          });
+        }
       });
     });
 
@@ -192,7 +197,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   };
   const row = (action: InteractionId, glyph: LucideIcon, onRun: () => void, more?: Partial<Entry>): Entry => {
     const entry = interaction(action);
-    return { id: action, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, onRun, ...more };
+    return { id: action, name: entry.label, other: entry.other, icon: <Icon glyph={glyph} />, keyHint: entry.keys?.[0], onRun, ...more };
   };
   const refused = (action: InteractionId, detail?: string): Partial<Entry> => {
     const rule = allowed(action, facts);
@@ -244,12 +249,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   };
   const scope = () =>
     leave(() => navigate({ to: '/items', search: (prev) => ({ ...viewToSearch({ ...searchToView(onItems ? search : {}, phone), scope: id }, phone, onItems ? prev : {}), item: onPage ? search.item : undefined }) }), focusMain);
-  const edit = () => {
-    requestEdit(id);
-    // With the form of this item open, the focus goes back into it.
-    if (onPage && search.item?.at(-1) === id) return leave(() => {}, () => document.querySelector<HTMLElement>('[data-swipe-direction] form input')?.focus());
-    leave(() => (onPage ? undefined : navigate({ to: '/items' })));
-  };
+  const edit = () => leave(() => openEdit(router, id));
+  const inRoadmap = () => leave(() => showInRoadmap(router, id, (status) => workflow.status(status).archive));
 
   /** The two ways into a finished status: each asks in a dialog of its own. */
   const closing: Entry[] = item
@@ -284,6 +285,8 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         return writes(row(action, ArrowUpDown, () => leave(() => ask({ kind: 'place', id, position })), off ? { off } : undefined));
       }).concat(writes(row('item.unparent', CornerLeftUp, () => leave(() => ask({ kind: 'unparent', id })), item.parentId ? undefined : { off: 'It has no parent.' })))
     : [];
+  // Like the places, found by typing: the menu of the item has it.
+  const toRoadmap: Entry[] = item ? [row('item.in-roadmap', Flag, inRoadmap, { off: roadmapOff(id, all, workflow) })] : [];
   /** What an archived item offers: it reads, and it comes back. */
   const readOnly: Entry[] = kept
     ? [
@@ -299,7 +302,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
   else if (!subject) line = outside.line;
 
   // Without a target the group is one line; its actions are still found by name, off with the reason.
-  const listed: InteractionId[] = ['item.scope', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.first', 'item.up', 'item.down', 'item.last', 'item.unparent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
+  const listed: InteractionId[] = ['item.scope', 'item.in-roadmap', 'go.waves', 'item.status', 'item.type', 'item.priority', 'item.parent', 'item.first', 'item.up', 'item.down', 'item.last', 'item.unparent', 'item.tags', 'item.edit', 'item.complete', 'item.scrap', 'item.copy', 'copy.id', 'item.archive', 'item.unarchive', 'item.delete'];
   const typedReason = target.kind === 'none' ? noItem(true) : line;
   // Off and found by its name, an action holds the active place: Enter must not run a lesser match in its stead.
   const held = (entry: Entry): Entry => (entry.off ? { ...entry, hold: true } : entry);
@@ -313,7 +316,7 @@ export function usePaletteItem({ target, open, text, setText, step, setStep, foc
         ? []
         : (['status', 'type', 'priority'] as const).flatMap((field) => valuesOf(field).map((value) => valueRow(field, value, `${interaction(`item.${field}`).label}: ${value}`)));
     // The writes an archived item has no use for are still found by name, off with the reason.
-    const rows = kept ? [...readOnly, ...listed.filter((action) => !readOnly.some((entry) => entry.id === action) && action !== 'item.archive').map((action) => off(action, ARCHIVED_REASON))] : [...actions, ...places];
+    const rows = kept ? [...readOnly, ...listed.filter((action) => !readOnly.some((entry) => entry.id === action) && action !== 'item.archive').map((action) => off(action, ARCHIVED_REASON))] : [...actions, ...toRoadmap, ...places];
     return [...rows.map(held), ...values, ...(query.length < 2 ? [] : copyRows([id], close))];
   };
 

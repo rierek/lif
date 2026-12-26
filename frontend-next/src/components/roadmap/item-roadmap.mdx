@@ -26,16 +26,22 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   ItemRoadmap["ItemRoadmap (Organism)"]:::self
+  Button["Button (Atom)"]
+  Button -->|"appearance=link"| ItemRoadmap
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> ItemRoadmap
   GridRow["GridRow (Molecule)"]
-  GridRow -->|"tone=faint"| ItemRoadmap
+  GridRow -->|"tone=faint, wrap=true"| ItemRoadmap
   GroupLabel["GroupLabel (Molecule)"]
   GroupLabel --> ItemRoadmap
   Icon["Icon (Atom)"]
   Icon --> ItemRoadmap
   ItemRow["ItemRow (Organism)"]
-  ItemRow --> ItemRoadmap
+  ItemRow -->|"quietMenu=true"| ItemRoadmap
+  Stack["Stack (Layout)"]
+  Stack -->|"direction=row, align=center"| ItemRoadmap
   Text["Text (Atom)"]
-  Text -->|"variant=description, variant=code"| ItemRoadmap
+  Text -->|"variant=description"| ItemRoadmap
   TreeGrid["TreeGrid (Molecule)"]
   TreeGrid -->|"label=Roadmap"| ItemRoadmap
   RoadmapView["RoadmapView (Page)"]
@@ -50,15 +56,36 @@ flowchart LR
 - A Blocked column after Status (beans-hzp3): the roadmap shows which work is blocked, as the Items table does; group rows leave it empty.
 - Wave 7, catalogue 115, after the lab draft (owner lesson 4): type icon at the row start, status with its name, progress as bar, percentage and done of all; a top row heads each section, section lines show what an open row holds.
 - No status or type names: the line type is the smallest `rank`, a work-holding type any rank above the leaf rank, done work the first `archive` status, a later one dropped; a type with `roadmap: false` stays out with its subtree.
-- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle, the arrows and h/l fold.
+- Every item row opens its detail, a line and an epic too (beans-7883, "every row opens the preview"); the lab folded a container on Enter. The toggle and the arrows (with their twins j/l) fold.
 - The lab's bug group became a leaf set: the childless children of a leaf-rank type other than the default type fold into one row per type ("Bugs · 3 (2 open)").
 - Not ported: the row motion (height and fade), the search highlight, the two-line phone row and the "Colour type icons" setting (beans-o65s).
+- The row under an open element without rows says the true reason and offers the way on, never a command (beans-216b): "All 53 items are in the archive." with "Show them" and "New child", "No items here" with "New child", nothing before the core's numbers are there.
+- A row "Show in Roadmap" asked for stands a quarter below the top, has the focus, the current wash and, for every way of input, the focus ring until the next key or press.
+- Status and Blocked are glyph heads below 56rem: wider than that, the title column is at least 200 px.
+- Narrower, columns give way so that a title two levels deep keeps 160 px, also beside a drawer and on a phone: the progress bar and its percentage below 56rem, the ID below 45rem, the "all done" mark below 38rem, the count below 28rem, Blocked below 23rem, where a blocked row carries the mark before its title as the List does beside the drawer. Below 24rem the levels also stand closer. The status glyph and the row menu always stay: beside a drawer at 820 px the title keeps 135 px, on a phone a task three levels down keeps 135 px at 390 and 110 px at 360.
+- A narrow head of a sorted Blocked column keeps its icon beside the arrow and the number.
+- When another program deletes the row that has the focus, the nearest row above it takes the focus and the tab stop.
+- An element whose only children are of a type the Roadmap hides says "The Roadmap does not show the type of its items.".
 
 ### Information
 
 Rows of items, of groups, runs and leaf sets, and notes.
 
 ## Variants
+
+### HeadMenus
+
+#### Purpose
+
+The column heads as menus.
+
+#### Preview
+
+<Canvas of={Stories.varHeadMenus} />
+
+#### Decisions & Information
+
+Title, Id, Status and Blocked sort; Status and Blocked filter as the Filter button does; Progress only hides. No move: the tree column leads.
 
 ### Leaf sets
 
@@ -78,7 +105,7 @@ Many childless items of a leaf type other than the default fold into one leaf se
 
 #### Purpose
 
-Progress off in the View settings (beans-w8ea): no bar, percentage or done-of-all column, in the header or in a row.
+Progress off in the view button (beans-w8ea): no bar, percentage or done-of-all column, in the header or in a row.
 
 #### Preview
 
@@ -104,11 +131,39 @@ The progress columns before the first answer: empty cells, nothing moves later.
 
 None.
 
+### EmptyElements
+
+#### Purpose
+
+Open elements without rows: the reason and the ways out.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyElements} />
+
+#### Decisions & Information
+
+"New child" is missing on a finished element and on a type that holds nothing; `Enter` on the row presses the first button.
+
+### EmptyElementsOffline
+
+#### Purpose
+
+The same rows while nothing can be written.
+
+#### Preview
+
+<Canvas of={Stories.stateEmptyElementsOffline} />
+
+#### Decisions & Information
+
+"New child" is off with the reason; "Show them" reads and stays on.
+
 ## Accessibility
 
-A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; j k h l g G, the arrows, Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
+A `treegrid` whose rows carry `aria-level`, `aria-setsize`, `aria-posinset` and, for a container, `aria-expanded`. One row is the tab stop; the arrows (and their twins i k j l), Home, End and the page keys move and fold, Enter opens an item (a line too) or folds a group, Escape clears the search or closes the item, `?` opens the help.
 
-The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again.
+The twins of the arrows move the cursor and fold: k moves down, i up, j folds the open row, l unfolds it again.
 
 <Canvas of={Stories.interactionKeys} />
 
@@ -117,6 +172,8 @@ The grid is one tab stop: the toggles and the other rows are not, so Tab leaves 
 <Canvas of={Stories.interactionTabStop} />
 
 Enter opens every item, a line as well as a leaf; on a group (here a leaf set) it folds.
+
+With `menu`, every item row has its ⋯ button (on hover, focus or the open row, always on touch); a right click, `Shift+F10` and the menu key open it too. The button of the cursor row is the next tab stop.
 
 <Canvas of={Stories.interactionOpen} />
 

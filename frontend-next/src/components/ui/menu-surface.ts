@@ -6,9 +6,12 @@
 /** The panel: tone, border, shadow, padding and the body text size. The caller adds the size and the scroll. */
 export const MENU_SURFACE = 'rounded-md border border-border bg-shell p-1 text-sm text-text shadow-sm outline-none';
 
-/** One row: an item of a menu (Base UI sets `data-highlighted`) or a button of a popover. Icon, label, count and chevron sit in one line. */
+/**
+ * One row: an item of a menu (Base UI sets `data-highlighted`) or a button of a popover. Icon, label, count and chevron sit in one
+ * line; a label that wraps keeps room to the next row, a row of one line keeps the control height.
+ */
 export const MENU_ROW =
-  'flex min-h-(--control-height) w-full cursor-default items-center gap-2 rounded-sm px-2 text-left text-sm text-text outline-none select-none hover:bg-brand-soft focus-visible:bg-brand-soft data-highlighted:bg-brand-soft data-disabled:text-text-faint';
+  'flex min-h-(--control-height) w-full cursor-default items-center gap-2 rounded-sm px-2 py-1 text-left text-sm text-text outline-none select-none hover:bg-brand-soft focus-visible:bg-brand-soft data-highlighted:bg-brand-soft data-disabled:text-text-faint';
 
 /** The count or active marker at the end of a row. */
 export const MENU_MARKER = 'text-xs font-semibold text-brand tabular-nums';
@@ -26,3 +29,9 @@ export const MENU_FOOTER = 'mt-0.5 flex border-t border-border pt-0.5';
 
 /** A key as it is printed in a menu or a hint; no touch screen shows one. */
 export const MENU_KEY = 'min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted pointer-coarse:hidden';
+
+/**
+ * The backdrop of a menu on touch: it lies above a drawer (the one of Base UI does not), so a tap outside the menu only closes it
+ * and does not reach the row under the finger. A mouse keeps the one of Base UI, with its hole for the trigger.
+ */
+export const MENU_TOUCH_BACKDROP = 'fixed inset-0 z-50 hidden pointer-coarse:block';

@@ -224,7 +224,10 @@ async function reparent(item: Row, parent: string | null): Promise<Said> {
   if (!('version' in written)) return { message: written.again ? `Nothing was changed. ${quoted(item.title)} changed on disk. Try again.` : written.message };
   return {
     message: parent === null ? movedOut(item.title, await titleOf(item.parentId!), item.parentId!) : `Moved ${quoted(item.title)} to ${quoted(await titleOf(parent))}.`,
-    undo: async () => ({ message: await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) })
+    undo: async () => {
+      const held = heldBack(item.id);
+      return { message: held ? `Nothing was undone. ${held}` : await holdUntilListed(item.id, () => undoWrite(itemWriter, written, liveStore.getSnapshot().rows.get(item.id))) };
+    }
   };
 }
 

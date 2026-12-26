@@ -32,6 +32,8 @@ flowchart LR
   Chip -->|"label=In, removeLabel=Clear scope"| ItemToolbar
   ReadyToggle["ReadyToggle (Molecule)"]
   ReadyToggle --> ItemToolbar
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]
+  SearchPlacesMenu --> ItemToolbar
   Stack["Stack (Layout)"]
   Stack --> ItemToolbar
   Items["Items (Page)"]
@@ -47,15 +49,16 @@ flowchart LR
 - It composes the lif copy of `DataViewToolbar`, which has only the compact form: the `compact` prop and the boxed form of the FEK copy are deleted here (beans-9q37 proposes the flag upstream).
 - Filter values are checkboxes (owner, 2026-12-19; plan sec. 20.8): checked shows, unchecked is the field's exclude list, so a value that appears later shows. An old link with include values reads as "only these checked"; the next change writes excludes (the URL codec is unchanged). The popover and the chip are FEK code, forked in `data-view-toolbar`; the fork is recorded in beans-z5ss.
 - The Sort button names the order of the list (beans-td3t), so a person knows how the rows are ordered without opening the menu. It follows the FEK `data-view-toolbar` API of `f2c1764`: the optional `defaultOrder` phrase and the labels `sortOrder`, `sortOrderSet`, `sortDefault` and `sortNote`; the toolbar sets `sortDefault` to "default order", with `relevance` (a search without a sort key) to "relevance" and `sortNote` to "Best match first.". The `README.md` FEK section lists it.
-- The order Search, Filter, Sort, Ready, `views`, `settings`, `help` is set here, in the slots, not by each page; thin dividers cut the groups (Search, Filter and Sort; Ready; the view switch; the cog and Help), and a phone drops them. The Columns menu is gone: the table's columns are a group in the "View settings" cog (`ViewSettingsMenu`).
-- While the server has not answered for 300 ms (`pending`), the count says "Searching…": the old or unfiltered numbers would read like a result (beans-ti09). A quicker answer shows nothing; once shown, the word stays 500 ms at least. `FoundNothing` stays away from the first moment of the wait.
+- The order Search, Filter, Sort, Ready, `views`, `help` is set here, in the slots, not by each page; thin dividers cut the groups (Search, Filter and Sort; Ready; the view button; Help), and a phone drops them. There is no gear and no Columns menu of its own: the columns are in the view button (`ViewMenu`).
 - One reset: Clear all clears the search, filters, Ready and the scope too; FoundNothing offers the same reset under the same name, "Clear all" (beans-apgc). The filter chips and the scope chip share one style (`Chip`); Ready is the one quick switch of the bar.
-- Look A (owner pick 2026-12-20, beans-c7fv): every control is a borderless icon button; Ready shows its glyph and the word and takes the brand tint and a ring when on (`ReadyToggle`); the view switch is one labelled dropdown button (`ViewSwitcher`). On a phone the words give way to glyphs, the result line moves below the bar next to the chips and Clear all, and the bar stays in one row.
+- Look A (owner pick 2026-12-20, beans-c7fv): every control is a borderless icon button; Ready shows its glyph and the word and takes the brand tint and a ring when on (`ReadyToggle`); the view button is one labelled dropdown button (`ViewMenu`). On a phone the words give way to glyphs, the result line moves below the bar next to the chips and Clear all, and the bar stays in one row.
 - Blocked and Blocking are fields of the Filter menu with the values Yes and No (`Ban`, `Construction`); their chips name the shown value ("Blocked: Yes"). The scope is a field too: picking an item limits the view to its descendants, and the scope chip stands below the bar with the filter chips. Old links with `blocked=1` or `blocking=1` still read as those fields set to Yes.
 
 ### Information
 
 Plain, filtered (chips below the bar, a pressed switch), searching, a search error (an Alert under the bar).
+
+The open search field ends with SearchPlacesMenu (beans-6j62): where the search looks. The empty field names another choice than the usual one ("Search titles…").
 
 ## Variants
 
@@ -63,11 +66,95 @@ Plain, filtered (chips below the bar, a pressed switch), searching, a search err
 
 #### Purpose
 
-`varRoadmap`: the Roadmap bar, the view switch between Ready and the cog.
+`varRoadmap`: the Roadmap bar, the view button between Ready and Help.
 
 #### Preview
 
 <Canvas of={Stories.varRoadmap} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchUsual
+
+#### Purpose
+
+A search in title and ID and in the description, the usual places.
+
+#### Preview
+
+<Canvas of={Stories.varSearchUsual} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchTitle
+
+#### Purpose
+
+Title and ID alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchTitle} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchDescription
+
+#### Purpose
+
+The description alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchDescription} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchFields
+
+#### Purpose
+
+Tags and extra fields alone.
+
+#### Preview
+
+<Canvas of={Stories.varSearchFields} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchEverywhere
+
+#### Purpose
+
+All three places.
+
+#### Preview
+
+<Canvas of={Stories.varSearchEverywhere} />
+
+#### Decisions & Information
+
+None recorded.
+
+### SearchPhone
+
+#### Purpose
+
+At 390 px the open field takes the whole row.
+
+#### Preview
+
+<Canvas of={Stories.varSearchPhone} />
 
 #### Decisions & Information
 

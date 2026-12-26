@@ -649,6 +649,27 @@ func TestSignInPageEscapesAndSetsItsHeaders(t *testing.T) {
 	}
 }
 
+// The app asks with a fixed word in the query for the line about the kept text;
+// it stays over a refused code, and nothing else brings it.
+func TestSignInPageTellsOfKeptText(t *testing.T) {
+	p := startTokenServer(t)
+	b := newBrowser(p.url(""))
+	const line = "Unsaved text in this tab comes back after you sign in."
+	for _, tt := range []struct {
+		name string
+		a    answer
+		want bool
+	}{
+		{"asked for", b.send(t, "GET", "/items?q=a&text-kept", nil), true},
+		{"over a refused code", b.send(t, "POST", "/signin", url.Values{"code": {"1"}, "next": {"/items?q=a&text-kept"}}), true},
+		{"not asked for", b.send(t, "GET", "/items?q=text-kept", nil), false},
+	} {
+		if !tt.a.isSignInPage() || strings.Contains(tt.a.body, line) != tt.want {
+			t.Errorf("%s: line shown = %v, want %v:\n%s", tt.name, !tt.want, tt.want, tt.a.body)
+		}
+	}
+}
+
 func TestDeviceName(t *testing.T) {
 	const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
 	for _, tt := range [][3]string{

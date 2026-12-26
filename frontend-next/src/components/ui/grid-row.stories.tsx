@@ -103,6 +103,16 @@ export const varSection: Story = {
 /** The row open beside the list: the current wash. */
 export const stateCurrent: Story = { args: { current: true } };
 
+/** The row a way led to ("Show in Roadmap"): the focus ring beside the current wash, also when a pointer brought you there. */
+export const stateFound: Story = {
+  args: { current: true, found: true },
+  play: async ({ canvasElement }) => {
+    const row = within(canvasElement).getByRole('row');
+    await expect(getComputedStyle(row).outlineStyle).toBe('solid');
+    await expect(getComputedStyle(row).outlineWidth).toBe('2px');
+  }
+};
+
 /** A done row recedes by colour (`tone`: `dim`; `muted` for a group, `faint` for the way to a match or a note). */
 export const stateDim: Story = { args: { tone: 'dim' } };
 

@@ -1,0 +1,114 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-menu.stories';
+
+<Meta of={Stories} />
+
+# ViewMenu
+
+## Purpose
+
+The button of the shown view, "Board ⌄": one menu with the views, the columns of the view and its options. It took the place of the view switch and of the "View settings" gear.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewMenu["ViewMenu (Molecule)"]:::self
+  Button["Button (Atom)"]
+  Button --> ViewMenu
+  Icon["Icon (Atom)"]
+  Icon -->|"size=small"| ViewMenu
+  ViewMenuPopup["ViewMenuPopup (Molecule)"]
+  ViewMenuPopup --> ViewMenu
+  Items["Items (Page)"]
+  ViewMenu -->|"count=true"| Items
+  ViewMenuPopup["ViewMenuPopup (Molecule)"]
+  ViewMenu --> ViewMenuPopup
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+The menu loads on the first focus, hover or press of the button. A pick of a view closes it; checks and "Reset columns" keep it open. "Columns 5 of 7" is a submenu where there is a view choice, else it is the menu. The last shown column cannot be unchecked; a column the Status filter takes out is unchecked and says so.
+
+## Variants
+
+### Roadmap
+
+#### Purpose
+
+The Roadmap has options and no columns; "Expand all" and "Collapse all" fold the tree.
+
+#### Preview
+
+<Canvas of={Stories.varRoadmap} />
+
+#### Decisions & Information
+
+An entry that acts on the view at once (`actions`) closes the menu and gives the focus to the cursor row of the view, not back to the button (beans-216b).
+
+### Archive
+
+#### Purpose
+
+A page with one view.
+
+#### Preview
+
+<Canvas of={Stories.varArchive} />
+
+#### Decisions & Information
+
+The button reads "Columns" and opens the checks directly.
+
+### Hidden
+
+#### Purpose
+
+"5 of 7 columns" while a person has hidden a column.
+
+#### Preview
+
+<Canvas of={Stories.varHidden} />
+
+#### Decisions & Information
+
+Not on a phone: there "Columns 5 of 7" in the view menu says it.
+
+## States
+
+### Off
+
+#### Purpose
+
+Checks that cannot change.
+
+#### Preview
+
+<Canvas of={Stories.stateOff} />
+
+#### Decisions & Information
+
+Each says why under its name.
+
+## Accessibility
+
+The button is named for the shown view ("View: Board"). The views are radio items, the columns and options checkbox items. A pick of a view closes the menu.
+
+<Canvas of={Stories.interactionPickView} />
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

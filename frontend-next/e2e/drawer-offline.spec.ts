@@ -48,12 +48,42 @@ test.describe('the drawer while the server is away', () => {
     await expect(retry).toBeFocused();
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
-      expect(await page.evaluate(() => document.getElementById('root')!.contains(document.activeElement))).toBe(false);
+      // Messages and notices stay in reach, they stand over the sheet: a part that failed with the server says so there.
+      expect(await page.evaluate(() => document.getElementById('root')!.contains(document.activeElement) && !document.activeElement!.closest('#messages, #notices'))).toBe(false);
     }
     await retry.focus();
     await page.keyboard.press('Escape');
     await expect(lost(page)).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.activeElement?.closest('tr')?.textContent)).toContain('Offline Alpha');
+    await lif.startServer();
+  });
+
+  test('as a sheet it leaves the search box above it in use, and the messages stand over it', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await lif.create('Offline Gamma', { status: 'todo' });
+    await cut(page);
+    await app.goto('/items');
+    // A message that stays: one with Undo.
+    await expect(app.items.row('Offline Gamma')).toBeVisible();
+    await app.items.row('Offline Gamma').focus();
+    await page.keyboard.press('Control+k');
+    await page.getByRole('option', { name: /^Set status/ }).click();
+    await page.getByRole('option', { name: /^draft/ }).click();
+    const undo = page.locator('#messages').getByRole('button', { name: 'Undo' });
+    await expect(undo).toBeVisible();
+    await lif.stopServer();
+    await app.items.row('Offline Alpha').click();
+    await expect(lost(page)).toBeVisible();
+    // Nothing covers it: a press would reach it.
+    await undo.click({ trial: true });
+    const search = page.locator('[data-over-sheet]');
+    const box = (await search.boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    const palette = page.getByRole('dialog', { name: 'Find an item or action' });
+    await expect(palette).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toHaveCount(0);
+    await expect(lost(page)).toBeVisible();
     await lif.startServer();
   });
 

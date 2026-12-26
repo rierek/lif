@@ -69,7 +69,7 @@ test.describe('command palette: one item', () => {
     const acts = palette(page);
     await expect(acts).toHaveAccessibleDescription(new RegExp(info.project.name === 'phone' ? 'Acts on.*todo.*Alpha' : `Acts on.*todo.*Alpha.*${id}`));
     await expect(group(page).getByRole('option')).toHaveText([
-      /^Show only the items below this one/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edit$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
+      /^Show only the items below this one/, /^Show waves/, /^Set status/, /^Set type/, /^Set priority/, /^Move to parent/, /^Edit tags/, /^Edite$/, /^Complete/, /^Scrap/, /^Copyy$/, /^Copy ID/, /^Archive/, /^Delete/
     ]);
     await expect(option(page, /^Show only the items below this one/)).toHaveAccessibleDescription('This item has no children.');
     await escape(page);
@@ -299,22 +299,28 @@ test.describe('command palette: one item, after the fact', () => {
     await expect(palette(page)).toHaveAccessibleDescription(/Alpha/);
   });
 
-  test('Undo does not send what the form holds unsaved', async ({ page, lif, app }) => {
-    const id = await lif.create('Alpha', { status: 'todo' });
-    await app.goto('/items');
-    await openOnRow(page, 'Alpha');
-    await option(page, /^Set status/).click();
-    await pick(page, /^draft/);
-    await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
-    await openOnRow(page, 'Alpha');
-    await pick(page, /^Edit$/);
-    await app.edit.title().fill('Alpha typed');
-    // The editor of the description has an Undo of its own.
-    await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
-    await expect(toast(page, 'Nothing was changed. Save or cancel the changes of the form first.')).toBeVisible();
-    await expect(app.edit.title()).toHaveValue('Alpha typed');
-    expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
-  });
+  // The text of the description is the form's own, which the write alone would not notice.
+  for (const box of ['Title', 'Description']) {
+    test(`Undo does not go past a typed ${box.toLowerCase()} the form holds unsaved`, async ({ page, lif, app }) => {
+      const id = await lif.create('Alpha', { status: 'todo' });
+      await app.goto('/items');
+      await openOnRow(page, 'Alpha');
+      await option(page, /^Set status/).click();
+      await pick(page, /^draft/);
+      await expect(toast(page, 'Set status of “Alpha” to draft.')).toBeVisible();
+      await openOnRow(page, 'Alpha');
+      await pick(page, /^Edit$/);
+      const typed = app.edit.form().getByRole('textbox', { name: box });
+      await typed.fill('Alpha typed');
+      // The editor of the description has an Undo of its own.
+      await page.locator('#messages').getByRole('button', { name: 'Undo' }).click();
+      await expect(toast(page, 'Nothing was undone. Save or cancel the changes of the form first.')).toBeVisible();
+      // The title is the value of an input, the description the text of an editor.
+      if (box === 'Title') await expect(typed).toHaveValue('Alpha typed');
+      else await expect(typed).toContainText('Alpha typed');
+      expect(await read(lif, id)).toEqual({ title: 'Alpha', status: 'draft' });
+    });
+  }
 
   test('a write that lands late leaves a palette opened since alone', async ({ page, lif, app }) => {
     await lif.create('Alpha', { status: 'todo' });

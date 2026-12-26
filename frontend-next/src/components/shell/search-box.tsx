@@ -2,6 +2,7 @@ import { Search } from 'lucide-react';
 import { useRef, type KeyboardEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { interactionLabel } from '@/lib/interaction-core';
+import { useSingleKeys } from '@/lib/single-keys';
 
 export type SearchBoxProps = {
   /**
@@ -19,6 +20,7 @@ export type SearchBoxProps = {
  */
 export function SearchBox({ onFind, onPreload }: SearchBoxProps) {
   const before = useRef<Element>(undefined);
+  const singleKeys = useSingleKeys();
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key.length !== 1 || event.key === ' ' || event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
@@ -28,7 +30,7 @@ export function SearchBox({ onFind, onPreload }: SearchBoxProps) {
     <Button
       appearance="outline"
       icon={Search}
-      aria-keyshortcuts="Control+K Meta+K :"
+      aria-keyshortcuts={singleKeys ? 'Control+K Meta+K :' : 'Control+K Meta+K'}
       // On a phone it takes the room between the word mark and the connection state.
       className="min-w-0 shrink justify-start max-md:flex-1 md:w-80"
       // A press on it passes a modal side sheet lying over the page (`SideSheet`).

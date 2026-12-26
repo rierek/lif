@@ -1,0 +1,54 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './group-menu-popup.stories';
+
+<Meta of={Stories} />
+
+# GroupMenuPopup
+
+## Purpose
+
+The menu of GroupMenu. It is a module of its own, so it loads on the first use of the button.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  GroupMenuPopup["GroupMenuPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu --> GroupMenuPopup
+  GroupMenu["GroupMenu (Molecule)"]
+  GroupMenuPopup --> GroupMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+See GroupMenu.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A menu named by its button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

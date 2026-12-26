@@ -141,4 +141,8 @@ func TestDeleteThatCannotRemoveALinkIsAPartialWrite(t *testing.T) {
 	if !errors.As(err, &partial) {
 		t.Errorf("error = %v, want a PartialWriteError", err)
 	}
+	// The link stayed in its file, so a restore has nothing to report as lost.
+	if _, lost, err := c.Restore("yyyy-1"); err != nil || len(lost) != 0 {
+		t.Errorf("restore: lost %+v, %v", lost, err)
+	}
 }

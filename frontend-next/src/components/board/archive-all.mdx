@@ -7,7 +7,7 @@ import * as Stories from './archive-all.stories';
 
 ## Purpose
 
-The button of a finished column of the Board that takes all its cards to the archive, in the grid and in the phone list.
+The button under the cards of a finished column of the Board that takes all of them to the archive. Only the phone list has it: on the desk "Archive all" is an entry of the column menu (ColumnMenu).
 
 ## Preview
 
@@ -28,8 +28,6 @@ flowchart LR
   Button -->|"appearance=outline, size=small"| ArchiveAll
   Text["Text (Atom)"]
   Text -->|"variant=meta"| ArchiveAll
-  BoardGrid["BoardGrid (Molecule)"]
-  ArchiveAll --> BoardGrid
   BoardList["BoardList (Molecule)"]
   ArchiveAll -->|"say=true"| BoardList
   classDef self stroke-width:3px

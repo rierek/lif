@@ -26,7 +26,7 @@ type Story = StoryObj<typeof meta>;
 /** An item the server judges blocked: the glyph in the danger colour. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    await expect(await within(canvasElement).findByRole('img', { name: 'Blocked' })).toBeInTheDocument();
+    await expect(await within(canvasElement).findByRole('img', { name: 'Blocked by “Expand the drawer to the full width of the page”' })).toBeInTheDocument();
   }
 };
 

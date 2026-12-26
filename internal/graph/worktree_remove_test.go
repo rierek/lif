@@ -17,6 +17,14 @@ import (
 func linkedWorktree(t *testing.T) (r *Resolver, core *itemcore.Core, b *item.Item, wt *worktree.Worktree, git func(...string)) {
 	t.Helper()
 	r, core = setupTestResolver(t)
+	// git answers with resolved paths; a temporary folder may be reached over a link (macOS).
+	resolved := func(dir string) string {
+		dir, err := filepath.EvalSymlinks(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return dir
+	}
 	repo := t.TempDir()
 	git = func(args ...string) {
 		t.Helper()
@@ -27,7 +35,7 @@ func linkedWorktree(t *testing.T) (r *Resolver, core *itemcore.Core, b *item.Ite
 	}
 	git("init", "-q", "-b", "main")
 	git("commit", "-q", "--allow-empty", "-m", "init")
-	r.WorktreeMgr = worktree.NewManager(repo, t.TempDir(), "main", "")
+	r.WorktreeMgr = worktree.NewManager(repo, resolved(t.TempDir()), "main", "")
 	wt, err := r.WorktreeMgr.Create("locked")
 	if err != nil {
 		t.Fatal(err)

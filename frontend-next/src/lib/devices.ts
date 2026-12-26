@@ -51,5 +51,10 @@ export const cancelCode = () => call<void>('api/pairing-code', { method: 'DELETE
 export async function signOut(): Promise<void> {
   const answer = await fetch(apiUrl('signout'), { method: 'POST', redirect: 'manual' });
   // The server answers 303 to the app, which the request is not to follow.
-  if (answer.type !== 'opaqueredirect' && !answer.ok) throw new Error(`lif-serve: ${answer.status}`);
+  if (answer.type === 'opaqueredirect' || answer.ok) return;
+  // Neither says no: above 500 a proxy lost the server's answer, and 401 is a device that is signed out, perhaps by the request before.
+  throw answer.status > 500 || answer.status === 401 ? new Error(`lif-serve: ${answer.status}`) : new SignOutRefused(`lif-serve: ${answer.status}`);
 }
+
+/** The server said no to "Sign out": the device is still signed in. */
+export class SignOutRefused extends Error {}

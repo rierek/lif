@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { ItemToolbarPage } from './pages';
 
-const row = (page: Page, title: string | RegExp) => page.getByRole('row', { name: title });
+// By the title cell: the blocked mark of another row names its blocker.
+const row = (page: Page, title: string | RegExp) => page.getByRole('row').filter({ has: page.getByTestId('title').filter({ hasText: title }) });
 const count = (page: Page) => find(page).count();
 
 const find = (page: Page) => new ItemToolbarPage(page);

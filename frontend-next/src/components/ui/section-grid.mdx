@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   SectionGrid["SectionGrid (Layout)"]:::self
+  HelpDialog["HelpDialog (Organism)"]
+  SectionGrid -->|"twoFrom=dialog"| HelpDialog
   StartView["StartView (Page)"]
   SectionGrid --> StartView
   classDef self stroke-width:3px
@@ -36,6 +38,20 @@ flowchart LR
 - It measures its own width (a container query), so a docked drawer brings the sections into one column without code (beans-rxww).
 
 ## Variants
+
+### DialogWidth
+
+#### Purpose
+
+`twoFrom="dialog"`: two columns from 40rem of its own width, so the help dialog shows its sections side by side.
+
+#### Preview
+
+<Canvas of={Stories.varDialogWidth} />
+
+#### Decisions & Information
+
+None.
 
 ### Narrow
 

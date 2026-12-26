@@ -6,6 +6,7 @@ import { Section } from '@/components/ui/section';
 import { Stack } from '@/components/ui/stack';
 import { Text } from '@/components/ui/text';
 import { startRowKey } from '@/lib/use-return-focus';
+import { useRetryFocus } from '@/lib/use-retry-focus';
 
 type StartSectionProps = {
   /** The name of the section, its heading. */
@@ -46,8 +47,11 @@ export function StartSection({ title, total, keys = [], loading = false, loading
     onHold?.(inside.current.pointer || inside.current.focus);
   };
   const tabStop = (cursor !== undefined && keys.includes(cursor) ? cursor : keys[0]) ?? '';
+  const root = useRef<HTMLDivElement>(null);
+  const again = useRetryFocus(onRetry, !!error, loading, () => root.current?.querySelector<HTMLElement>('[role="row"][tabindex="0"]'));
   return (
     <div
+      ref={root}
       data-start-section=""
       onFocus={(event) => {
         const key = startRowKey(event.target.closest('[role="row"]'));
@@ -63,7 +67,11 @@ export function StartSection({ title, total, keys = [], loading = false, loading
         {error && (
           <Stack gap={2} align="start">
             <Alert>{error}</Alert>
-            {onRetry && <Button onClick={onRetry}>Try again</Button>}
+            {onRetry && (
+              <Button ref={again.button} appearance="outline" onClick={again.press}>
+                Try again
+              </Button>
+            )}
           </Stack>
         )}
         {loading ? (

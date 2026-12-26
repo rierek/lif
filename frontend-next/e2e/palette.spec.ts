@@ -175,7 +175,8 @@ test.describe('command palette', () => {
     await app.goto('/items?ready=1');
     await open(page);
     await field(page).pressSequentially('needle', { delay: 20 });
-    await expect(palette(page).getByRole('group', { name: 'Items' }).getByRole('option')).toHaveCount(9);
+    // Eight hits, "Show all" and "Search in".
+    await expect(palette(page).getByRole('group', { name: 'Items' }).getByRole('option')).toHaveCount(10);
     expect(asked).toEqual(['needle']);
     // Actions stand above the items.
     await field(page).fill('s');
@@ -384,4 +385,67 @@ test.describe('command palette: keys and focus', () => {
     await expect(field(page)).toHaveValue('ab');
     expect((await lif.graphql<{ item: { title: string } }>(`{ item(id: "${id}") { title } }`)).item.title).toBe('Alpha');
   });
+});
+
+test.describe('where the finder searches', () => {
+  const items = (page: Page) => palette(page).getByRole('group', { name: 'Items' });
+  const searchIn = (page: Page) => option(page, /^Search in:/);
+
+  test('the last row of the hits picks the places, Escape returns with the text, and the choice ends with the finder', async ({ page, lif, app }) => {
+    await lif.create('Phone holder');
+    await lif.create('Charger', { body: 'For the phone.' });
+    await lif.create('Cable', { tags: ['phone'] });
+    await app.goto('/items');
+    await open(page);
+    await field(page).fill('phone');
+    await expect(items(page).getByRole('option').last()).toHaveText('Search in: title, description…');
+    await expect(option(page, /Cable/)).toHaveCount(0);
+
+    await searchIn(page).click();
+    await expect(option(page, /Title and ID/)).toBeVisible();
+    await option(page, /Description/).click();
+    await expect(option(page, /Title and ID/)).toHaveAttribute('aria-disabled', 'true');
+    await option(page, /Tags and extra fields/).click();
+    await page.keyboard.press('Escape');
+
+    await expect(field(page)).toHaveValue('phone');
+    await expect(palette(page).getByRole('group', { name: 'Items · in title, fields' })).toBeVisible();
+    await expect(option(page, /Cable/)).toBeVisible();
+    await expect(option(page, /Phone holder/)).toBeVisible();
+    await expect(option(page, /Charger/)).toHaveCount(0);
+
+    await option(page, 'Search the archive for “phone”').click();
+    await expect(page).toHaveURL(/\/archive/);
+    expect(new URL(page.url()).searchParams.getAll('in')).toEqual(['title', 'meta']);
+
+    await open(page);
+    await field(page).fill('phone');
+    await expect(searchIn(page)).toHaveText('Search in: title, description…');
+    await expect(palette(page).getByRole('group', { name: /Items · in/ })).toHaveCount(0);
+  });
+
+  test('"Show all" takes the places along', async ({ page, lif, app }) => {
+    for (let n = 1; n <= 9; n++) await lif.create(`Lamp ${n}`);
+    await app.goto('/items');
+    await open(page);
+    await field(page).fill('lamp');
+    await searchIn(page).click();
+    await option(page, /Description/).click();
+    await page.keyboard.press('Escape');
+    await option(page, 'Show all 9 in the list').click();
+    await expect(page).toHaveURL(/[?&]q=lamp/);
+    expect(new URL(page.url()).searchParams.getAll('in')).toEqual(['title']);
+  });
+});
+
+test('Trash takes the focus when the palette opens it, also while its code is slow to arrive', async ({ page, lif, app }) => {
+  await lif.create('One', { status: 'todo' });
+  await page.route('**/assets/trash-*.js', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await app.goto('/items');
+  await box(page).click();
+  await option(page, 'Trash').click();
+  await expect(page.getByRole('heading', { name: 'Trash' })).toBeFocused();
 });

@@ -22,6 +22,8 @@ export interface Column<T> {
   headGlyph?: ReactNode
   /** Hidden in the initial view; see `initialView`. */
   hidden?: boolean
+  /** Never offered for hiding: its head menu has no "Hide column" (the title, without which a row has no name). */
+  keep?: boolean
   /** The cell content; without it the value is the text. */
   cell?: (row: T) => ReactNode
   /** The glyph of the column's row in a filter menu. */
@@ -56,6 +58,8 @@ export interface RowAction<T> {
   items?: readonly RowAction<T>[]
   /** A separator stands before the entry: a new group starts. */
   separated?: boolean
+  /** lif: the glyph of an entry whose ID names none (`lib/action-glyphs.ts`). */
+  glyph?: Glyph
 }
 
 /** One filter column with the counts its menu shows. */

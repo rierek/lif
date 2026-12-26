@@ -262,7 +262,7 @@ export function ItemContent({ id, nav, detail, childMenu }: ItemContentProps) {
               Created {row?.createdAt && <Timestamp value={row.createdAt} />} · Updated {row?.updatedAt && <Timestamp value={row.updatedAt} />}
               {row?.order && <> · Order <Text variant="code">{row.order}</Text></>}
             </Text>
-            <Text variant="code" tone="dim" data-testid="path">
+            <Text variant="code" tone="dim" breakAnywhere data-testid="path">
               {item.path}
             </Text>
           </Section>

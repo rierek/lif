@@ -81,43 +81,80 @@ export function focusList(id: string | null): HTMLElement | null {
   return target ?? null;
 }
 
+/** A sheet lies over the list: a modal one or an expanded one, which mark themselves. A docked one stands beside it. */
+export const covered = (): boolean => document.querySelector('[data-sheet-covers]:not([data-closed])') !== null;
+
+/** Whether the element is on screen or for screen readers: not in a part that is hidden while the next page loads. */
+const drawn = (element: Element) => element.getClientRects().length > 0;
+const firstDrawn = (selector: string) => Array.from(document.querySelectorAll<HTMLElement>(selector)).find(drawn);
+
 /**
  * The focus goes to the cursor row of the list or tree, or the current card, of the view that opened, once it is there; after half
  * a second to what stands in its place: an empty list, the search field, else the page title. Returns how to give up, for a view
- * that is left before that.
+ * that is left before that. Only the last decision counts: `asked` is the turn of `endFocusMain` taken at the key press, where the
+ * call comes later (`M`, `L` and `/` in a row).
  */
-export function focusMain(): () => void {
+export function focusMain(asked = endFocusMain()): () => void {
   let left = false;
   const later = (run: () => void) =>
     requestAnimationFrame(() => {
-      if (!left) run();
+      if (!left && asked === turn) run();
     });
-  // A narrower list drops rows a moment after the navigation: if the focused one goes, the next cursor row takes over.
-  const stay = (row: HTMLElement, tries: number, frames = 10) =>
+  // A narrower list drops rows a moment after the navigation, and the view left behind stands until the next one has loaded: if the
+  // focused row goes, the next cursor row takes over. Watched for two seconds, while the person leaves the focus where it was put.
+  // `held`: where the focus was after the row was asked to take it. A row of the view left behind may refuse it, and the focus then
+  // stays where it was, on the body or in a docked sheet.
+  const stay = (row: HTMLElement, held: Element | null, tries: number, frames = 120) =>
     later(() => {
-      if (!row.isConnected) return seek(tries - 1);
-      if (frames > 0) stay(row, tries, frames - 1);
+      const at = document.activeElement;
+      if (at !== held && at !== document.body) return;
+      if (!row.isConnected || !drawn(row)) return seek(tries - 1);
+      if (frames > 0) stay(row, held, tries, frames - 1);
     });
+  // A view whose code or data is still on its way (`LoadingNote`) is no reason to give up: those frames do not count, for ten seconds
+  // at most. `waiting` is where the focus was when that wait began: a person who has moved it since keeps it.
+  let frames = 600;
+  let waiting: Element | null = null;
   const seek = (tries: number) =>
     later(() => {
       // While the palette is still there it keeps the focus to itself.
       if (dialogOpen(true) && tries > 0) return seek(tries - 1);
-      const row = document.querySelector<HTMLElement>('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
+      if (frames > 0 && document.querySelector('main [data-loading]')) {
+        frames--;
+        waiting ??= document.activeElement;
+        return seek(tries);
+      }
+      if (waiting && document.activeElement !== waiting && document.activeElement !== document.body) return;
+      const row = firstDrawn('main :is([role="grid"], [role="treegrid"]) :is(tr, [role="row"])[tabindex="0"], main [data-wave-card][tabindex="0"], main [data-board-target][tabindex="0"]');
       if (row) {
+        // Under a sheet the focus stays in it. The view that opened may dock it a few frames later.
+        if (covered()) return tries > 0 ? seek(tries - 1) : undefined;
         row.focus();
-        return stay(row, tries);
+        return stay(row, document.activeElement, tries);
       }
       if (tries > 0) return seek(tries - 1);
-      if (focusList(null)) return;
-      const title = document.querySelector<HTMLElement>('main h1');
-      if (title) title.tabIndex = -1;
-      title?.focus();
+      const title = firstDrawn('main h1');
+      // A page whose code is still on its way shows no title, and what was there before is hidden: it is waited for, on the same
+      // count of frames, while the focus lies nowhere.
+      if (!title && frames > 0 && document.activeElement === document.body) {
+        frames--;
+        return seek(tries);
+      }
+      if (focusList(null) || !title) return;
+      title.tabIndex = -1;
+      title.focus();
     });
   seek(30);
   return () => {
     left = true;
   };
 }
+
+/** How often someone decided where the focus goes: a watch of an earlier decision ends. */
+let turn = 0;
+
+/** The person has decided anew where the focus goes; the watches before end. Returns the turn of this decision. */
+export const endFocusMain = (): number => ++turn;
 
 /**
  * At the close of the side sheet the focus returns to the row of the item that was open (`openId` turns null), looked up by the ID

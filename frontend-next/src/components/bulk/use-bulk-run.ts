@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { endUndoMessage } from '@/components/ui/toast';
 import { ArchivedIdsDocument } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
@@ -27,7 +28,7 @@ export type Build = (rows: readonly Row[], created?: Created) => ItemChange[];
 export type Create = () => Promise<Created>;
 
 /** The sentence about a change that wrote `count` items. */
-export type Said = (count: number) => string | undefined;
+export type Said = (count: number, was: readonly Row[]) => string | undefined;
 
 /** What takes the last bulk change back: the changes that set the written rows to their state before, and the parent the change created. */
 interface Undoable {
@@ -103,6 +104,7 @@ export function useBulkRun(rows: readonly Row[]) {
       });
       const undo = inverseChanges(was, after);
       setUndoable(undo.length > 0 ? { changes: undo, created } : null);
+      if (undo.length > 0) endUndoMessage();
       return after;
     };
     try {
@@ -110,7 +112,7 @@ export function useBulkRun(rows: readonly Row[]) {
       keep(changes, wrote);
       remember(wrote);
       const archived = changes.find((change) => change.patch.archived === true)?.id;
-      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length), created, archived });
+      setOutcome({ kind: 'done', count: wrote.length, said: said?.(wrote.length, changes.map((change) => rowOf.get(change.id)!)), created, archived });
     } catch (error) {
       forget(error);
       if (error instanceof BatchError && error.written.length > 0) keep(changes, remember(error.written));

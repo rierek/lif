@@ -1,0 +1,46 @@
+import { Meta, Canvas } from '@storybook/addon-docs/blocks';
+import * as ItemMenuStories from '../../components/item/item-menu.stories';
+import * as ItemTableStories from '../../components/items-table/item-table.stories';
+
+<Meta title="Conventions/Act on an item" />
+
+# Act on an item
+
+## Purpose
+
+A person does the same things to an item in every view, by mouse, key or finger, without learning a menu per view.
+
+## Scope
+
+Every row or card with a ⋯ button: List, Archive, Start, Roadmap, Board cards and lane heads, the child rows of the drawer; the column heads of List, Board and Roadmap. The keys of an item are in the help dialog.
+
+## Behaviour
+
+1. There is one menu per row: the menu of its ⋯. A right click on the row or card opens it at the pointer, `Shift+F10` and the menu key open it at the button with the focus on the first entry. Opened that way it starts with a head line, the item in quotes, which is also its name.
+2. The entries, in order: Open (where a click on the row does not open), Edit, "Show only items in …", "Show in Roadmap" (not on Roadmap rows and archived items; off with the reason for a type the Roadmap hides), the fold entries (Roadmap rows with children), "Show waves", "Set status…", Complete, Scrap, "Move", "Move to parent…", "Copy", "New child", Archive or Unarchive, then Delete. An entry the item does not fit is left out; an entry that cannot act now says why under its name. "Set status…" is missing in the drawer head, which has the status control. The List has no "Move to parent…" for one item: `a` and the palette do it.
+3. With two or more rows checked, the menu of a checked row is the menu of all of them: how many, "Set status…", "Set type…", "Set priority…", "Move to parent…", "Edit tags…" and "Copy N selected". Each step opens the command palette for these rows. A row that is not checked keeps its own menu and the checks stay.
+4. The column heads take the same right click and keys and open their column menu.
+5. The browser's own menu stays on links, text fields, selected text, pictures, group heads, the view title, the description, saved views and the page background; everywhere with `Shift` held; and for a finger held on the screen. There is no long press of our own: on touch the ⋯ button, always shown with a 44 px target, opens the menu.
+6. `Esc`, a press outside or an entry closes the menu. The focus goes back to the ⋯ button, or to what the entry opened. On touch a tap outside only closes the menu.
+7. On the Roadmap "Show only items in …" keeps the view; the tree starts with the way to the element open, and the folds stay free. A search, a filter or Ready decide what is open and turn the fold entries off. "Expand all" and "Collapse all" stand in the menu "Roadmap ⌄"; after them the focus is on a visible row. "Show in Roadmap" is one step of the history: it opens the whole Roadmap at the item (search, filters, Ready, scope and saved view go, "Hide done" goes off where it would hide the item), unfolds the way and the item, and puts the row a quarter below the top with the focus.
+8. While a card is dragged no menu opens.
+
+## Exceptions
+
+- Firefox opens its own menu on `Shift` and a right click without asking the page.
+- Trash, Problems and Waves rows have no ⋯, so they keep the browser's menu.
+
+## Proof
+
+The spec `e2e/context-menu.spec.ts` checks every way in for each view, the checked rows, where the browser's menu stays, the Roadmap rows and folds, and the tap outside on touch (desktop and phone).
+
+<Canvas of={ItemMenuStories.varAtAPoint} />
+
+<Canvas of={ItemTableStories.varSelection} />
+
+## Components
+
+- `ItemMenu`: `Molecules/ItemMenu`
+- `ItemTable`: `Organisms/ItemTable`
+- `ColumnMenu`: `Molecules/ColumnMenu`
+- `ItemRoadmap`: `Organisms/ItemRoadmap`

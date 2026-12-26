@@ -18,7 +18,7 @@ func TestLoadFromDiskRetriesWhenFileVanishes(t *testing.T) {
 	}
 
 	renames := 0
-	beforeLoadItemHook = func(path string) {
+	beforeVisitHook = func(path string) {
 		if path == old && renames == 0 {
 			renames++
 			if err := os.Rename(old, renamed); err != nil {
@@ -26,7 +26,7 @@ func TestLoadFromDiskRetriesWhenFileVanishes(t *testing.T) {
 			}
 		}
 	}
-	t.Cleanup(func() { beforeLoadItemHook = nil })
+	t.Cleanup(func() { beforeVisitHook = nil })
 
 	core.mu.Lock()
 	err := core.loadFromDisk()

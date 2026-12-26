@@ -287,7 +287,7 @@ func (r *CoreResolver) checkReadable(id string, removed []itemcore.BlockingEdge,
 					list = own.BlockedBy
 				}
 				if !slices.Contains(list, other) {
-					return err
+					return itemcore.Invalid("%w", err)
 				}
 			}
 		}

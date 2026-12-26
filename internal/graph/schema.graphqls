@@ -266,7 +266,8 @@ type IntegrityFinding {
   via: [ID!]!
   """
   The file or directory concerned, relative to its store: unreadable-file,
-  file-id-mismatch, attachment-orphan. Else empty.
+  file-id-mismatch, attachment-orphan. On a finding on the configuration the
+  name of the config file. Else empty.
   """
   file: String!
   "unreadable-file: why the file cannot be read. Else empty."

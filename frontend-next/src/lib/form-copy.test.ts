@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reduce } from '@/components/item-editor/editor-host';
-import { markSignedOut, type NewCopy, readCopy, removeCopy, setProject, writeCopy } from '@/lib/form-copy';
+import { askSignOut, foundSignedOut, lostSignOut, markSignedOut, type NewCopy, readCopy, removeCopy, setProject, signOutLost, writeCopy } from '@/lib/form-copy';
 
 const copy: NewCopy = { patch: { title: 'demo-a' }, prefix: '', added: [], parent: undefined, start: {} };
 
@@ -32,6 +32,32 @@ beforeEach(() => {
   vi.stubGlobal('window', { sessionStorage: storage, localStorage: local });
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe('a "Sign out" that the server has not refused', () => {
+  const marked = () => {
+    local.map.clear();
+    foundSignedOut();
+    return local.map.has('lif.form:signed-out:/lif/');
+  };
+
+  it('is marked by a later 401, and ends with a good answer to a question asked after it was lost', () => {
+    askSignOut(true);
+    const early = lostSignOut();
+    early();
+    expect(marked()).toBe(true);
+    signOutLost();
+    early();
+    expect(marked()).toBe(true);
+    const settle = lostSignOut();
+    // Asked for again meanwhile: that answer says nothing of the new request.
+    askSignOut(true);
+    settle();
+    expect(marked()).toBe(true);
+    signOutLost();
+    lostSignOut()();
+    expect(marked()).toBe(false);
+  });
+});
 
 describe('the copy of a form', () => {
   it('is kept per server path and item', () => {

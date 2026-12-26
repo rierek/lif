@@ -7,6 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { ViewsDocument } from '@/graphql/views/generated';
 import { client, connection } from '@/lib/client';
 import { openSearch, queryOf, sameList, type SavedView } from '@/lib/saved-views';
+import { singleKeyOff } from '@/lib/single-keys';
 import { readPage, type ViewSearch } from '@/lib/view-url';
 
 /** The views as one whole: what is read and written. */
@@ -143,7 +144,7 @@ export function useViewKeys(): void {
   const navigate = useNavigate();
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key)) return;
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || !/^[1-9]$/.test(event.key) || singleKeyOff(event)) return;
       // A modal dialog or sheet marks what it covers as inert: the keys are then its own.
       if ((event.target as Element).closest(OWN_KEYS) || document.querySelector('[data-base-ui-inert]')) return;
       const view = state.views?.[Number(event.key) - 1];

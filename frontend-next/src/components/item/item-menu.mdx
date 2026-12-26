@@ -49,11 +49,23 @@ flowchart LR
 
 ### Information
 
-Closed or open.
+Closed or open. With `quiet` the button shows on a hovered, focused or open row, and always where nothing hovers.
 
 ## Variants
 
-None.
+### AtAPoint
+
+#### Purpose
+
+A right click on the row, `Shift+F10` or the menu key opens the same menu, with a head line that says which item it acts on.
+
+#### Preview
+
+<Canvas of={Stories.varAtAPoint} />
+
+#### Decisions & Information
+
+One listener for the page (`src/lib/menu-at.ts`) finds the button by `data-row-menu` and presses it, so there is no second menu. The menu code of a row is built on its first opening: a tree of 2,000 rows draws 2,000 buttons and no menu.
 
 ## States
 

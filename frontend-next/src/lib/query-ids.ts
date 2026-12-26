@@ -120,6 +120,8 @@ export function createIdSetStore<F = ItemFilter, V = string>(subscribeIds: Subsc
 
   return {
     getState: (): IdSet<V> => state,
+    /** The filter that went to the server last, as JSON; a filter still waiting out its delay is not it. */
+    asked: (): string | undefined => key,
     subscribe(fn: () => void): () => void {
       listeners.add(fn);
       return () => listeners.delete(fn);

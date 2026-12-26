@@ -28,6 +28,8 @@ flowchart LR
   CopyButton["CopyButton (Molecule)"]:::self
   Button["Button (Atom)"]
   Button --> CopyButton
+  Text["Text (Atom)"]
+  Text --> CopyButton
   FindingRow["FindingRow (Molecule)"]
   CopyButton --> FindingRow
   FormCopyTold["FormCopyTold (Page)"]
@@ -53,7 +55,19 @@ Plain or copied.
 
 ## Variants
 
-None.
+### Cut
+
+#### Purpose
+
+A long ID in a short room loses the end of what stands before its last part; read or selected it stays one line.
+
+#### Preview
+
+<Canvas of={Stories.varCut} />
+
+#### Decisions & Information
+
+None recorded.
 
 ## States
 

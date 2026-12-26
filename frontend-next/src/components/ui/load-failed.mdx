@@ -28,6 +28,8 @@ flowchart LR
   Button -->|"appearance=outline, appearance=primary"| LoadFailed
   PageNotice["PageNotice (Molecule)"]
   PageNotice -->|"danger=true, role=alert"| LoadFailed
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> LoadFailed
   Items["Items (Page)"]
   LoadFailed --> Items
   Root["Root (Page)"]
@@ -60,7 +62,7 @@ The drawer whose code did not arrive: "“title” could not be opened." with th
 
 #### Decisions & Information
 
-It stands in the drawer's place: in its side column, or over the area where the sheet opens. As a sheet it takes the focus to "Try again", and the app under it (`#root`) is inert.
+It stands in the drawer's place: in its side column, or over the area where the sheet opens. As a sheet it takes the focus to "Try again" and the app under it (`#root`) is inert, as under the drawer: a press on the search box still reaches it, and the messages stand over the sheet.
 
 ## States
 

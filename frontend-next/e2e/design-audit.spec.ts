@@ -44,7 +44,7 @@ test('the focused group row says its count and fold state', async ({ page, app, 
   await app.goto('/items');
   const row = page.getByRole('row', { name: /^todo, 1 item, expanded$/ });
   await row.focus();
-  await page.keyboard.press('h');
+  await page.keyboard.press('j');
   await expect(page.getByRole('row', { name: /^todo, 1 item, collapsed$/ })).toBeFocused();
 });
 
@@ -137,12 +137,12 @@ test('a title of 120 characters without a space fits the menus of a phone', asyn
   await app.items.row(word).hover();
   await app.items.rowMenu(word).click();
   await inside(page.getByRole('menu'));
-  await inside(page.getByRole('menuitem', { name: `Show only items in “${word}”` }));
+  await inside(page.getByRole('menuitem', { name: `Show only items in “${word.slice(0, 25)}…”` }));
   await inside(page.getByRole('menuitem', { name: 'Copy' }));
   // The drawer menu of a child.
   await app.goto(`/items?item=${leaf}`);
   await page.getByRole('button', { name: 'Actions for Leaf task' }).last().click();
-  await inside(page.getByRole('menuitem', { name: `Show only items in “${word}”` }));
+  await inside(page.getByRole('menuitem', { name: `Show only items in “${word.slice(0, 25)}…”` }));
   expect(await page.getByRole('menu').evaluate((menu) => menu.scrollWidth <= menu.clientWidth)).toBe(true);
 });
 

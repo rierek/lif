@@ -62,6 +62,12 @@ These hold for every server, also on loopback without a token.
 
 New, not breaking: `UpdateItemInput.archived`, the field `Item.archived` and `itemChanged(onlyArchived: true)`; see [GraphQL](../../reference/graphql/).
 
+### Error code of an ambiguous link target (0.24)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| removing a link whose target is a short ID of more than one item: `FILE_ERROR` | `VALIDATION_ERROR`, in the API and with `--json` | Match on the code, not the message; use the full ID. |
+
 ### Go package `pkg/itemcore`: `WithExpectedETag` removed (0.23)
 
 | Old form | New form | Migration step |

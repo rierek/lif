@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from './button';
+import { KeptEnd } from './text';
 import { idTailStart } from '@/lib/split-id';
 
 type CopyButtonProps = {
@@ -20,8 +21,6 @@ export function CopyButton({ text, what, label, about, size = 'small' }: CopyBut
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  // A long ID is cut before its end, which tells the items of a project apart.
-  const head = text.slice(0, idTailStart(text));
   const copy = () => {
     void navigator.clipboard?.writeText(text).then(
       () => {
@@ -39,13 +38,13 @@ export function CopyButton({ text, what, label, about, size = 'small' }: CopyBut
       label={label ? undefined : copied ? `Copied ${text}` : `Copy ${what} ${text}`}
       {...(label && about ? { 'aria-label': `${copied ? 'Copied' : label}: ${about}` } : {})}
       // The ID is a control of its own, not a link in a line of text: its 16 px line takes a 44 px hit area under a coarse pointer.
-      className={label ? undefined : 'min-w-0 shrink pointer-coarse:after:block pointer-coarse:after:-inset-y-3.5'}
+      className={label ? 'pointer-coarse:min-h-11' : 'min-w-0 shrink pointer-coarse:after:block pointer-coarse:after:-inset-y-3.5'}
       onClick={copy}
     >
       {label ? (copied ? 'Copied' : label) : (
-        <span className="flex min-w-0 font-mono">
-          <span className="truncate">{head}</span>
-          <span className="shrink-0">{text.slice(head.length)}</span>
+        // A long ID is cut before its end, which tells the items of a project apart.
+        <span className="block min-w-0 overflow-x-clip font-mono whitespace-nowrap">
+          <KeptEnd id={text} at={idTailStart(text)} />
         </span>
       )}
     </Button>

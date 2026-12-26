@@ -1,14 +1,19 @@
 import { CircleDot } from 'lucide-react';
+import { isFiltered } from '@/components/find/facet-state';
+import { focusLost } from '@/lib/focus-back';
+import { focusMain } from '@/lib/use-return-focus';
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import type { RowAction } from '@/components/data-table/data-table-model';
+import type { Column, RowAction } from '@/components/data-table/data-table-model';
 import { DataView, type DataViewState } from '@/components/data-view/data-view';
 import { blockedStore } from '@/lib/blocked';
+import { mergeOrder, moveColumn, writtenOrder } from '@/lib/column-order';
 import { idTailStart } from '@/lib/split-id';
 import type { Row } from '@/lib/live-store';
 import type { ItemAction } from '@/lib/interaction-core';
 import { useConnectionState } from '@/lib/use-items';
 import { useNarrowArea } from '@/lib/use-narrow';
+import { arrowKey } from '@/lib/single-keys';
 import { GroupLabel } from '@/components/ui/group-label';
 import { Stack } from '@/components/ui/stack';
 import { useWorkflow } from '@/lib/workflow';
@@ -46,6 +51,8 @@ export interface ItemTableProps {
   onStateChange: (state: DataViewState) => void;
   /** The actions of the menu of an item row (`itemActions`): Edit, Scope, Complete, Scrap, Delete; `trigger` of `run` is the menu button. */
   actions: (row: Row) => readonly ItemAction[];
+  /** The number of checked rows where the menu of `row` is theirs and not its own (D108): its head line then counts them. */
+  checkedInMenu?: (row: Row) => number | undefined;
   /** What the table shows for no row. */
   empty: ReactNode;
   /** The ID of the open item: its row is marked selected, whether or not the rows include it. */
@@ -56,15 +63,30 @@ export interface ItemTableProps {
   checked?: ReadonlySet<string>;
   /** With this the rows have boxes: one per item, one per section for its items, and "Select all" for the whole result. */
   onCheckedChange?: (checked: ReadonlySet<string>) => void;
+  /** What the column heads take from the page. */
+  heads: TableHeads;
+}
+
+/** What the column heads of the table take from the page: the values of their filters and the order of the columns. */
+export interface TableHeads {
+  /** The rows the toolbar counts and its fields: a head filters with the values of the Filter button. */
+  filter: { rows: readonly Row[]; columns: readonly Column<Row>[] };
+  /** The order of the columns as the view holds it; empty: the default order. */
+  order: readonly string[];
+  onOrder: (order: readonly string[]) => void;
+  /** "Search titles…" in the menu of the Title head: the search field takes the focus and looks in titles alone (`false`: it could not). */
+  onSearchTitles?: () => boolean;
+  /** Why "Search titles…" is off (the bulk bar lies over the search field). */
+  searchTitlesOff?: string;
 }
 
 /**
  * The items in the FEK data-view: virtual rows, sections by configured status until a person sorts or narrows. A section heading folds:
- * click or Enter on its row, and h or ArrowLeft folds it, l or ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
+ * click or Enter on its row, and ArrowLeft folds it, ArrowRight unfolds it, like the Roadmap tree. Space folds it too while
  * the table has no boxes; with boxes (`onCheckedChange`) Space on a row checks it, on a heading its whole section.
  * The host (the items page) has already searched and filtered `rows`.
  */
-export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, empty, selected, onOpen, checked = NONE, onCheckedChange }: ItemTableProps) {
+export function ItemTable({ rows, loading, filtered, state, onStateChange, actions, checkedInMenu, empty, selected, onOpen, checked = NONE, onCheckedChange, heads }: ItemTableProps) {
   const workflow = useWorkflow();
   // The Blocked column sorts by the server's set: a new set gives new columns, so a sort by it follows.
   const blocked = useSyncExternalStore(blockedStore.subscribe, blockedStore.getIds);
@@ -102,31 +124,44 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
       ), null),
       blocked: ofItem((l) => <BlockedGlyph id={l.row.id} />, null),
       priority: ofItem((l) => <PriorityLabel priority={l.row.priority} />, null),
-      // A section line heads its status in the wide title column, whatever columns a person hides.
-      title: (line) =>
-        line.kind === 'section' ? (
-          <GroupLabel count={line.count} expanded={line.open} data-testid="section" data-status={line.status.name} data-count={line.count}>
-            <StatusLabel status={line.status.name} />
-          </GroupLabel>
-        ) : (
-          // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+      // `data-id` marks the row for the focus return after the side sheet closes (use-return-focus.ts).
+      title: ofItem(
+        (l) => (
           <>
-            {tight && blockedHidden && <BlockedGlyph id={line.row.id} />}{' '}
-            <Text variant="body" title={line.row.title} data-testid="title" data-id={line.row.id}>
-              {line.row.title}
+            {tight && blockedHidden && <BlockedGlyph id={l.row.id} />}{' '}
+            <Text variant="body" title={l.row.title} data-testid="title" data-id={l.row.id}>
+              {l.row.title}
             </Text>
           </>
-        )
+        ),
+        null
+      )
     };
-    return itemTableColumns(workflow, blocked).map((column) => ({
+    const built = itemTableColumns(workflow, blocked);
+    const byId = new Map(built.map((column) => [column.id, column]));
+    const ordered = mergeOrder(
+      built.map((column) => column.id),
+      heads.order
+    ).flatMap((id) => byId.get(id) ?? []);
+    return ordered.map((column) => ({
       ...column,
       // Room for the status glyph alone, in the cells and in the head.
       ...(tight && column.id === 'status' && { width: 40, headGlyph: <Icon glyph={CircleDot} /> }),
       cell: cells[column.id]
     }));
-  }, [workflow, blocked, blockedHidden, tight]);
+  }, [workflow, blocked, blockedHidden, tight, heads.order.join('\n')]);
+
+  const moveColumnBy = (id: string, step: 1 | -1) => {
+    const defaults = itemTableColumns(workflow, blocked).map((column) => column.id);
+    const shown = columns.map((column) => column.id).filter((column) => !state.hidden.includes(column));
+    heads.onOrder(writtenOrder(moveColumn(mergeOrder(defaults, heads.order), id, step, shown), defaults));
+  };
+  const columnFilter = (id: string) =>
+    heads.filter.columns.some((column) => column.id === id && column.facet) ? { ...heads.filter, id, state, onChange: onStateChange } : undefined;
+  const columnActions = (id: string) => (id === 'title' && heads.onSearchTitles ? [{ label: 'Search titles…', off: heads.searchTitlesOff, focus: heads.onSearchTitles }] : undefined);
 
   const sections = state.sort.length === 0 && !filtered;
+  const [headOpen, setHeadOpen] = useState(false);
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
   const [collapsed, setCollapsed] = useState<string[]>([]);
   const setFolded = (status: string, folding: boolean) => setCollapsed(folding ? [...collapsed, status] : collapsed.filter((name) => name !== status));
@@ -147,9 +182,9 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
     onCheckedChange(next);
   };
 
-  // Section keys on the focused row, as in the Roadmap tree: h and ArrowLeft fold, l and ArrowRight unfold.
+  // Section keys on the focused row, as in the Roadmap tree: ArrowLeft folds, ArrowRight unfolds.
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    const folding = { h: true, ArrowLeft: true, l: false, ArrowRight: false }[event.key];
+    const folding = { ArrowLeft: true, ArrowRight: false }[arrowKey(event)];
     const status = (event.target as HTMLElement).querySelector<HTMLElement>('[data-status]')?.dataset.status;
     if (folding === undefined || !status) return;
     event.preventDefault();
@@ -175,6 +210,17 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         // The focus sits on the row, so the heading row says its fold state and count itself (beans-dz5r).
         rowLabel={(line) => (line.kind === 'section' ? `${line.status.name}, ${line.count} ${line.count === 1 ? 'item' : 'items'}, ${line.open ? 'expanded' : 'collapsed'}` : undefined)}
         rowSurface={(line) => (line.kind === 'section' ? 'group' : undefined)}
+        // A section line heads its status across the row, behind its box, whatever columns a person moves or hides.
+        heading={(line) =>
+          line.kind === 'section' ? (
+            <GroupLabel count={line.count} expanded={line.open} data-testid="section" data-status={line.status.name} data-count={line.count}>
+              <StatusLabel status={line.status.name} />
+            </GroupLabel>
+          ) : undefined
+        }
+        columnFilter={columnFilter}
+        columnActions={columnActions}
+        onMoveColumn={moveColumnBy}
         viewState={state}
         onViewStateChange={onStateChange}
         narrowed
@@ -189,6 +235,11 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
             ? actions(line.row).map(rowAction)
             : []
         }
+        menuHeading={(line) => {
+          if (line.kind !== 'item') return undefined;
+          const count = checkedInMenu?.(line.row);
+          return count ? { text: `${count} selected items`, always: true } : { text: `“${line.row.title}”` };
+        }}
         selected={selected}
         onSelect={select}
         checked={shownKeys}
@@ -198,7 +249,16 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
         checkLabel={(line) => (line.kind === 'item' ? `Select ${line.row.title}` : `Select all ${line.status.name}`)}
         checkMixed={(line) => line.kind === 'section' && !shownKeys.has(lineKey(line)) && line.ids.some((id) => checked.has(id))}
         checkVisibility="when-needed"
-        empty={empty}
+        // A cleared filter leaves no rows until the server has answered: the head also stays while its menu is open, with nothing
+        // below it while there is no search or filter to report on.
+        empty={headOpen && !isFiltered(state) ? null : empty}
+        keepHead={headOpen || Object.keys(state.facets).length > 0}
+        onHeadMenuChange={(open) => {
+          setHeadOpen(open);
+          // The table gives way once the menu has closed over no rows: the focus goes to what stands in its place.
+          // An entry that moved the focus itself ("Search titles…") keeps it: only a lost focus moves.
+          if (!open && rows.length === 0 && Object.keys(state.facets).length === 0) requestAnimationFrame(() => focusLost() && focusMain());
+        }}
       />
     </Stack>
   );

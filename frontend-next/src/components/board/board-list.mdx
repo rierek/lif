@@ -24,6 +24,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   BoardList["BoardList (Molecule)"]:::self
+  Announce["Announce (Atom)"]
+  Announce --> BoardList
   ArchiveAll["ArchiveAll (Molecule)"]
   ArchiveAll -->|"say=true"| BoardList
   BoardCard["BoardCard (Molecule)"]
@@ -32,6 +34,8 @@ flowchart LR
   BoardFoot --> BoardList
   Button["Button (Atom)"]
   Button -->|"label=More statuses, appearance=outline"| BoardList
+  ColumnMenu["ColumnMenu (Molecule)"]
+  ColumnMenu --> BoardList
   Section["Section (Molecule)"]
   Section -->|"level=view"| BoardList
   Stack["Stack (Layout)"]
@@ -51,7 +55,7 @@ flowchart LR
 
 ## Decisions & Information
 
-A strip of all statuses with their counts picks one and scrolls sideways; the pressed one comes into view. The pick ends when the view is left. The cards keep their height, menu and cap. The page scrolls, not a box of its own. Only the cards in view of the window are in the DOM, with the current card, its neighbours and the open one, so a long column stays cheap on a change. A status without cards says so and offers the first one that has some. Nothing is dragged.
+A strip of all statuses with their counts picks one and scrolls sideways; the pressed one comes into view. The pick ends when the view is left. The cards keep their height, menu and cap. The page scrolls, not a box of its own. Only the cards in view of the window are in the DOM, with the current card, its neighbours and the open one, so a long column stays cheap on a change. A status without cards says so and offers the first one that has some. The strip starts where work is under way (the status `lif start` sets) if it has cards, else at the first status with a card. ⌄ on the pressed status, a button of its own, opens the menu of its column; "Archive all" stays a button under the cards. Nothing is dragged.
 
 ## Variants
 

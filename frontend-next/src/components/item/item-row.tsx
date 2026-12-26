@@ -1,15 +1,14 @@
-import type { Ref } from 'react';
+import { useState, type Ref } from 'react';
 import type { ItemRowFragment } from '@/graphql/generated';
 import type { Glyph } from '@/lib/glyphs';
-import type { ItemAction } from '@/lib/interaction-core';
 import { idTailStart } from '@/lib/split-id';
 import { useWorkflow } from '@/lib/workflow';
 import { Badge } from '@/components/ui/badge';
-import { GridCell, GridCellGroup, GridRow, type RowGuides } from '@/components/ui/grid-row';
+import { GridCell, GridCellGroup, GridInstead, GridRow, type RowGuides } from '@/components/ui/grid-row';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Text } from '@/components/ui/text';
-import { BlockedGlyph } from './blocked-glyph';
-import { ItemMenu } from './item-menu';
+import { BlockedMark, useBlockedMark } from './blocked-glyph';
+import { ItemMenu, type ItemActions } from './item-menu';
 import { StatusLabel } from './status-label';
 import { TypeGlyph } from './type-glyph';
 
@@ -43,6 +42,8 @@ interface ItemRowProps {
   onToggle?: () => void;
   /** Marks the row as the one open in the preview. */
   current?: boolean;
+  /** The row a way led to: the focus ring whatever the input. */
+  found?: boolean;
   /** Shown as the way to a match of a filter, not as a match: it recedes further. */
   context?: boolean;
   /** The connection is lost and this is the last content: the row recedes. */
@@ -58,7 +59,9 @@ interface ItemRowProps {
   /** The row element, to move the focus to it. */
   rowRef?: Ref<HTMLDivElement>;
   /** The actions of the item (`itemActions`); the row shows its kebab menu when there is one. */
-  actions?: readonly ItemAction[];
+  actions?: ItemActions;
+  /** The menu button shows only on a hovered, focused or open row, and always on touch; where a pointer hovers it is built then. */
+  quietMenu?: boolean;
   /** The address of the item: its title is a link, so a click with a modifier or the middle button opens it in a new tab. A plain click is the row's. */
   href?: string;
   /** Called with the item ID when the row is clicked, or Enter or Space is pressed on it. */
@@ -71,23 +74,37 @@ interface ItemRowProps {
  * `role="grid"` or `role="treegrid"`. The whole row opens the preview. A list row (no `level`) shows progress cells only with `progress`,
  * with a short bar before the ID and without the percentage, and no menu cell without actions.
  */
-export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, context, stale, section, position, tabbable, guides, rowRef, actions = [], href, onOpen }: ItemRowProps) {
+export function ItemRow({ row, level, progress, showProgress = true, chips = [], wrap, joined, expanded, onToggle, current, found, context, stale, section, position, tabbable, guides, rowRef, actions = [], quietMenu, href, onOpen }: ItemRowProps) {
   const workflow = useWorkflow();
+  // A builder always yields actions; it runs when the menu opens.
+  const hasMenu = typeof actions === 'function' || actions.length > 0;
+  // A quiet tree can hold thousands of rows. Their buttons made drawing it a third slower (beans-zdrg), so where a pointer hovers, a
+  // row builds its own once the pointer or the focus reaches it. Nothing hovers on touch: there every row has it from the start.
+  const [reached, setReached] = useState(false);
+  const built = !quietMenu || tabbable !== false || current || reached || matchMedia('(hover: none)').matches;
   const status = workflow.status(row.status);
   const dim = status.archive || context === true || stale === true;
   const bar = progress && progress.total > 0 ? progress : undefined;
   const tree = level !== undefined;
+  // One subscription for both places of the mark: the Blocked column, and before the title where a tree has let that column go.
+  const blocked = useBlockedMark(row.id);
   const barOf = bar && <ProgressBar done={bar.completed} total={bar.total} label="Work done" dim={dim} />;
   const counted = bar ? `${bar.completed} of ${bar.total} items done, archived ones included` : progress ? 'No items yet' : undefined;
   const fraction = bar ? `${bar.completed}/${bar.total}` : progress && '–';
   const group = wrap === true && chips.length > 0;
   const title = (
     <GridCell width={group ? 'lead' : 'fill'} title={row.title} href={href}>
+      {/* Where a tree has no room for the Blocked column, its mark stands before the title, as in the List beside the drawer. */}
+      {tree && blocked && (
+        <GridInstead of="flag">
+          <BlockedMark label={blocked} dim={dim} />
+        </GridInstead>
+      )}
       {row.title}
     </GridCell>
   );
   const labels = chips.length > 0 && (
-    <GridCell width="chips">
+    <GridCell width="labels">
       {chips.map((chip) => {
         const { label, icon } = typeof chip === 'string' ? { label: chip, icon: undefined } : chip;
         return (
@@ -105,6 +122,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       onToggle={onToggle}
       toggleLabel={`${expanded ? 'Collapse' : 'Expand'} ${row.title}`}
       current={current}
+      found={found}
       wrap={wrap}
       joined={joined}
       tone={context ? 'faint' : status.archive || stale ? 'dim' : 'default'}
@@ -114,6 +132,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
       guides={guides}
       rowRef={rowRef}
       onOpen={() => onOpen(row.id)}
+      onReach={built ? undefined : () => setReached(true)}
       data-testid="item-row"
       data-key={row.id}
     >
@@ -148,7 +167,7 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         <StatusLabel status={row.status} dim={dim} />
       </GridCell>
       <GridCell width="flag">
-        <BlockedGlyph id={row.id} dim={dim} />
+        <BlockedMark label={blocked} dim={dim} />
       </GridCell>
       {tree && showProgress && (
         <>
@@ -160,9 +179,9 @@ export function ItemRow({ row, level, progress, showProgress = true, chips = [],
         </>
       )}
       {/* Every tree row has the menu cell, empty without actions. The menu and its items (in a portal, but inside this row for React) do not open the row. */}
-      {(tree || actions.length > 0) && (
-        <GridCell width="menu" ownsClicks={actions.length > 0}>
-          {actions.length > 0 && <ItemMenu title={row.title} actions={actions} size="small" tabbable={tabbable ?? true} />}
+      {(tree || hasMenu) && (
+        <GridCell width="menu" ownsClicks={hasMenu}>
+          {hasMenu && built && <ItemMenu title={row.title} actions={actions} size="small" tabbable={tabbable ?? true} quiet={quietMenu} />}
         </GridCell>
       )}
     </GridRow>

@@ -134,7 +134,7 @@ test.describe('start', () => {
     await all.first().focus();
     await page.keyboard.press('ArrowDown');
     await expect(all.nth(1)).toBeFocused();
-    await page.keyboard.press('k');
+    await page.keyboard.press('i');
     await expect(all.first()).toBeFocused();
     await page.keyboard.press('End');
     await expect(all.last()).toBeFocused();
@@ -350,6 +350,71 @@ test.describe('start: the server comes and goes', () => {
     await expect(changed(page).getByRole('status')).toHaveText('Loading the changes');
     await lif.startServer();
     await expect(rowsOf(page, 'Changed')).toHaveCount(1);
+  });
+});
+
+test.describe('start: a list that did not load', () => {
+  test('"Try again" of "Ready to start" gives the focus it held to the first row', async ({ lif, app, page }) => {
+    await lif.create('Ready work', { type: 'task', status: 'todo' });
+    // The first question for the ready items gets an error, as a server that cannot read them would answer.
+    let refused = false;
+    await page.routeWebSocket(
+      () => true,
+      (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((raw) => {
+          const sent = JSON.parse(String(raw)) as { id?: string; type: string; payload?: { variables?: { filter?: { ready?: boolean } } } };
+          if (!refused && sent.type === 'subscribe' && sent.payload?.variables?.filter?.ready) {
+            refused = true;
+            ws.send(JSON.stringify({ id: sent.id, type: 'error', payload: [{ message: 'busy' }] }));
+          } else server.send(raw);
+        });
+        server.onMessage((raw) => ws.send(raw));
+      }
+    );
+    await app.goto('/start');
+    await section(page, 'Ready to start').getByRole('button', { name: 'Try again' }).press('Enter');
+    await expect(rowsOf(page, 'Ready to start')).toBeFocused();
+  });
+
+  test('a failure that clears by itself takes no focus from a person who clicked elsewhere after "Try again"', async ({ lif, app, page }) => {
+    const blocker = await lif.create('Choose a format', { type: 'task', status: 'todo' });
+    lif.run(['update', await lif.create('Export', { type: 'task', status: 'todo' }), '--blocked-by', blocker]);
+    let refusing = true;
+    let asked = 0;
+    await page.route('**/api/graphql', (route) => {
+      if (!(route.request().postData() ?? '').includes('query BlockedCauses') || !refusing) return route.fallback();
+      asked++;
+      return route.fulfill({ json: { errors: [{ message: 'busy' }] } });
+    });
+    await app.goto('/start');
+    const again = section(page, 'Blocked').getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    const before = asked;
+    await again.press('Enter');
+    await expect.poll(() => asked).toBeGreaterThan(before);
+    await expect(again).toBeFocused();
+    await page.getByRole('heading', { level: 1, name: 'Start' }).click();
+    // Another change asks again, and the server answers.
+    refusing = false;
+    await lif.create('One more', { type: 'task', status: 'todo' });
+    await expect(rowsOf(page, 'Blocked').first()).toBeVisible();
+    await expect(again).toHaveCount(0);
+    await expect(page.locator('body')).toBeFocused();
+  });
+
+  test('the heading of the changes is "Latest changes" at once on a first visit, "Changed" on a later one', async ({ lif, app, page }) => {
+    await lif.create('Some work', { type: 'task', status: 'todo' });
+    // The name of the project never comes: the heading stands on what the browser holds.
+    await page.route('**/api/graphql', (route) => ((route.request().postData() ?? '').includes('query ProjectName') ? new Promise<void>(() => {}) : route.fallback()));
+    await app.goto('/start');
+    await expect(changed(page).getByRole('heading')).toHaveText('Latest changes');
+    await page.evaluate(() => {
+      const root = new URL(document.baseURI).pathname.replace(/\/$/, '') || '/';
+      localStorage.setItem(`lif.start:${root}:demo`, JSON.stringify({ base: null, last: { at: Date.now() - 3_600_000, rows: {} } }));
+    });
+    await page.reload();
+    await expect(changed(page).getByRole('heading')).toHaveText('Changed');
   });
 });
 

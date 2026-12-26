@@ -46,6 +46,20 @@ func TestItemFieldsFlagsHandEditedFields(t *testing.T) {
 	}
 }
 
+// The link check names a parent loop once; its links of the wrong rank add nothing.
+func TestItemFieldsLeavesAParentLoopToTheLinkCheck(t *testing.T) {
+	var r Report
+	r.itemFields(&config.Config{}, []*item.Item{
+		{ID: "own", Type: "task", Status: "todo", Parent: "own"},
+		{ID: "e1", Type: "epic", Status: "todo", Parent: "e2"},
+		{ID: "e2", Type: "epic", Status: "todo", Parent: "e1"},
+		{ID: "below", Type: "milestone", Status: "todo", Parent: "e1"},
+	})
+	if len(r.Findings) != 1 || r.Findings[0].ItemIDs[0] != "below" {
+		t.Errorf("findings = %+v, want only the item below the loop", r.Findings)
+	}
+}
+
 func TestParentViolationsAndParentlessPolicy(t *testing.T) {
 	epics := []string{"epic"}
 	cfg := &config.Config{Types: []config.TypeOverride{{Name: "feature", Parents: &epics}}}
@@ -236,6 +250,15 @@ func TestFindingsCarryFieldAndValue(t *testing.T) {
 	}
 }
 
+// A skipped verification is about the repository, so it names no config file.
+func TestSkippedCommitVerificationNamesNoFile(t *testing.T) {
+	cfg := load(t, "lif:\n    require_fields_on:\n        completed: [commit]\n")
+	core := store(t, cfg, map[string]string{"c--c.md": "---\ntitle: C\nstatus: completed\ntype: task\ncommit: deadbeef\n---\n"})
+	if f := found(t, Check(core, cfg, t.TempDir()), CommitUnverified); f.File != "" {
+		t.Errorf("file = %q, want none", f.File)
+	}
+}
+
 // via is the path in order, which the sorted itemIds do not give, and items
 // names what is archived too.
 func TestCycleAndRedundantEdgeInPathOrder(t *testing.T) {
@@ -305,8 +328,12 @@ agent:
 		TypeColor:       {"types.color", "nohue"},
 		DefaultEffort:   {"agent.default_effort", "huge"},
 	} {
-		if f := found(t, report, rule); f.Field != want[0] || f.Value != want[1] {
+		f := found(t, report, rule)
+		if f.Field != want[0] || f.Value != want[1] {
 			t.Errorf("%s: field, value = %q, %q, want %q, %q", rule, f.Field, f.Value, want[0], want[1])
+		}
+		if f.File != filepath.Base(cfg.ConfigFile()) || f.File == "." {
+			t.Errorf("%s: file = %q, want the config file", rule, f.File)
 		}
 	}
 }

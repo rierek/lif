@@ -1,7 +1,43 @@
 import { describe, expect, it, vi } from 'vitest';
-import { allowed, INTERACTIONS, itemActions, keyText, noParentReason, targetOf } from './interactions';
+import { allowed, editTarget, INTERACTIONS, itemActions, keyStep, keyText, noParentReason, selectionActions, stepOff, targetOf } from './interactions';
 
 const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
+
+describe('an item key', () => {
+  const item = { kind: 'item', id: 'a' } as const;
+  const rows = { kind: 'selection', ids: ['a', 'b'] } as const;
+  const free = () => undefined;
+
+  it('takes no step offline, without a target or on an item that is held', () => {
+    expect(keyStep('status', item, true, free)).toBe('status');
+    expect(keyStep('status', item, false, free)).toBeNull();
+    expect(keyStep('status', rows, false, free)).toBeNull();
+    expect(keyStep('status', { kind: 'none' }, true, free)).toBeNull();
+    expect(keyStep('parent', item, true, () => 'Saving…')).toBeNull();
+    // Checked rows say in the step itself why a row is held.
+    expect(keyStep('status', rows, true, () => 'Saving…')).toBe('status');
+  });
+
+  it('takes no step on an item that is held or not listed, and no parent step where its type has no parent', () => {
+    const types = [{ name: 'root', rank: 0, allowedParents: null }, { name: 'leaf', rank: 1, allowedParents: null }];
+    const leaf = { type: 'leaf' };
+    expect(stepOff('status', leaf, undefined, types)).toBeFalsy();
+    expect(stepOff('status', leaf, 'Saving…', types)).toBeTruthy();
+    expect(stepOff('status', undefined, undefined, types)).toBeTruthy();
+    expect(stepOff('parent', leaf, undefined, types)).toBeFalsy();
+    expect(stepOff('parent', { type: 'root' }, undefined, types)).toBeTruthy();
+    expect(stepOff('status', { type: 'root' }, undefined, types)).toBeFalsy();
+  });
+
+  it('edits one item that can be edited now', () => {
+    expect(editTarget(item, true, free)).toBe('a');
+    expect(editTarget({ kind: 'selection', ids: ['b'] }, true, free)).toBe('b');
+    expect(editTarget(rows, true, free)).toBeUndefined();
+    expect(editTarget({ kind: 'none' }, true, free)).toBeUndefined();
+    expect(editTarget(item, false, free)).toBeUndefined();
+    expect(editTarget(item, true, () => 'Saving…')).toBeUndefined();
+  });
+});
 
 describe('itemActions', () => {
   it('puts New child before Delete, not on a finished item', () => {
@@ -27,8 +63,6 @@ describe('itemActions', () => {
   it('offers Archive right before Delete to a finished item only', () => {
     expect(ids(moves())).toEqual(['item.edit', 'item.scope', 'go.waves', 'item.complete', 'item.scrap', 'item.copy', 'item.create', 'item.delete']);
     expect(ids({ ...moves(), finished: true })).toEqual(['item.edit', 'item.scope', 'go.waves', 'item.copy', 'item.archive', 'item.delete']);
-    // "Copy N selected" stays directly before Delete, Archive before it.
-    expect(ids({ ...moves(), finished: true, selected: ['a', 'b'] }).slice(-3)).toEqual(['item.archive', 'item.copy', 'item.delete']);
   });
 
   it('gives an archived item Show waves, Copy and Unarchive, and nothing that edits or deletes it', () => {
@@ -96,6 +130,13 @@ describe('itemActions', () => {
     expect(itemActions('a', { above: [], showIn })).toEqual([]);
   });
 
+  it('cuts a long title, so that the entry stays one line', () => {
+    const [one] = itemActions('a', { above: [{ id: 'e', title: 'A title that is far too long for one line of a menu' }], showIn: () => {} });
+    expect(one!.label).toBe('Show only items in “A title that is far too l…”');
+    const [emoji] = itemActions('a', { above: [{ id: 'e', title: `${'x'.repeat(24)}🎉 and more` }], showIn: () => {} });
+    expect(emoji!.label).toBe(`Show only items in “${'x'.repeat(24)}🎉…”`);
+  });
+
 describe('Copy in the item menu', () => {
   const copyOf = (verbs: Parameters<typeof itemActions>[1]) => itemActions('a', verbs).find((action) => action.id === 'item.copy')!;
 
@@ -112,14 +153,43 @@ describe('Copy in the item menu', () => {
 
   it('offers for several checked items only the formats that give one line each, for all of them', () => {
     const copy = vi.fn();
-    const entry = copyOf({ copy, selected: ['b', 'a'] });
+    const entry = selectionActions(['b', 'a'], { copy })[0]!;
     expect(entry.label).toBe('Copy 2 selected');
-    // A group of its own, and Delete stays last, behind a separator again.
-    const menu = itemActions('a', { ...all(), copy, selected: ['b', 'a'] });
-    expect(menu.slice(-2).map((action) => [action.id, action.separated])).toEqual([['item.copy', true], ['item.delete', true]]);
     expect(entry.items!.map((format) => format.id)).toEqual(['copy.line', 'copy.link']);
     entry.items![0].run(null);
     expect(copy).toHaveBeenCalledWith(['b', 'a'], 'copy.line');
+  });
+});
+
+describe('the menu of the checked rows', () => {
+  it('opens the palette steps for all of them, then copies them; it names none of the entries of one item', () => {
+    const step = vi.fn();
+    const button = {} as HTMLElement;
+    const menu = selectionActions(['a', 'b'], { step, copy: vi.fn() });
+    expect(menu.map((entry) => [entry.label, entry.keys])).toEqual([
+      ['Set status…', 's'],
+      ['Set type…', 't'],
+      ['Set priority…', 'p'],
+      ['Move to parent…', 'a'],
+      ['Edit tags…', 'g'],
+      ['Copy 2 selected', undefined]
+    ]);
+    expect(menu.at(-1)!.separated).toBe(true);
+    menu[0]!.run(button);
+    expect(step).toHaveBeenCalledWith('status', button);
+  });
+
+  it('turns the steps off while nothing can be written, and offers archived items the copy alone', () => {
+    const stale = selectionActions(['a', 'b'], { step: vi.fn(), copy: vi.fn(), connection: 'stale' });
+    expect(stale.map((entry) => entry.disabled !== undefined)).toEqual([true, true, true, true, true, false]);
+    expect(selectionActions(['a', 'b'], { copy: vi.fn() }).map((entry) => entry.id)).toEqual(['item.copy']);
+  });
+});
+
+describe('the fold entries of a tree row', () => {
+  it('stand behind "Show only items in …", before "Show waves"', () => {
+    const fold = [{ id: 'item.expand-all', label: 'Expand all below', run: () => {} }] as const;
+    expect(itemActions('a', { scope: () => {}, waves: () => {}, fold }).map((entry) => entry.id)).toEqual(['item.scope', 'item.expand-all', 'go.waves']);
   });
 });
 

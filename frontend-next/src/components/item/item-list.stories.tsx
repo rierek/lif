@@ -38,7 +38,7 @@ export const Default: Story = {
     const grid = within(canvasElement).getByRole('grid', { name: 'Children' });
     await expect(within(grid).getAllByRole('row')).toHaveLength(kids.length);
     await expect(within(grid).getByTitle(kids[0].id)).toBeVisible();
-    await expect(await within(grid).findAllByRole('img', { name: 'Blocked' })).not.toHaveLength(0);
+    await expect(await within(grid).findAllByRole('img', { name: /^Blocked/ })).not.toHaveLength(0);
   }
 };
 

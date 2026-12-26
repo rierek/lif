@@ -25,4 +25,12 @@
   html {
     @apply font-sans;
     }
+  /* The switch "Single-key shortcuts" off (`single-keys.ts`): no hint names a key that does nothing. */
+  :root[data-single-keys-off] [data-single-key] {
+    display: none;
+  }
+  /* A row the keys bring into view stands clear of the sticky top bar and the bottom bar of a phone. */
+  :root:has([data-testid='bottom-navigation']) {
+    scroll-padding-block: 4rem;
+  }
 }

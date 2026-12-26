@@ -2,6 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Maximize2, Minimize2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from '@/components/ui/drawer';
+import { pressUnder } from '@/lib/press-under';
 import { cn } from '@/lib/utils';
 
 export interface SideSheetProps {
@@ -48,20 +49,6 @@ const FILL = 'flex flex-col *:flex *:min-h-0 *:flex-1 *:flex-col';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
-/**
- * The modal sheet lies over the header of a phone, and a press there would only close it. A control marked `data-over-sheet` under the
- * point takes the press instead, so that it can be used on what the sheet shows.
- */
-function pressUnder(event: Event): boolean {
-  const { clientX, clientY } = 'changedTouches' in event ? (event as TouchEvent).changedTouches[0]! : (event as MouseEvent);
-  const under = [...document.querySelectorAll<HTMLElement>('[data-over-sheet]')].find((element) => {
-    const box = element.getBoundingClientRect();
-    return clientX >= box.left && clientX <= box.right && clientY >= box.top && clientY <= box.bottom;
-  });
-  under?.click();
-  return under !== undefined;
-}
-
 /** A panel of details at the side of the page: docked in a column beside the list (desk) or modal at the edge (phone). Docked, it can expand to the whole width. */
 export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onClose, onClosed, title, autoFocus = true, focusKey, trail, lead, meta, children, fill = false }: SideSheetProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -86,7 +73,8 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       }}
       onOpenChangeComplete={(next) => !next && onClosed()}
     >
-      <DrawerContent container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
+      {/* Modal or over the whole width it covers the list: keys do not reach behind it (`covered`). */}
+      <DrawerContent data-sheet-covers={!docked || expanded ? '' : undefined} container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
         {/* The head is this sheet's own markup, not the FEK DrawerHeader: the DOM order is the visual order (the lead with its copy button, Expand,
             Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls. */}
         <div

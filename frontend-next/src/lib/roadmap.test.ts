@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'vitest';
 import type { ItemRowFragment, WorkflowQuery } from '@/graphql/generated';
 import { workflow as builtIn } from '@/testing/items';
-import { buildModel, flatten, isDone, type RoadmapView } from './roadmap';
+import { buildModel, flatten, isDone, noteText, type RoadmapView } from './roadmap';
+import { roadmapOff } from './scope';
 import { buildWorkflow } from './workflow';
 
 const workflow = buildWorkflow(builtIn);
@@ -109,6 +110,19 @@ describe('a parent loop in the files', () => {
 });
 
 describe('flatten', () => {
+  test('under a scope on a done element with done hidden, the way to it says nothing about "done"', () => {
+    const model = buildModel(sample, workflow);
+    const rows = flatten(model, workflow, view({ hideDone: true, scope: 't1' }), new Set(['m1', 'e1']));
+    // The epic has an open task beside the scoped one: nothing may claim that all here is done.
+    expect(rows.map((entry) => entry.key)).toEqual(['m1', 'e1']);
+  });
+
+  test('the sort key `blocked` puts the blocked siblings first', () => {
+    const rows = flatten(model, workflow, view({ fold: false, sort: [{ id: 'blocked', desc: false }], blocked: new Set(['t4']) }), model.expanded);
+    const siblings = keys(rows).filter((key) => ['f1', 't1', 't2', 't3', 't4'].includes(key));
+    expect(siblings[0]).toBe('t4');
+  });
+
   const model = buildModel(sample, workflow);
 
   test('a run of done siblings folds into one row; the order puts containers before work', () => {
@@ -158,5 +172,37 @@ describe('flatten', () => {
   test('a sort key of the view orders the siblings instead of the roadmap order', () => {
     const rows = flatten(model, workflow, view({ sort: [{ id: 'title', desc: true }] }), model.expanded);
     expect(keys(rows).slice(0, 2)).toEqual(['m2', 'm1']);
+  });
+});
+
+describe('the row under an open element without rows', () => {
+  test('says what is true: how many the archive holds, that there is nothing, or that all is done; nothing without the numbers', () => {
+    expect(noteText('empty', { total: 53 })).toBe('All 53 items are in the archive.');
+    expect(noteText('empty', { total: 1 })).toBe('1 item is in the archive.');
+    expect(noteText('empty', { total: 0 })).toBe('No items here');
+    expect(noteText('empty', undefined)).toBe('');
+    expect(noteText('done', undefined)).toBe('Everything here is done');
+  });
+
+  test('under a scope the element shows its note, the way to it says nothing', () => {
+    const model = buildModel([row('m1', 'milestone', 'in-progress'), row('e1', 'epic', 'todo', 'm1')], workflow);
+    const rows = flatten(model, workflow, view({ scope: 'e1' }), new Set(['m1', 'e1']));
+    expect(rows.map((r) => [r.key, r.note, r.context])).toEqual([
+      ['m1', undefined, true],
+      ['e1', undefined, false],
+      ['e1#note', 'empty', false]
+    ]);
+  });
+});
+
+describe('roadmapOff', () => {
+  const hidden = buildWorkflow({ ...builtIn, types: builtIn.types.map((type) => (type.name === 'epic' ? { ...type, roadmap: false } : type)) });
+  const rows = new Map(sample.map((entry) => [entry.id, entry]));
+
+  test('says why the Roadmap does not show an item: its type, or a type above it', () => {
+    expect(roadmapOff('e1', rows, hidden)).toBe('The Roadmap does not show items of this type.');
+    expect(roadmapOff('t3', rows, hidden)).toBe('The Roadmap does not show what is under an item of type epic.');
+    expect(roadmapOff('m1', rows, hidden)).toBeUndefined();
+    expect(roadmapOff('t3', rows, workflow)).toBeUndefined();
   });
 });

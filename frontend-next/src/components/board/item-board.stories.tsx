@@ -44,7 +44,7 @@ const meta = {
     menu: () => [],
     openId: null,
     onOpen: fn(),
-    onShowAll: fn(),
+    onShowAll: fn(), onMoveColumn: fn(), onHideColumn: fn(),
     expanded: new Set<string>(),
     locked: false,
     onEscape: fn(() => false),

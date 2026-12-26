@@ -57,6 +57,58 @@ export function createBlockedStore() {
 
 export const blockedStore = createBlockedStore();
 
+/** Who lists an item in its `blocking`, per set of rows: built once for all marks of a page. */
+const listing = new WeakMap<ReadonlyMap<string, Row>, Map<string, string[]>>();
+
+function listedBy(rows: ReadonlyMap<string, Row>): Map<string, string[]> {
+  let found = listing.get(rows);
+  if (!found) {
+    found = new Map();
+    for (const row of rows.values()) for (const target of row.blockingIds) found.set(target, [...(found.get(target) ?? []), row.id]);
+    listing.set(rows, found);
+  }
+  return found;
+}
+
+/**
+ * The titles of what keeps a blocked item waiting, as the loaded rows show it: the unfinished items it waits for, by both link
+ * directions, else those of the nearest parent that waits. Empty: the rows do not say.
+ */
+export function blockerTitles(rows: ReadonlyMap<string, Row>, id: string, isArchive: (status: string) => boolean): string[] {
+  const reverse = listedBy(rows);
+  // Bounded: files may name each other as parents.
+  for (let row = rows.get(id), steps = 0; row && steps < 20; row = row.parentId ? rows.get(row.parentId) : undefined, steps++) {
+    const titles = [...new Set([...row.blockedByIds, ...(reverse.get(row.id) ?? [])])].flatMap((blocker) => {
+      const found = rows.get(blocker);
+      return found && !isArchive(found.status) ? [found.title] : [];
+    });
+    if (titles.length > 0) return titles;
+  }
+  return [];
+}
+
+/** How many blockers a mark names; the rest are counted. */
+const NAMED = 3;
+
+/**
+ * The words of the blocked mark of an item, "" for a free one: "Blocked by “Book the hall”". From the rows already loaded; the
+ * component re-renders only when the words change.
+ */
+export function useBlockedLabel(id: string, isArchive: (status: string) => boolean, live: LiveStore = liveStore): string {
+  const label = () => {
+    if (!blockedStore.getIds().has(id)) return '';
+    const titles = blockerTitles(live.getSnapshot().rows, id, isArchive);
+    if (titles.length === 0) return 'Blocked';
+    const named = titles.slice(0, NAMED).map((title) => `“${title}”`);
+    if (titles.length > NAMED) named.push(`${titles.length - NAMED} more`);
+    return `Blocked by ${named.join(', ')}`;
+  };
+  return useSyncExternalStore((changed) => {
+    const stops = [blockedStore.subscribe(changed), live.subscribe(changed)];
+    return () => stops.forEach((stop) => stop());
+  }, label);
+}
+
 /**
  * Refreshes the set once per publish of the rows (at most once per frame). The first publish is the initial snapshot, so
  * there is no request before it; rows already there (a restart) are looked at now. Returns the stop.

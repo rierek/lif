@@ -37,6 +37,20 @@ test.describe('trash', () => {
     expect(JSON.parse(lif.run(['show', '--json', task])).parent).toBe(epic);
   });
 
+  test('on a phone the page is headed and the delete time stands under the title', async ({ lif, app }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone only');
+    const title = 'A deleted item with a title that fills its line';
+    lif.run(['delete', '-f', await lif.create(title)]);
+    await app.goto('/trash');
+    // Shown, not only read out: a hidden heading has a box of 1 px.
+    expect((await app.page.getByRole('heading', { name: 'Trash' }).boundingBox())!.height).toBeGreaterThan(16);
+    const entry = app.trash.entry(title);
+    const name = (await entry.getByTitle(title, { exact: true }).boundingBox())!;
+    const time = (await entry.getByText(/^Deleted /).boundingBox())!;
+    expect(time.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    expect(name.width).toBeGreaterThan(150);
+  });
+
   test('Restore names the links it could not put back', async ({ lif, app }) => {
     const epic = await lif.create('Epic with a lost child', { type: 'epic' });
     const task = await lif.create('Child that is gone too', { parent: epic });

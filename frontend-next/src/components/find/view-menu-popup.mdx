@@ -1,0 +1,56 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './view-menu-popup.stories';
+
+<Meta of={Stories} />
+
+# ViewMenuPopup
+
+## Purpose
+
+The menu of ViewMenu. It is a module of its own, so it loads on the first use of the button.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  ViewMenuPopup["ViewMenuPopup (Molecule)"]:::self
+  DropdownMenu["DropdownMenu (Molecule)"]
+  DropdownMenu -->|"label=Columns"| ViewMenuPopup
+  ViewMenu["ViewMenu (Molecule)"]
+  ViewMenu --> ViewMenuPopup
+  ViewMenu["ViewMenu (Molecule)"]
+  ViewMenuPopup --> ViewMenu
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+See ViewMenu.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+A menu named by its button.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

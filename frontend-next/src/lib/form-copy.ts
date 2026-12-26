@@ -88,6 +88,9 @@ function outdated(page: number): boolean {
   }
 }
 
+/** Whether "Sign out" happened since this page was loaded: it may be a page the browser kept in memory, which heard nothing of it. */
+export const signedOutSinceLoad = (): boolean => outdated(performance.timeOrigin);
+
 type Unknown = Record<string, unknown>;
 const isObject = (value: unknown): value is Unknown => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isText = (value: unknown) => typeof value === 'string';
@@ -188,12 +191,26 @@ export function dropTabCopies(): void {
   }
 }
 
-/** "Sign out" is on its way from this tab. */
-let asked = false;
-export const askSignOut = (on: boolean): void => void (asked = on);
+/** "Sign out" of this tab that the server has not refused: on its way, or ended without its word (`lost`). */
+let asked: { lost?: boolean } | undefined;
+export const askSignOut = (on: boolean): void => void (asked = on ? {} : undefined);
+/** The "Sign out" that is on its way ended without the server's word: it may have signed this device out. */
+export const signOutLost = (): void => {
+  if (asked) asked.lost = true;
+};
+/**
+ * To be taken before the server is asked who this is. The answer of a signed-in device calls what it returns: a "Sign out" that
+ * was lost by then never arrived. One that is still on its way, or was asked for since, stays.
+ */
+export function lostSignOut(): () => void {
+  const mine = asked?.lost ? asked : undefined;
+  return () => {
+    if (asked === mine) asked = undefined;
+  };
+}
 /**
  * This page finds itself signed out. The server closes its sockets before it answers "Sign out", so that answer may never be
- * read: if the request is on its way, the sign-out is marked now.
+ * read: if the server has not refused the request, the sign-out is marked now.
  */
 export const foundSignedOut = (): void => {
   if (asked) markSignedOut();

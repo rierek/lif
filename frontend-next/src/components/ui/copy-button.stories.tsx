@@ -20,3 +20,22 @@ export const Default: Story = {
     await expect(getComputedStyle(button.firstElementChild!).fontFamily).toMatch(/mono/i);
   }
 };
+
+/** A long ID in a short room loses the end of what stands before its last part; read or selected it stays one line. */
+export const varCut: Story = {
+  args: { text: 'lif-e2e-template-MkpQEj-ucwb' },
+  render: (args) => (
+    <div className="flex w-32">
+      <CopyButton {...args} />
+    </div>
+  ),
+  play: async ({ canvasElement, args }) => {
+    const button = within(canvasElement).getByRole('button');
+    const head = button.querySelector('[style]')!;
+    await expect(head.scrollWidth).toBeGreaterThan(head.clientWidth);
+    await expect(button.getBoundingClientRect().width).toBeLessThanOrEqual(128);
+    await expect(button.innerText).toBe(args.text);
+    getSelection()!.selectAllChildren(button);
+    await expect(getSelection()!.toString()).toBe(args.text);
+  }
+};

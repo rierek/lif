@@ -1,5 +1,5 @@
 import { useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import type { Placement } from '@/graphql/writes/generated';
 import { ItemCloseDialog } from '@/components/item-detail/item-close-dialog';
 import { ItemDeleteDialog } from '@/components/item-detail/item-delete-dialog';
@@ -63,7 +63,8 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
   const router = useRouter();
   const [open, setOpen] = useState<ItemAsk | null>(ask);
   // `count` numbers the deletes: the message of a second delete of the same item (after an Undo) is a new message with a new time.
-  const [trashed, setTrashed] = useState<{ id: string; title: string; count: number } | null>(null);
+  type Trashed = ComponentProps<typeof TrashNotice>['item'];
+  const [trashed, setTrashed] = useState<(Trashed & { count: number }) | null>(null);
   const afterDelete = useRef<{ id: string; drawer: boolean; focus: ReturnType<typeof focusReturn> } | null>(null);
 
   const [seen, setSeen] = useState(ask);
@@ -78,8 +79,10 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
    */
   const showsOrder: Shows = (moved, passed) => {
     if (moved.parentId && document.querySelector(`[data-of="${CSS.escape(moved.parentId)}"]`)) return true;
-    const search = router.state.location.search as Parameters<typeof readPage>[0];
-    if (readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
+    const { pathname, search: raw } = router.state.location;
+    const search = raw as Parameters<typeof readPage>[0];
+    // The Archive is one list, whatever view its address names.
+    if (pathname.endsWith('/archive') || readPage(search).view !== 'roadmap' || searchToView(search).sort.length > 0) return false;
     const apart = roadmapApart(liveStore.getSnapshot().rows, workflow);
     return passed.length === 0 || passed.some((other) => !apart(moved, other));
   };
@@ -96,7 +99,7 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     if (at >= 0) onKeep(at);
     return at;
   };
-  const deleted = (item: { id: string; title: string }) => {
+  const deleted = (item: Trashed) => {
     setOpen(null);
     setTrashed((last) => ({ ...item, count: (last?.count ?? 0) + 1 }));
     // The focus moves once the row has left the list: into the drawer that stays (that of a child's parent too), else to the list.
@@ -136,8 +139,14 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
     }
   };
   const openSaid = (open: NonNullable<Said['open']>) => {
-    setSaid(null);
-    void router.navigate('item' in open ? { to: '.', ...openStep(latest.current.path, open.item) } : { to: '/archive', state: { reveal: open.reveal } });
+    if ('item' in open) {
+      setSaid(null);
+      void router.navigate({ to: '.', ...openStep(latest.current.path, open.item) });
+      return;
+    }
+    // "Open archive" leads away from what was done, not from the message and its Undo: only the button goes.
+    setSaid((last) => last && { ...last, open: undefined });
+    void router.navigate({ to: '/archive', state: { reveal: open.reveal } });
   };
 
   const ran = useRef<ItemAsk>(undefined);

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
+import { StatusLabel } from '@/components/item/status-label';
 import { buildWorkflow } from '@/lib/workflow';
 import { workflow } from '@/testing/items';
 import { Badge } from './badge';
@@ -32,6 +33,25 @@ export const varFoldButton: Story = {
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await expect(button).toHaveAttribute('tabindex', '-1');
   }
+};
+
+// Only the chevron, the button's own icon, turns in an open head; the status glyph looks as in a folded one.
+const onlyTheChevronTurns: Story['play'] = async ({ canvasElement }) => {
+  const button = within(canvasElement).getByRole('button');
+  await expect(getComputedStyle(button.querySelector(':scope > svg')!).rotate).toBe('90deg');
+  await expect(getComputedStyle(within(button).getByTestId('status')).rotate).toBe('none');
+};
+
+/** An open group of done work: the check stays upright. */
+export const stateOpenCompleted: Story = {
+  args: { expanded: true, children: <StatusLabel status={wf.statuses.find((s) => s.archive)!.name} /> },
+  play: onlyTheChevronTurns
+};
+
+/** An open group of started work: the half-full ring keeps its filled side. */
+export const stateOpenInProgress: Story = {
+  args: { expanded: true, children: <StatusLabel status={wf.statuses[0].name} /> },
+  play: onlyTheChevronTurns
 };
 
 /** A group without rows still names its count. */

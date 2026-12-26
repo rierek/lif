@@ -4,6 +4,10 @@ import { Text } from '@/components/ui/text';
 /** The server takes at most this many changes in one call (`MaxBatchChanges` in pkg/itemgraph/batch.go), so one Undo brings all back. */
 export const MAX_ARCHIVE = 5000;
 
+/** Why `count` cards cannot be archived now: more than one call takes, else `off`. */
+export const archiveReason = (count: number, off: string | undefined) =>
+  count > MAX_ARCHIVE ? `At most ${MAX_ARCHIVE.toLocaleString('en-US')} items at a time. Narrow the board with a filter.` : off;
+
 export interface ArchiveAllProps {
   /** The status of the column. */
   status: string;
@@ -19,9 +23,9 @@ export interface ArchiveAllProps {
   say?: boolean;
 }
 
-/** "Archive all" of a finished column of the Board, with the number it takes. It asks nothing: the message offers Undo. */
+/** "Archive all" under the cards of a finished column of the Board on a phone, with the number it takes; on the desk it is an entry of the column menu. It asks nothing: the message offers Undo. */
 export function ArchiveAll({ status, count, off, busy, onArchive, say = false }: ArchiveAllProps) {
-  const reason = count > MAX_ARCHIVE ? `At most ${MAX_ARCHIVE.toLocaleString('en-US')} items at a time. Narrow the board with a filter.` : off;
+  const reason = archiveReason(count, off);
   const stopped = busy || !!reason;
   return (
     <>

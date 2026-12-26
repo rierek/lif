@@ -33,6 +33,7 @@ export function parentAction(id: string, item: { type: string }, types: Paramete
     id: 'item.parent',
     label: `${interaction('item.parent').label}…`,
     glyph: Workflow,
+    keys: interaction('item.parent').keys![0],
     disabled: noParentReason(item.type, types),
     run: (trigger) => moveToParent(id, trigger)
   };

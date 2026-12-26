@@ -53,10 +53,11 @@ flowchart LR
 
 ## Decisions & Information
 
+- The menu of the Title head offers "Search titles…" where the page passes `onSearchTitles`: the search field takes the focus and looks in title and ID alone. While the bulk bar lies over that field the entry is off and says why (beans-6j62).
 - Replaces ItemsTable; the register ID `lif.organism.item-table` is kept (register).
 - The cells speak the roadmap's language (beans-7icb, owner 2026-12-19): the columns in the order of the roadmap (Type, Title, ID, Status, Priority), the type as TypeGlyph, the ID in mono, the status as StatusLabel, the priority as PriorityLabel; no filled badge. Sort and facets by type and status work as before. The ID takes `text-dim` instead of the faint colour of its role, so a selected row (brand wash) keeps AA.
 - Blocked is its own column after Status (beans-hzp3, owner 2026-12-19): BlockedGlyph, empty for a free item; the title cell is the title only. It sorts by the server's blocked set; the toolbar's Blocked switch stays the filter. A narrow list hides it by default, like Type, Priority and ID, so the title keeps its room.
-- A section folds (beans-c6h8): its GroupLabel is the fold button (chevron, status, count; the count stays when folded). A click on it or its row, Enter on the row, `h` or ArrowLeft folds, `l` or ArrowRight unfolds, as in the Roadmap tree; Space folds too while the table has no boxes. The table keeps the folded sections itself while it is on screen, like the Roadmap tree keeps its folds (the URL holds neither).
+- A section folds (beans-c6h8): its GroupLabel is the fold button (chevron, status, count; the count stays when folded). A click on it or its row, Enter on the row, ArrowLeft (or `j`) folds, ArrowRight (or `l`) unfolds, as in the Roadmap tree; Space folds too while the table has no boxes. The table keeps the folded sections itself while it is on screen, like the Roadmap tree keeps its folds (the URL holds neither).
 - A section heading is a row on the `group` tone of the surface ladder (owner pick G1, 2026-12-20, beans-ea52); the Roadmap line rows (`GridRow` with `section`) take the same tone.
 - The section lines keep their GroupLabel; it names the status with StatusLabel, the same glyph and name as the rows (review of beans-7icb).
 - With `onCheckedChange` (the items page, not on a phone) the rows have boxes, shown on hover, on keyboard focus and on every row once one is checked (beans-d3bc, owner pick beans-o0w9). A heading's box takes its whole section, also folded, and is mixed while a part is checked; the head box takes every item of the result, also rows out of view; a Shift range takes item rows only. While rows are checked a click toggles a row and Enter still opens. Under a coarse pointer a row is 45 px high and each box has a 44 px target.
@@ -66,6 +67,34 @@ flowchart LR
 Loading, sections, narrowed, empty, a selected row. A stale connection lets the table recede by colour (`data-stale`, Stack `tone="dim"`).
 
 ## Variants
+
+### MovedTitle
+
+#### Purpose
+
+Title moved left in its column menu.
+
+#### Preview
+
+<Canvas of={Stories.varMovedTitle} />
+
+#### Decisions & Information
+
+Every column can move; the order stands in the address (`colorder=<column>`).
+
+### HiddenTitle
+
+#### Purpose
+
+Title hidden, as an old address can still ask.
+
+#### Preview
+
+<Canvas of={Stories.varHiddenTitle} />
+
+#### Decisions & Information
+
+The group heads stand across the row, so they depend on no column.
 
 ### Narrowed
 
@@ -109,7 +138,35 @@ An ID longer than its 130 px column loses the end of its prefix, never its end (
 
 - The ID is `Text` with `keepEnd` (the roadmap row does the same in its GridCell `id`).
 
+### Selection
+
+#### Purpose
+
+The menu of one of several checked rows: how many it acts on, the steps of the palette for all of them, then "Copy N selected" (D108). A row that is not checked keeps its own menu.
+
+#### Preview
+
+<Canvas of={Stories.varSelection} />
+
+#### Decisions & Information
+
+Archive and Uncheck stay in the bulk bar.
+
 ## States
+
+### GroupChecked
+
+#### Purpose
+
+A checked group.
+
+#### Preview
+
+<Canvas of={Stories.stateGroupChecked} />
+
+#### Decisions & Information
+
+The head keeps its box and starts behind the box column.
 
 ### Empty
 
@@ -183,7 +240,7 @@ None recorded.
 
 ## Accessibility
 
-A grid named Items. A section heading is a button with `aria-expanded` (no tab stop: the row takes the keys). Click or Enter folds it; `h` or ArrowLeft folds, `l` or ArrowRight unfolds. Space folds it while there are no boxes, else it checks the section; Escape clears all checks, Mod+A checks all.
+A grid named Items. A section heading is a button with `aria-expanded` (no tab stop: the row takes the keys). Click or Enter folds it; ArrowLeft (or `j`) folds, ArrowRight (or `l`) unfolds. Space folds it while there are no boxes, else it checks the section; Escape clears all checks, Mod+A checks all.
 
 <Canvas of={Stories.interactionSectionFold} />
 

@@ -1101,6 +1101,24 @@ test.describe('dependencies on the Waves board by touch', () => {
     await expect(app.items.drawer()).toContainText('Thank the volunteers');
   });
 
+  test('after a draw from the open card the card that waits is in view, though the canvas holds one card', async ({ lif, app, page }) => {
+    const ids = await seed(lif);
+    await board(app, page, ids.fair, ids.thanks);
+    await card(page, ids.thanks).tap();
+    await handle(page, ids.thanks).tap();
+    const pane = (await page.getByTestId("wave-canvas").boundingBox())!;
+    await swipe(page, { x: pane.x + pane.width - 20, y: pane.y + pane.height - 80 }, { x: pane.x + 20, y: pane.y + pane.height - 80 });
+    await card(page, ids.hall).tap();
+    await expect.poll(waitsFor(lif, ids.hall)).toEqual([ids.thanks]);
+    // The new layout moves the card a wave on, out of the pane unless the board follows it.
+    await expect
+      .poll(async () => {
+        const waiting = (await card(page, ids.hall).boundingBox())!;
+        return (await arrow(page, 'Thank the volunteers blocks Book the hall').count()) === 1 && waiting.x >= pane.x && waiting.x + waiting.width <= pane.x + pane.width;
+      })
+      .toBe(true);
+  });
+
   test('C1: a drag from the handle with one finger draws', async ({ lif, app, page }) => {
     const ids = await seed(lif);
     await board(app, page, ids.fair, ids.thanks);

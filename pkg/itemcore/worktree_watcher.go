@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"maps"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 	"github.com/rierek/lif/internal/fsretry"
+	"github.com/rierek/lif/internal/gitutil"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -22,6 +24,10 @@ type worktreeWatcher struct {
 	worktreePath string // root of the worktree (e.g., ~/.lif/worktrees/<project>/<id>)
 	itemsDir     string // store dir inside the worktree
 	done         chan struct{}
+
+	// changed holds the IDs of the items the worktree changed since its branch
+	// left main's; nil when git cannot tell. Guarded by Core.mu.
+	changed map[string]bool
 }
 
 // WatchWorktreeItems starts watching a worktree's store directory for item changes.
@@ -50,6 +56,7 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 		worktreePath: worktreePath,
 		itemsDir:     itemsDir,
 		done:         make(chan struct{}),
+		changed:      map[string]bool{}, // nothing to show before the initial scan
 	}
 	c.worktreeWatchers[worktreePath] = wt
 	c.mu.Unlock()
@@ -91,11 +98,14 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	// Without this, items created in worktrees won't be resolvable via Get()
 	// until the watcher picks up a change event.
 	var events []ItemEvent
+	c.worktreeChangesMu.Lock()
+	c.refreshWorktreeChanges(wt)
 	c.mu.Lock()
 	if !wt.stopped() {
 		events = c.overlayWorktreeLocked(wt, nil)
 	}
 	c.mu.Unlock()
+	c.worktreeChangesMu.Unlock()
 	c.fanOut(events)
 
 	// Start the watcher goroutine
@@ -105,8 +115,52 @@ func (c *Core) WatchWorktreeItems(worktreePath string) error {
 	return nil
 }
 
+// refreshWorktreeChanges asks git which items each of the worktrees changed. It
+// must be called with c.worktreeChangesMu held and without c.mu: git takes a
+// while, and nothing else should wait for it.
+func (c *Core) refreshWorktreeChanges(wts ...*worktreeWatcher) {
+	changed := make([]map[string]bool, len(wts))
+	var wg sync.WaitGroup
+	for i, wt := range wts {
+		wg.Go(func() {
+			files, ok := gitutil.ChangedSinceFork(c.root, wt.itemsDir)
+			if !ok {
+				return
+			}
+			changed[i] = make(map[string]bool)
+			for _, file := range files {
+				// By ID: a worktree may rename or archive the file.
+				id, _ := item.ParseFilename(path.Base(file))
+				changed[i][id] = true
+			}
+		})
+	}
+	wg.Wait()
+
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for i, wt := range wts {
+		wt.changed = changed[i]
+	}
+}
+
+// watchedWorktrees returns the watchers of all worktrees.
+func (c *Core) watchedWorktrees() []*worktreeWatcher {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return slices.Collect(maps.Values(c.worktreeWatchers))
+}
+
+// unchanged reports that the worktree holds the item id as it was when its
+// branch left main's, so a difference from main is main's change. It is false
+// when git cannot tell. Must be called with Core.mu held.
+func (wt *worktreeWatcher) unchanged(id string) bool {
+	return wt.changed != nil && !wt.changed[id]
+}
+
 // overlayWorktreeLocked scans a worktree's store directory and loads item files
-// that differ from the main version into runtime state, linked to the worktree.
+// that the worktree changed and that differ from the main version into runtime
+// state, linked to the worktree.
 // only, when not nil, limits the scan to those item IDs. It returns one event
 // per item it loaded. Must be called with c.mu held.
 func (c *Core) overlayWorktreeLocked(wt *worktreeWatcher, only map[string]bool) []ItemEvent {
@@ -121,7 +175,8 @@ func (c *Core) overlayWorktreeLocked(wt *worktreeWatcher, only map[string]bool) 
 			continue
 		}
 
-		if id, _ := item.ParseFilename(entry.Name()); only != nil && !only[id] {
+		id, _ := item.ParseFilename(entry.Name())
+		if only != nil && !only[id] || wt.unchanged(id) {
 			continue
 		}
 
@@ -283,7 +338,8 @@ func (c *Core) lockForWrite() (unlock func()) {
 }
 
 // dropGoneWorktreesLocked detaches every watched worktree whose store directory
-// is gone. Must be called with c.mu held.
+// is gone. It goes by the last answer of git on what the others changed. Must be
+// called with c.mu held.
 func (c *Core) dropGoneWorktreesLocked() []ItemEvent {
 	var events []ItemEvent
 	for path, wt := range c.worktreeWatchers {
@@ -297,9 +353,12 @@ func (c *Core) dropGoneWorktreesLocked() []ItemEvent {
 // UnwatchWorktreeItems stops watching a worktree's store directory. The items
 // linked to it go back to what a fresh load would show.
 func (c *Core) UnwatchWorktreeItems(worktreePath string) {
+	c.worktreeChangesMu.Lock()
+	c.refreshWorktreeChanges(c.watchedWorktrees()...) // another worktree's version may show next
 	c.mu.Lock()
 	events := c.detachWorktreeLocked(worktreePath)
 	c.mu.Unlock()
+	c.worktreeChangesMu.Unlock()
 	c.fanOut(events)
 }
 
@@ -398,12 +457,16 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 		return
 	}
 
+	// All worktrees: a revert may show another one's version.
+	c.worktreeChangesMu.Lock()
+	c.refreshWorktreeChanges(c.watchedWorktrees()...)
 	c.mu.Lock()
 
 	// A batch that waited for the lock while the worktree was unwatched must
 	// not load it again.
 	if wt.stopped() {
 		c.mu.Unlock()
+		c.worktreeChangesMu.Unlock()
 		return
 	}
 
@@ -436,6 +499,15 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 			continue
 		}
 		loaded[newItem.ID] = true
+
+		// The worktree took its change back, or git wrote the file as it was at
+		// the fork: main's version shows.
+		if wt.unchanged(newItem.ID) {
+			if c.worktreeLinks[newItem.ID] == wt.worktreePath {
+				revert[newItem.ID] = true
+			}
+			continue
+		}
 
 		// Compare against the main repo's version on disk.
 		// If they match (e.g. after a rebase), don't link — this item
@@ -490,6 +562,7 @@ func (c *Core) handleWorktreeChanges(wt *worktreeWatcher, changes map[string]fsn
 	events = append(events, c.revertLocked(revert)...)
 
 	c.mu.Unlock()
+	c.worktreeChangesMu.Unlock()
 
 	// Fan out events to subscribers
 	c.fanOut(events)

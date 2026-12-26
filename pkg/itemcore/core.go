@@ -185,6 +185,11 @@ type Core struct {
 	worktreeWatchers       map[string]*worktreeWatcher // worktree path -> watcher
 	onWorktreeItemsChanged func()                      // called when worktree item files change
 
+	// worktreeChangesMu is held from asking git what the worktrees changed until
+	// the answer is applied, so that an older answer never follows a newer one.
+	// Take it before mu.
+	worktreeChangesMu sync.Mutex
+
 	// Event subscribers (for channel-based API)
 	subscribers map[uint64]*subscription
 	subMu       sync.RWMutex

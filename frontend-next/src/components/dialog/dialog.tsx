@@ -49,6 +49,8 @@ type DialogProps = Omit<DialogPrimitive.Root.Props, "children" | "modal"> & {
   size?: DialogSize
   /** Content below the body that stays in place, usually the buttons. */
   footer?: ReactNode
+  /** A line about the state of what the dialog holds, at the start of the foot, so it shows without scrolling. */
+  status?: ReactNode
   labels?: Partial<DialogLabels>
   className?: string
   /** Extra classes for the body, merged after its own, for example `p-0` for a preview that fills it. */
@@ -69,7 +71,7 @@ type DialogProps = Omit<DialogPrimitive.Root.Props, "children" | "modal"> & {
  * A centred modal: scrim, header with title and close button, a scrolling body and an optional footer.
  * A dialog never opens a dialog: switch views inside one dialog instead.
  */
-function Dialog({ trigger, title, description, size = "md", footer, labels: custom, className, bodyClassName, bodyRef, headerStart, initialFocus, finalFocus, children, ...root }: DialogProps) {
+function Dialog({ trigger, title, description, size = "md", footer, status, labels: custom, className, bodyClassName, bodyRef, headerStart, initialFocus, finalFocus, children, ...root }: DialogProps) {
   const labels = useMemo<DialogLabels>(() => ({ ...DEFAULT_LABELS, ...custom }), [custom])
   return (
     <DialogPrimitive.Root {...root}>
@@ -99,7 +101,16 @@ function Dialog({ trigger, title, description, size = "md", footer, labels: cust
             tabIndex={0}
             className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus-ring", bodyClassName)}
           >{children}</div>
-          {footer && <footer className="flex shrink-0 justify-end gap-2 border-t border-border px-6 py-4">{footer}</footer>}
+          {footer && (
+            <footer className="flex shrink-0 flex-wrap justify-end gap-2 border-t border-border px-6 py-4">
+              {status && (
+                <div role="status" className="mr-auto self-center text-sm text-text-muted">
+                  {status}
+                </div>
+              )}
+              {footer}
+            </footer>
+          )}
         </DialogPrimitive.Popup>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

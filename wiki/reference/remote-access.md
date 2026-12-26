@@ -79,7 +79,7 @@ curl -X POST -H "Authorization: Bearer $TOKEN" <address>/api/pairing-code
 
 To install lif, tap Share in Safari, then "Add to Home Screen". The installed app may ask for a code of its own.
 
-**Remove a phone.** List the devices and remove one by its `id`. Its open pages stop within a second, and it must pair again.
+**Remove a phone.** List the devices and remove one by its `id`. Its open pages stop within a second, and it must pair again. One browser can stand in the list more than once, for example when it signed in under two addresses, and the installed app can have a row of its own: remove every row of a lost phone.
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" <address>/api/devices
@@ -165,6 +165,7 @@ location = /lif { return 301 /lif/$is_args$args; }
 location /lif/ {
     proxy_pass http://127.0.0.1:8080/;
     proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
     proxy_set_header Upgrade $http_upgrade;
     proxy_set_header Connection "upgrade";
     proxy_read_timeout 3600s;
@@ -175,7 +176,7 @@ location /lif/ {
 lif-serve --port 8080 --public-url https://box.example.org/lif
 ```
 
-The slash at the end of `proxy_pass http://127.0.0.1:8080/;` is what removes the `/lif/` prefix; without it the server sees `/lif/…` and answers with the page for an unknown path. The `Upgrade` lines are for WebSockets. `proxy_read_timeout` keeps idle WebSockets open longer than the 60 s default.
+The slash at the end of `proxy_pass http://127.0.0.1:8080/;` is what removes the `/lif/` prefix; without it the server sees `/lif/…` and answers with the page for an unknown path. The `Upgrade` lines are for WebSockets. Every proxy must pass on the `Host` the browser sent; nginx does so only with the `Host` line. Without it lif does not see the public address, and its cookie goes to every path of the host name instead of `/lif` alone. `proxy_read_timeout` keeps idle WebSockets open longer than the 60 s default.
 
 **`--public-url` or `--require-token` is mandatory with nginx.** The proxy guard of the server recognises a proxy by the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` and `Tailscale-User-Login`. nginx adds none of them unless you write `proxy_set_header X-Forwarded-For …`. A loopback server without the flag would then serve every client of the proxy with no token and with a terminal, and nothing would warn you.
 

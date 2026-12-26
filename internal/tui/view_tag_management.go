@@ -164,7 +164,7 @@ func (m model) tagManagementChrome(innerW int) (head, localKeys string) {
 	default:
 		bs = tagManagementLocalBindings()
 	}
-	localKeys = footer(renderBindings(bs), innerW)
+	localKeys = m.frameFooter(renderBindings(bs), innerW)
 	return
 }
 
@@ -444,7 +444,7 @@ func (m model) openTagMgmtRename() (tea.Model, tea.Cmd) {
 		// happening. toastWarn mirrors update.go's own existing warn-toast
 		// precedent (e.g. the conflict/in-flight notes there); the Registry
 		// itself stays untouched (no Cmd, no save).
-		return m.showToast(toastWarn, "Unregistered tag — modification not possible", "n to define first", nil, false)
+		return m.showToast(toastWarn, "Unregistered tag — modification not possible", "n to define first", false)
 	}
 	return m.openTagMgmtInput("rename", row.name)
 }
@@ -473,7 +473,7 @@ func (m model) openTagMgmtAdopt(row tagRegistryRow) (tea.Model, tea.Cmd) {
 	// Blank-Create input either (the PO pressed n ON this row; silently
 	// opening an empty input would misread that intent).
 	if !data.ValidTagName(row.name) {
-		return m.showToast(toastWarn, "invalid tag name (a-z0-9, hyphen-separated, lowercase)", "", nil, false)
+		return m.showToast(toastWarn, "invalid tag name (a-z0-9, hyphen-separated, lowercase)", "", false)
 	}
 	defs := definedTagNames(m.tagMgmtRows)
 	return m, saveTagDefsCmd(m.store, data.AddTagDefName(defs, row.name), row.name,
@@ -581,7 +581,7 @@ func (m model) tagMgmtInputRows() []string {
 	hint := renderBindings([]keybind.Binding{relabel(keys.Enter, verb), relabel(keys.Back, "cancel")})
 	rows := []string{hint, "", m.tagMgmtInput.View()}
 	if m.tagMgmtInputErr != "" {
-		rows = append(rows, "", lipgloss.NewStyle().Foreground(theme.Red).Render(m.tagMgmtInputErr))
+		rows = append(rows, "", theme.Error.Render(m.tagMgmtInputErr))
 	}
 	return rows
 }
@@ -604,7 +604,7 @@ func (m model) openTagMgmtDeleteConfirm() (tea.Model, tea.Cmd) {
 		// bt-ct3k (E11 Item 5): mirrors openTagMgmtRename's own toast fix one
 		// function up -- a free row has no Registry Definition to delete,
 		// surfaced now instead of a silent no-op.
-		return m.showToast(toastWarn, "Unregistered tag — modification not possible", "n to define first", nil, false)
+		return m.showToast(toastWarn, "Unregistered tag — modification not possible", "n to define first", false)
 	}
 	m.tagMgmtDeleteConfirm = true
 	m.tagMgmtDeleteTarget = row.name

@@ -54,3 +54,30 @@ func TestQueryItemsBlockingFiltersSeeBlockedBy(t *testing.T) {
 	check("noBlocking", run(&model.ItemFilter{NoBlocking: &yes}), []string{"freed", "old", "target", "waits"})
 	check("isBlocked", run(&model.ItemFilter{IsBlocked: &yes}), []string{"target", "waits"})
 }
+
+// The query sorts with the shared sorter and then lists a searched ID first,
+// also under a blocking filter.
+func TestQueryItemsSearchedIDStaysFirst(t *testing.T) {
+	resolver, core := setupTestResolver(t)
+	for _, b := range []*item.Item{
+		{ID: "zz9", Slug: "zulu", Title: "Zulu", Status: "todo"},
+		{ID: "aa1", Slug: "alpha", Title: "Alpha", Status: "todo", Body: "see zz9"},
+		{ID: "ww3", Slug: "waits", Title: "Waits", Status: "todo", BlockedBy: []string{"zz9", "aa1"}},
+	} {
+		if err := core.Create(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	search, yes := "zz9", true
+	items, err := resolver.Query().Items(context.Background(), &model.ItemFilter{Search: &search, HasBlocking: &yes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, b := range items {
+		ids = append(ids, b.ID)
+	}
+	if want := []string{"zz9", "aa1"}; !slices.Equal(ids, want) {
+		t.Errorf("items = %v, want %v", ids, want)
+	}
+}

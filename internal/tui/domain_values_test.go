@@ -49,8 +49,8 @@ func TestUnsetPriorityCountsAsTheConfiguredDefault(t *testing.T) {
 	if got := idx.Children[""]; len(got) == 2 && got[0].ID != "u" {
 		t.Errorf("unset priority sorts after normal: %s first", got[0].ID)
 	}
-	if data.PriorityRank("") != data.PriorityRank("high") {
-		t.Error("PriorityRank of an unset priority differs from the default's rank")
+	if data.Comparator(item.SortPriority)(unset, &item.Item{Priority: "high"}) != 0 {
+		t.Error("an unset priority ranks differently from the default")
 	}
 	m := focusBean(fixtureModel(t, []*item.Item{unset}), "u")
 	if out := stripHint(m.View()); strings.Contains(out, "normal") {

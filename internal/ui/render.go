@@ -241,7 +241,7 @@ func renderTable(rows []Row, title string, width int, showTags bool, cfg *config
 }
 
 func renderTree(rows []Row, title string, width int, showTags bool, cfg *config.Config) string {
-	blocks, c := treeLayout(rows, rows, 0, width, showTags, cfg)
+	blocks, c := treeLayout(rows, rows, 0, width, showTags, false, cfg)
 
 	var sb strings.Builder
 	sb.WriteString(lipgloss.NewStyle().Foreground(ColorPrimary).Bold(true).Render(title))
@@ -269,8 +269,8 @@ func renderTree(rows []Row, title string, width int, showTags bool, cfg *config.
 // heading or legend. An item can use several lines (wrapped title), so a
 // caller that needs a cursor or a hit test works on whole blocks. This is the
 // one row renderer of lif roadmap and the TUI list.
-func TreeBlocks(rows []Row, width int, showTags bool, cfg *config.Config) [][]string {
-	blocks, _ := treeLayout(rows, rows, 0, width, showTags, cfg)
+func TreeBlocks(rows []Row, width int, showTags, oneLine bool, cfg *config.Config) [][]string {
+	blocks, _ := treeLayout(rows, rows, 0, width, showTags, oneLine, cfg)
 	return blocks
 }
 
@@ -283,8 +283,8 @@ const markerWidth = 2
 // also starts with markerWidth cells for Row.Marker and a gap (blank without
 // a marker), left of the tree lines, so a marker never moves a tree line or a
 // column. rows must be a subset of measure.
-func TreeBlocksMeasured(rows, measure []Row, width int, showTags bool, cfg *config.Config) [][]string {
-	blocks, _ := treeLayout(rows, measure, markerWidth, width, showTags, cfg)
+func TreeBlocksMeasured(rows, measure []Row, width int, showTags, oneLine bool, cfg *config.Config) [][]string {
+	blocks, _ := treeLayout(rows, measure, markerWidth, width, showTags, oneLine, cfg)
 	return blocks
 }
 
@@ -292,7 +292,7 @@ func TreeBlocksMeasured(rows, measure []Row, width int, showTags bool, cfg *conf
 // returns the column layout it used (renderTree needs it for the legend).
 // Column widths come from measure. markerCells is the width of the leading
 // marker column (0, or markerWidth for the interactive list), taken from width.
-func treeLayout(rows, measure []Row, markerCells, width int, showTags bool, cfg *config.Config) ([][]string, Columns) {
+func treeLayout(rows, measure []Row, markerCells, width int, showTags, oneLine bool, cfg *config.Config) ([][]string, Columns) {
 	c := NewColumns(measure, width-markerCells, showTags, cfg)
 
 	leadWidth := c.Indent + c.Type + c.Gap
@@ -336,7 +336,12 @@ func treeLayout(rows, measure []Row, markerCells, width int, showTags bool, cfg 
 		padding := strings.Repeat(" ", max(0, leadWidth-DisplayWidth(conn)-DisplayWidth(word)))
 		lead := markerCell + TreeLine.Render(conn) + st.render(word) + padding
 
-		parts := WrapText(r.Item.Title, body)
+		var parts []string
+		if oneLine {
+			parts = []string{Truncate(r.Item.Title, body)}
+		} else {
+			parts = WrapText(r.Item.Title, body)
+		}
 		// The ID is padded to c.ID, the width rightWidth() already charges
 		// the title for. Rendering it unpadded spent the title's cells and
 		// left everything after a short ID ragged (renderTable pads it).

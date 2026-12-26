@@ -25,6 +25,8 @@ The in-app help (`?`) has a Views section with one line per view and layout and 
 
 The header reads `> <repo>: <View>`. The focused pane is marked by color only. Hidden by default in tree, flat and ready: `completed` and `scrapped` items. The filter field `Archive` shows them.
 
+An empty list says why: it is loading, the store has no items, no item is open or ready, or the filter hides all items. It also names the next key: create an item, show all items (from Ready), or clear the filter (`X` for the filter fields, `esc` while a search is active).
+
 ## Tree view
 
 - The tree is the roadmap (`lif roadmap`). At start only the milestones and the roots `Unscheduled` and `Not on roadmap` show, all collapsed. Every level is sorted like `lif roadmap`.
@@ -32,7 +34,8 @@ The header reads `> <repo>: <View>`. The focused pane is marked by color only. H
 - The tree pane width is the larger of one third of the screen and `layout.tree_width` (default 36, 24 to 60). At 140 columns it is 46.
 - In the layouts Roadmap and Roadmap + filter the tree renders like `lif roadmap`: the same type and status words, wrapped titles, ID on the right, tree lines and colors, at the width of the pane. An item can use several lines; the cursor bar marks all of them, a click on any line selects the item, and scrolling keeps the whole item visible. `▾` and `▸` in the first cell of the line, followed by a gap, left of the tree lines and the type word, show an open and a collapsed node (two cells wider than `lif roadmap`, which has no markers). Only expanded nodes show. The columns are measured over every node, open or not, so opening or closing a node does not move them (`lif roadmap` measures only the rows it prints). Beside the detail pane (layout Roadmap + filter + details) the rows stay compact: one glyph row per item.
 - Tree and flat lists have no column header.
-- Sorting and menus use the status, type and priority lists of `.lif.yml` in configured order. Values the config does not name sort last.
+- Sorting and menus use the status, type and priority lists of `.lif.yml` in configured order. Values the config does not name sort last. An item without a priority counts as `normal`.
+- Children of one item, as in the detail relations, stand in the order of `lif list`: status, manual order (`lif order`), priority, type, title. Lists across parents (flat, Ready, the pickers) leave the manual order out, because it compares only siblings.
 
 Closed at start, opened with `zR`:
 
@@ -89,6 +92,12 @@ The footer shows `column n/m` for the focus column and `n redundant` when the fo
 
 When a layout change leaves the focused region out, focus moves to the list, or to the detail in layout Details. `tab` and `shift+tab` never change the layout.
 
+A small terminal keeps its rows for the list:
+
+- Below 20 rows the footer is cut to one line; `?` still lists every key. The `watch unavailable` notice moves to the start of that line. A list title takes one line. The search box of the roadmap and the flat list is one line. The repository picker drops its logo. The Waves view shows its path as one line and the board without a border.
+- Below 15 rows or below 46 columns the filter bar is hidden while it has no focus; `f` or `tab` shows it. Below 15 rows the focused bar is one line, `▸` marks the focused field, and it takes the place of the search line. Below 46 columns the bar shows only the focused field.
+- While the bar is hidden, the search line starts with the number of filtered fields and `archive shown` when Archive is set to shown, then the active filters.
+
 ## Focus ring
 
 `tab` moves focus to the next target, `shift+tab` to the previous one. Both wrap at the ends and never change the layout. Each layout has its own ring:
@@ -122,7 +131,7 @@ The detail is a box form. The boxes are, from top: `Title · <id>`, `Status (s)`
 - When the last footer line has room, the roadmap footer shows these keys at its right edge (`[ ]`, `zo zc`, `zR zM`). The block is not shown in the flat list, in Ready, or while a menu or overlay is open.
 - `enter` opens, `esc` goes back. `ctrl+r` reloads. `K` opens the command palette.
 - The TUI watches the store: a change from another process appears without a key press.
-- Mouse: always on. Wheel scrolls the list (or the detail body). A left click selects a row; a second click within 500 ms expands or collapses an item with children. Clicking a detail box opens its editor or picker. A click on a filter field focuses it and opens its value menu; in the open menu a click on a value toggles it and a click outside closes the menu. The mouse is ignored in forms, other overlays, the lobby and tag management. Without a detail pane, a click does not reach the former detail area.
+- Mouse: always on. The wheel moves the cursor in the roadmap (tree and flat) and in Ready, and scrolls the detail body; it does nothing in Waves, the repository picker, tag management, or while a menu, dialog, form, search input or help is open. A left click selects a row; a second click within 500 ms expands or collapses an item with children. Clicking a detail box opens its editor or picker. A click on a filter field focuses it and opens its value menu; in the open menu a click on a value toggles it and a click outside closes the menu. The mouse is ignored in forms, other overlays, the lobby and tag management. Without a detail pane, a click does not reach the former detail area.
 
 ## Search and filters
 

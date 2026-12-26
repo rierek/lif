@@ -144,3 +144,51 @@ func TestWriteBuiltOnAnOutdatedCopyIsRefusedOnce(t *testing.T) {
 		t.Errorf("item = %q, %s: want both writes", got.Body, got.Priority)
 	}
 }
+
+// The file moved on while memory and the client still hold the old state: the
+// write is refused before its gate runs. A file that cannot be read is an error
+// of its own, not a conflict.
+func TestGateDoesNotRunForAnIfMatchTheFileHasLeft(t *testing.T) {
+	const id = "beans-gi01"
+	for name, change := range map[string]struct {
+		file     func(path string, content []byte) error
+		conflict bool
+	}{
+		"another process wrote the file": {func(path string, content []byte) error {
+			return os.WriteFile(path, append(content, "written elsewhere\n"...), 0o644)
+		}, true},
+		"the file cannot be read": {func(path string, _ []byte) error {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			return os.Mkdir(path, 0o755)
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			r := newTestResolver(t)
+			createTyped(t, r, id, "task", "")
+			held := mustGet(t, r, id)
+			path := filepath.Join(r.Core.Root(), held.Path)
+			content, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := change.file(path, content); err != nil {
+				t.Fatal(err)
+			}
+			gates := 0
+			r.BeforeMutation = func(Mutation) (bool, error) { gates++; return true, nil }
+			etag, status := held.ETag(), "in-progress"
+
+			_, err = r.UpdateItem(context.Background(), id, model.UpdateItemInput{Status: &status, IfMatch: &etag})
+
+			var mismatch *itemcore.ETagMismatchError
+			if err == nil || errors.As(err, &mismatch) != change.conflict {
+				t.Errorf("write = %v, want a conflict: %v", err, change.conflict)
+			}
+			if gates != 0 {
+				t.Errorf("the gate ran %d times", gates)
+			}
+		})
+	}
+}

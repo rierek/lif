@@ -1355,7 +1355,9 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 
 // refreshLocked brings memory up to the file that backs stored, which a refused
 // write found it to differ from. Without a readable file memory stays. It sends
-// no event: the file watcher does.
+// no event: that comes from the file watcher, with the write that put the two
+// apart. A whole reload of the store can put them apart without one; then
+// subscribers learn the state with the next change.
 func (c *Core) refreshLocked(stored *item.Item) {
 	path := c.backingFileLocked(stored)
 	if path == "" {
@@ -1395,6 +1397,12 @@ func (c *Core) backingFileLocked(stored *item.Item) string {
 	return filepath.Join(c.root, stored.Path)
 }
 
+// mainPathLocked is the path of the item's file in the main store. The Path of a
+// linked item is that of its worktree file, which can have another name.
+func (c *Core) mainPathLocked(stored *item.Item) string {
+	return cmp.Or(c.mainPaths[stored.ID], stored.Path)
+}
+
 // worktreeFile is the file of an item in the worktree store dir: the one of its
 // name, else the one the worktree renamed or moved into a folder, found by ID,
 // else the name a new file gets.
@@ -1409,7 +1417,11 @@ func worktreeFile(dir, id, slug string) string {
 }
 
 func etagOfFile(path string) (string, error) {
-	content, err := os.ReadFile(path)
+	var content []byte
+	err := fsretry.Do(func() (err error) {
+		content, err = os.ReadFile(path)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
@@ -1462,7 +1474,11 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {
-		current, _ = etagOfFile(path) // "" for a file that is gone
+		var err error
+		// "" for a file that is gone
+		if current, err = etagOfFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("reading item %s: %w", prev.ID, err)
+		}
 	}
 	if err := conflict(ifMatch, prev.ReadETag(), current); err != nil {
 		c.refreshLocked(stored)
@@ -1539,10 +1555,9 @@ func (c *Core) Delete(id string) error {
 	if err != nil {
 		return err
 	}
-	targetItem := c.items[targetID]
 
 	// Remove from disk
-	path := filepath.Join(c.root, targetItem.Path)
+	path := filepath.Join(c.root, c.mainPathLocked(c.items[targetID]))
 	if err := os.Remove(path); err != nil {
 		return err
 	}
@@ -1584,7 +1599,8 @@ func (c *Core) Archive(id string) error {
 	}
 
 	// Check if already archived
-	if c.isArchivedPath(targetItem.Path) {
+	mainPath := c.mainPathLocked(targetItem)
+	if c.isArchivedPath(mainPath) {
 		c.mu.Unlock()
 		return nil // Already archived, nothing to do
 	}
@@ -1597,8 +1613,8 @@ func (c *Core) Archive(id string) error {
 	}
 
 	// Move the file
-	oldPath := filepath.Join(c.root, targetItem.Path)
-	newRelPath := ArchiveDir + "/" + filepath.Base(targetItem.Path)
+	oldPath := filepath.Join(c.root, mainPath)
+	newRelPath := ArchiveDir + "/" + filepath.Base(mainPath)
 	newPath := filepath.Join(c.root, newRelPath)
 
 	if err := os.Rename(oldPath, newPath); err != nil {

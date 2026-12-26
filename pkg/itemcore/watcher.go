@@ -382,6 +382,11 @@ func (c *Core) loadChangedLocked(path string) (ItemEvent, bool) {
 	if existed && c.worktreeLinks[newItem.ID] != "" && c.dirty[newItem.ID] && stored.ETag() != newItem.ETag() {
 		return ItemEvent{}, false
 	}
+	// Main has caught up with the worktree, by a merge for one: the item is no
+	// longer changed there, so its next edit goes to main.
+	if c.dirty[newItem.ID] {
+		delete(c.worktreeLinks, newItem.ID)
+	}
 	c.setItemLocked(newItem.ID, newItem)
 	delete(c.dirty, newItem.ID) // Disk is now up-to-date
 

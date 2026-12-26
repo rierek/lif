@@ -276,3 +276,62 @@ func TestWorktreeRemovalWithSecondWorktreeMatchesRestart(t *testing.T) {
 		})
 	}
 }
+
+// Once main holds what the worktree changed, after a merge, an edit goes to main
+// and stays there when the worktree is removed.
+func TestEditAfterMergeReachesMain(t *testing.T) {
+	core, itemsDir, wt, mainFile := removalStore(t)
+	merged := contentOf(t, filepath.Join(wt, filepath.Base(itemsDir), filepath.Base(mainFile)))
+	if err := os.WriteFile(mainFile, []byte(merged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	core.mu.Lock()
+	core.loadChangedLocked(mainFile) // the main watcher
+	core.mu.Unlock()
+
+	b, err := core.Get("aa")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.Status = "completed"
+	if err := core.Update(b, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := contentOf(t, mainFile); !strings.Contains(got, "status: completed") {
+		t.Errorf("main file:\n%s", got)
+	}
+	core.UnwatchWorktreeItems(wt)
+	if b, err := core.Get("aa"); err != nil || b.Status != "completed" {
+		t.Errorf("after the removal: %+v, %v", b, err)
+	}
+}
+
+// The worktree gave its file another name: delete and archive take main's file.
+func TestDeleteAndArchiveOfItemRenamedInWorktree(t *testing.T) {
+	for name, run := range map[string]func(*Core, string) error{"delete": (*Core).Delete, "archive": (*Core).Archive} {
+		t.Run(name, func(t *testing.T) {
+			core, itemsDir := setupTestCore(t)
+			main := createTestItem(t, core, "aa", "A", "todo").Path
+			wt := t.TempDir()
+			writeWorktreeFile(t, itemsDir, wt, "aa--renamed.md", contentOf(t, filepath.Join(itemsDir, main))+"\nworktree text\n")
+			if err := core.WatchWorktreeItems(wt); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(core.UnwatchAllWorktrees)
+
+			if err := run(core, "aa"); err != nil {
+				t.Fatal(err)
+			}
+
+			if _, err := os.Stat(filepath.Join(itemsDir, main)); !os.IsNotExist(err) {
+				t.Errorf("main file: %v, want none", err)
+			}
+			if name == "archive" {
+				if got := contentOf(t, filepath.Join(itemsDir, ArchiveDir, main)); strings.Contains(got, "worktree text") {
+					t.Errorf("archived file:\n%s", got)
+				}
+			}
+		})
+	}
+}

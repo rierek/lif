@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { answers } from '@/lib/page-check';
+import { pressUnder } from '@/lib/press-under';
 import { cn } from '@/lib/utils';
 import { Button } from './button';
 import { PageNotice } from './page-notice';
+import { MESSAGES_ID } from './toast-region';
 
 const FAILED = 'lif:load-failed';
 const LOADED = 'lif:loaded';
@@ -47,6 +49,18 @@ export interface LoadFailedProps {
   };
 }
 
+/** Takes everything in `root` out of the page but `kept` and what holds it, and returns what it took; without `kept`, `root` itself. */
+function inertAllBut(kept: HTMLElement | null | undefined, root: HTMLElement | null): HTMLElement[] {
+  const parts: HTMLElement[] = [];
+  if (!kept && root) parts.push(root);
+  for (let node = kept; node && node !== root; node = node.parentElement) {
+    for (const other of node.parentElement?.children ?? []) if (other !== node) parts.push(other as HTMLElement);
+  }
+  const taken = parts.filter((part) => !part.inert);
+  for (const part of taken) part.inert = true;
+  return taken;
+}
+
 /**
  * What stands where a part of the page could not be loaded (`lazyPart`): a deploy removed the files an open tab still asks for, or the
  * network failed. A part of the page gets one line and "Reload". The drawer gets its title, the reason, "Try again" and "Close", in
@@ -60,15 +74,21 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
   const onClose = drawer?.onClose;
   const sheet = drawer !== undefined && !drawer.slot;
   const retry = useRef<HTMLButtonElement>(null);
-  // As a sheet it covers the page: the focus goes to "Try again" and the page leaves the tab order, as under the drawer.
+  // As a sheet it covers the page: the focus goes to "Try again" and the page leaves the tab order, as under the drawer. The
+  // messages stay, they stand over it; and a press on the search box reaches it.
   useEffect(() => {
     if (!sheet) return;
-    const page = document.getElementById('root');
+    const taken = inertAllBut(document.getElementById(MESSAGES_ID)?.parentElement, document.getElementById('root'));
+    // A press on what left the page arrives at what holds it.
+    const press = (event: MouseEvent) => {
+      if (event.isTrusted && (event.target as Element).querySelector('[data-over-sheet]')) pressUnder(event);
+    };
+    document.addEventListener('click', press);
     const opener = document.activeElement;
-    if (page) page.inert = true;
     retry.current?.focus();
     return () => {
-      if (page) page.inert = false;
+      document.removeEventListener('click', press);
+      for (const part of taken) part.inert = false;
       if (opener instanceof HTMLElement) opener.focus();
     };
   }, [sheet]);
@@ -102,7 +122,7 @@ export function LoadFailed({ drawer }: LoadFailedProps) {
       className={cn(
         'flex flex-col gap-3 bg-drawer text-sm text-text',
         // As a sheet it takes the place the drawer opens in, over everything that failed with it.
-        drawer.slot ? 'sticky top-4 rounded-md border border-status-danger p-4' : 'pointer-events-auto fixed inset-x-0 top-12 bottom-0 z-[60] rounded-t-md border-t border-status-danger p-6'
+        drawer.slot ? 'sticky top-4 rounded-md border border-status-danger p-4' : 'pointer-events-auto fixed inset-x-0 top-12 bottom-(--notices-cover,0px) z-40 overflow-y-auto rounded-t-md border-t border-status-danger p-6'
       )}
     >
       <p className="wrap-break-word">

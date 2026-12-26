@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { firstTarget, keptTarget, type NavLane } from '@/lib/board';
+import { BOARD_REVEAL, type Reveal } from '@/lib/use-return-focus';
 
 /**
  * Where "Show all in the list" left a board, by the address it had: Back returns there, once. `current` is the card to give the
@@ -27,6 +29,31 @@ export function useBoardFocus(box: HTMLElement | null, nav: readonly NavLane[], 
   useEffect(() => {
     if (openId && nav.some((lane) => lane.open && lane.cells.some((cell) => cell.includes(openId)))) setCurrent(openId);
   }, [openId]);
+
+  // A card asked for from outside (`reveal`) is drawn, takes the focus and comes into view, wherever the board is scrolled.
+  const latest = useRef(nav);
+  latest.current = nav;
+  useEffect(() => {
+    if (!box) return;
+    const onReveal = (event: Event) => {
+      const to = (event as CustomEvent<Reveal>).detail;
+      const lanes = latest.current.filter((lane) => lane.open);
+      const key =
+        typeof to === 'string'
+          ? lanes.some((lane) => lane.cells.some((cell) => cell.includes(to)))
+            ? to
+            : undefined
+          : (lanes.map((lane) => lane.cells[to.column]?.[0]).find(Boolean) ?? firstTarget(latest.current));
+      if (!key) return;
+      flushSync(() => setCurrent(key));
+      const target = targetOf(box, key);
+      target?.focus({ preventScroll: true });
+      target?.closest('[data-board-key]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      if (target) event.preventDefault();
+    };
+    window.addEventListener(BOARD_REVEAL, onReveal);
+    return () => window.removeEventListener(BOARD_REVEAL, onReveal);
+  }, [box]);
 
   const focused = useRef<Element | null>(null);
   useLayoutEffect(() => {

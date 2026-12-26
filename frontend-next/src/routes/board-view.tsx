@@ -19,7 +19,7 @@ import { useCardMove } from '@/lib/use-card-move';
 import { isFiltered } from '@/components/find/facet-state';
 import type { Found } from '@/lib/use-find';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
-import { focusMain, useReturnFocus } from '@/lib/use-return-focus';
+import { focusMain, useReturnFocus, reveal } from '@/lib/use-return-focus';
 import type { PageSettings } from '@/lib/view-url';
 import { useWorkflow } from '@/lib/workflow';
 
@@ -54,7 +54,7 @@ interface BoardViewProps {
       complete: (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => void;
       scrap: (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => void;
       /** Archive several items at once, without a question. */
-      archiveAll: (ids: readonly string[], opener: HTMLElement | null) => void;
+      archiveAll: (ids: readonly string[], opener: HTMLElement | null, onEnd: (done: boolean) => void) => void;
     };
 }
 
@@ -106,14 +106,23 @@ export default function BoardView({ state, onChange, found, settings, onSettings
   const openParents = useMemo(() => openParentIds(all.values(), workflow), [all, workflow]);
   const { moveToParent, archiveAll, ...common } = verbs;
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
-  // "Archive all" of one column that is on its way: its button says so until the page no longer holds the items.
-  const [archiving, setArchiving] = useState<readonly string[]>([]);
+  // The items of an "Archive all" on its way: the button of their column says so.
+  const [archiving, setArchiving] = useState<ReadonlySet<string>>();
   const archive: ColumnArchive = {
     off: (rows) => writesOff ?? rows.map((row) => heldBack(row.id)).find(Boolean),
-    busy: (rows) => archiving.length > 0 && rows.some((row) => archiving.includes(row.id) && verbs.itemOff?.(row.id) === 'Saving…'),
+    busy: (rows) => !!archiving && rows.some((row) => archiving.has(row.id)),
     run: (ids, opener) => {
-      setArchiving(ids);
-      archiveAll(ids, opener);
+      const column = board.columns.findIndex((each) => each.status.name === all.get(ids[0]!)?.status);
+      setArchiving(new Set(ids));
+      archiveAll(ids, opener, (done) => {
+        setArchiving(undefined);
+        // The button left with its cards: the focus goes to the first card of its column, else of the board.
+        if (done)
+          requestAnimationFrame(() => {
+            const at = document.activeElement;
+            if (!at || at === document.body || at.closest('[data-board]')) reveal({ column });
+          });
+      });
     }
   };
   const menu = (row: Row) =>

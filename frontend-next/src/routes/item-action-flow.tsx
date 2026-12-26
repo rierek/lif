@@ -24,7 +24,8 @@ import { useWorkflow } from '@/lib/workflow';
 export type ItemAsk = { opener: HTMLElement | null } & (
   /** `onEnd` hears how the Complete or Scrap dialog closed: with the item closed, or not. */
   | { kind: 'complete' | 'scrap' | 'delete'; id: string; onEnd?: (done: boolean) => void }
-  | { kind: 'archive'; ids: readonly string[] }
+  /** `onEnd` hears whether the items left for the archive. */
+  | { kind: 'archive'; ids: readonly string[]; onEnd?: (done: boolean) => void }
   | { kind: 'unarchive'; id: string; title?: string }
   | { kind: 'place'; id: string; position: Placement }
   | { kind: 'unparent'; id: string }
@@ -148,6 +149,8 @@ export default function ItemActionFlow({ ask, path, onKeep, onItemOff }: ItemAct
       // A refusal leaves the item, and its sheet, where they are.
       const stay = result.undo !== undefined && ask.kind === 'archive' ? latest.current.closeSheetOf(ids) : -1;
       focus.back(ids[0]!, stay < 0 ? latest.current.path.length > 0 : stay > 0, stay < 0);
+      // After `focus.back`: a board that says where its focus goes has the last word.
+      if (ask.kind === 'archive') ask.onEnd?.(result.undo !== undefined);
     });
   }, [ask]); // eslint-disable-line react-hooks/exhaustive-deps -- once per ask
 

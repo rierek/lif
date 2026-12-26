@@ -15,6 +15,14 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('at 320 px nothing in the drawer scrolls sideways, also with a long file name', async ({ page, app, lif }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const id = await lif.create('Onetitlewordsolongthatthefilenameoffersnoplacetobreakit', { status: 'todo' });
+    await app.goto(`/items?item=${id}`);
+    await expect(page.getByTestId('path')).toContainText(id);
+    expect(await page.getByRole('dialog').evaluate((sheet) => Math.max(...[sheet, ...sheet.querySelectorAll('*')].map((el) => (getComputedStyle(el).overflowX === 'auto' || getComputedStyle(el).overflowY === 'auto' ? el.scrollWidth - el.clientWidth : 0))))).toBe(0);
+  });
+
   test('the drawer docks only while the list keeps its width beside it (beans-ugtn)', async ({ page, app, lif }, testInfo) => {
     test.skip(testInfo.project.name === 'phone', 'a phone has the sheet at every width');
     await lif.create('Narrow item');

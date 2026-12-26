@@ -196,7 +196,7 @@ test.describe('archive view', () => {
 
     await type(page, 'Rent the string lights');
     await expect(palette(page).getByText('No item outside the archive matches “Rent the string lights”.')).toBeVisible();
-    await expect(palette(page).getByRole('option')).toHaveText(['Search the archive for “Rent the string lights”', /^New item “Rent the string lights”/]);
+    await expect(palette(page).getByRole('option')).toHaveText(['Search the archive for “Rent the string lights”', /^New item “Rent the string lights”/, 'Search in: title, description…']);
     await expect(lead(page)).toHaveAttribute('data-highlighted');
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/\/archive/);
@@ -207,7 +207,7 @@ test.describe('archive view', () => {
     await expect(app.items.domRow('Book the market square')).toBeVisible();
     await type(page, 'zzqx');
     await expect(palette(page).getByText('Nothing matches “zzqx”.')).toBeVisible();
-    await expect(palette(page).getByRole('option')).toHaveText([/^New item “zzqx”/, 'Search the archive for “zzqx”']);
+    await expect(palette(page).getByRole('option')).toHaveText([/^New item “zzqx”/, 'Search the archive for “zzqx”', 'Search in: title, description…']);
   });
 
   test('an exact archived ID, in any letter case, leads the palette and opens the item, also when a live title names it', async ({ lif, app, page }) => {

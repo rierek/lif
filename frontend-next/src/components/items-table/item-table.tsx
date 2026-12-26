@@ -69,6 +69,8 @@ export interface TableHeads {
   /** The order of the columns as the view holds it; empty: the default order. */
   order: readonly string[];
   onOrder: (order: readonly string[]) => void;
+  /** "Search titles…" in the menu of the Title head: the search field takes the focus and looks in titles alone (`false`: it could not). */
+  onSearchTitles?: () => boolean;
 }
 
 /**
@@ -149,6 +151,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
   };
   const columnFilter = (id: string) =>
     heads.filter.columns.some((column) => column.id === id && column.facet) ? { ...heads.filter, id, state, onChange: onStateChange } : undefined;
+  const columnActions = (id: string) => (id === 'title' && heads.onSearchTitles ? [{ label: 'Search titles…', focus: heads.onSearchTitles }] : undefined);
 
   const sections = state.sort.length === 0 && !filtered;
   // The folded sections, like the folds of the Roadmap tree: the table keeps them while it is on screen.
@@ -208,6 +211,7 @@ export function ItemTable({ rows, loading, filtered, state, onStateChange, actio
           ) : undefined
         }
         columnFilter={columnFilter}
+        columnActions={columnActions}
         onMoveColumn={moveColumnBy}
         viewState={state}
         onViewStateChange={onStateChange}

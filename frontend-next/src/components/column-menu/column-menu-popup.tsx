@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { MenuPopup, type PopupProps } from '@/components/data-table/data-table-menus';
 import { MAX_SORT, type Column, type TableView } from '@/components/data-table/data-table-model';
 import { withSortOnly, withSortThen } from '@/components/data-table/data-table-view-edits';
@@ -12,7 +13,12 @@ export interface ColumnAction {
   /** Why it is off; `true`: off and the label says why. */
   off?: string | true;
   /** `opener` is the head: a dialog that follows returns the focus there. */
-  run: (opener: HTMLElement | null) => void;
+  run?: (opener: HTMLElement | null) => void;
+  /**
+   * Instead of `run`, for an entry that moves the focus elsewhere: it runs once the menu has closed (before that the menu holds the
+   * focus and takes it back). `false`: it moved nothing, so the head takes the focus.
+   */
+  focus?: () => boolean;
 }
 
 /** The "Filter" of a column: the values of one field as the Filter button of the toolbar counts and checks them. */
@@ -85,16 +91,16 @@ function Filter({ rows, columns, state, id, onChange }: ColumnFilter) {
 }
 
 /** The entries, in their own component: a closed menu asks for none. */
-function Entries({ entries, opener }: { entries: () => ColumnEntries; opener: PopupProps['trigger'] }) {
+function Entries({ entries, opener, onFocusEntry }: { entries: () => ColumnEntries; opener: PopupProps['trigger']; onFocusEntry: (focus: () => boolean) => void }) {
   const { actions = [], sort, filter, move, hide } = entries();
   const groups = [
+    sort && <Sort {...sort} />,
     actions.length > 0 &&
-      actions.map(({ label, off, run }) => (
-        <DropdownMenuItem key={label} disabled={off} onClick={() => run(opener.current)}>
+      actions.map(({ label, off, run, focus }) => (
+        <DropdownMenuItem key={label} disabled={off} onClick={() => (focus ? onFocusEntry(focus) : run?.(opener.current))}>
           {label}
         </DropdownMenuItem>
       )),
-    sort && <Sort {...sort} />,
     filter && <Filter {...filter} />,
     (move || hide) && [
       move && (
@@ -124,9 +130,18 @@ function Entries({ entries, opener }: { entries: () => ColumnEntries; opener: Po
 
 /** The menu of ColumnMenu, loaded on the first focus, hover or press of its head (`useMenuTrigger`). */
 export function ColumnMenuPopup({ popup, entries }: ColumnMenuPopupProps) {
+  const focus = useRef<() => boolean>(undefined);
+  const finalFocus = () => {
+    const entry = focus.current;
+    if (!entry) return popup.trigger.current;
+    focus.current = undefined;
+    // Asked while React takes the menu out, when it drops events, a click among them: the entry runs right after.
+    queueMicrotask(() => entry() || popup.trigger.current?.focus());
+    return false;
+  };
   return (
-    <MenuPopup {...popup} align="start">
-      <Entries entries={entries} opener={popup.trigger} />
+    <MenuPopup {...popup} align="start" finalFocus={finalFocus}>
+      <Entries entries={entries} opener={popup.trigger} onFocusEntry={(entry) => (focus.current = entry)} />
     </MenuPopup>
   );
 }

@@ -91,8 +91,8 @@ test.describe('search', () => {
     await (await find(page).openSearch()).fill('zzzqqq');
     const empty = page.getByTestId('found-nothing');
     await expect(empty.getByRole('heading', { level: 2, name: 'No items found' })).toBeVisible();
-    await expect(empty).toContainText('Nothing in 2 items matches zzzqqq.');
-    await expect(empty.getByRole('button')).toHaveText(['Clear search', 'Search the archive']);
+    await expect(empty).toContainText('Nothing in 2 items matches zzzqqq in title, description.');
+    await expect(empty.getByRole('button')).toHaveText(['Search everywhere', 'Clear search', 'Search the archive']);
     // A search alone is cleared in its field: no chip, so no Clear all row beside the way out.
     await expect(find(page).clearAll()).toHaveCount(0);
     await expect(page.getByTestId('clear-search')).toHaveText('Clear search');
@@ -111,7 +111,7 @@ test.describe('search', () => {
     await (await find(page).openSearch()).fill('zzzqqq');
     await expect(page.getByTestId('found-nothing')).toBeVisible();
     await expect(find(page).clearAll()).toBeVisible();
-    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search', 'Search the archive']);
+    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Search everywhere', 'Clear search', 'Search the archive']);
 
     await page.getByTestId('clear-search').click();
     await expect(find(page).search()).toHaveValue('');
@@ -240,5 +240,140 @@ test.describe('search', () => {
     // alike, or a small quadratic part, does not.
     expect(long).toBeLessThan(7 * short);
     expect(await page.locator('tbody tr').count()).toBeLessThan(200);
+  });
+});
+
+test.describe('search places', () => {
+  const places = (page: Page) => page.locator('[data-slot=search]').getByRole('button', { name: /^Search (in|everywhere)/ });
+  const place = (page: Page, name: string) => page.getByRole('menuitemcheckbox', { name });
+  const asked = (page: Page) => new URL(page.url()).searchParams.getAll('in');
+  const found = (page: Page) => async () => (await page.locator('tbody [data-testid="title"]').allTextContents()).sort();
+  const head = (page: Page) => page.getByRole('button', { name: /^Title, column menu/ });
+
+  async function seed(lif: { create: (title: string, opts?: { body?: string; tags?: string[]; extra?: Record<string, string> }) => Promise<string> }) {
+    await lif.create('Phone holder');
+    await lif.create('Charger', { body: 'For the phone.' });
+    await lif.create('Cable', { tags: ['phone', 'zebra'] });
+    await lif.create('Adapter', { extra: { device: 'phone' } });
+  }
+
+  // Criteria 14 and 15.
+  test('the search looks only where the person picked, and tags and extra fields find their items', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(row(page, /Charger/)).toBeVisible();
+    // A folded search shows no button.
+    await expect(places(page)).toHaveCount(0);
+    const box = await find(page).openSearch();
+    await box.fill('phone');
+    await expect.poll(found(page)).toEqual(['Charger', 'Phone holder']);
+    await expect(places(page)).toHaveAccessibleName('Search in title, description');
+    expect(asked(page)).toEqual([]);
+
+    await places(page).click();
+    await place(page, 'Description').click();
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+    expect(asked(page)).toEqual(['title']);
+    await expect(box).toHaveAttribute('placeholder', 'Search titles…');
+    // The last checked place stays.
+    await expect(place(page, 'Title and ID')).toHaveAttribute('aria-disabled', 'true');
+    await page.keyboard.press('Escape');
+    await expect(places(page)).toBeFocused();
+    // Half a word is found in the title.
+    await box.fill('hon');
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+
+    await places(page).click();
+    await place(page, 'Tags and extra fields').click();
+    await page.keyboard.press('Escape');
+    await box.fill('phone');
+    await expect.poll(found(page)).toEqual(['Adapter', 'Cable', 'Phone holder']);
+    expect(asked(page)).toEqual(['title', 'meta']);
+    await page.reload();
+    await expect(places(page)).toHaveAccessibleName('Search in title, fields');
+    await expect.poll(found(page)).toEqual(['Adapter', 'Cable', 'Phone holder']);
+  });
+
+  test('the field keeps the choice while it has no text, and the address then says nothing of it', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(row(page, /Charger/)).toBeVisible();
+    const box = await find(page).openSearch();
+    const steps = await page.evaluate(() => history.length);
+    await places(page).click();
+    await place(page, 'Description').click();
+    await expect(places(page)).toHaveAccessibleName('Search in title');
+    await page.keyboard.press('Escape');
+    expect(new URL(page.url()).search).toBe('');
+    // No text, no step of the history.
+    expect(await page.evaluate(() => history.length)).toBe(steps);
+
+    await box.fill('phone');
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+    expect(asked(page)).toEqual(['title']);
+    await box.fill('');
+    await expect(shown(page)).toHaveText('4 items');
+    expect(asked(page)).toEqual([]);
+    await expect(places(page)).toHaveAccessibleName('Search in title');
+    await box.fill('phone');
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+  });
+
+  // Criterion 17.
+  test('a limited search that finds nothing names its places and searches everywhere', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items?q=zebra`);
+    const nothing = page.getByTestId('found-nothing');
+    await expect(nothing).toContainText('Nothing in 4 items matches zebra in title, description.');
+    await nothing.getByRole('button', { name: 'Search everywhere' }).click();
+    await expect.poll(found(page)).toEqual(['Cable']);
+    expect(asked(page)).toEqual(['title', 'body', 'meta']);
+    await expect(places(page)).toHaveAccessibleName('Search everywhere');
+
+    await (await find(page).openSearch()).fill('qqqq');
+    await expect(nothing).toContainText('Nothing in 4 items matches qqqq.');
+    await expect(nothing.getByRole('button', { name: 'Search everywhere' })).toHaveCount(0);
+  });
+
+  test('an unknown place in the address is ignored', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items?q=phone&in=bogus`);
+    await expect.poll(found(page)).toEqual(['Charger', 'Phone holder']);
+    await expect(places(page)).toHaveAccessibleName('Search in title, description');
+  });
+
+  test('"Search titles…" in the Title head opens the field on titles, also a second time', async ({ page, lif }) => {
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(row(page, /Charger/)).toBeVisible();
+    const choose = async () => {
+      await head(page).click();
+      await page.getByRole('menuitem', { name: 'Search titles…' }).click();
+      await expect(find(page).search()).toBeFocused();
+      await expect(places(page)).toHaveAccessibleName('Search in title');
+    };
+    await choose();
+    await find(page).search().fill('phone');
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+    await places(page).click();
+    await place(page, 'Description').click();
+    await page.keyboard.press('Escape');
+    await expect.poll(found(page)).toEqual(['Charger', 'Phone holder']);
+    await find(page).filterButton().focus();
+    await choose();
+    await expect.poll(found(page)).toEqual(['Phone holder']);
+    expect(asked(page)).toEqual(['title']);
+  });
+
+  test('on a phone the open field takes the whole row', async ({ page, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'phone only');
+    await seed(lif);
+    await page.goto(`${lif.baseURL}/items`);
+    await expect(row(page, /Charger/)).toBeVisible();
+    await find(page).openSearch();
+    const field = (await page.locator('[data-slot=search]').boundingBox())!;
+    const bar = (await page.locator('[data-slot=data-view-toolbar]').boundingBox())!;
+    expect(field.width).toBeGreaterThan(bar.width - 2);
+    await expect(places(page)).toBeInViewport();
   });
 });

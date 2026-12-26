@@ -29,11 +29,13 @@ export interface PopupProps {
   /** The item that takes the focus when the menu has opened; none for a pointer open (the menu itself has it). */
   highlight: Highlight
   align: "start" | "end"
+  /** Where the focus goes when the menu closes; the trigger by default. `false`: an entry moves it itself. */
+  finalFocus?: Menu.Popup.Props["finalFocus"]
   children: ReactNode
 }
 
 /** The popup of a menu opened by `useMenuTrigger`. */
-export function MenuPopup({ open, onOpenChange, trigger, highlight, align, children }: PopupProps) {
+export function MenuPopup({ open, onOpenChange, trigger, highlight, align, finalFocus = trigger, children }: PopupProps) {
   const popup = useRef<HTMLDivElement>(null)
   return (
     <Menu.Root
@@ -55,7 +57,7 @@ export function MenuPopup({ open, onOpenChange, trigger, highlight, align, child
     >
       <Menu.Portal>
         <Menu.Positioner anchor={trigger} align={align} sideOffset={4} className="z-50">
-          <Menu.Popup ref={popup} className={POPUP} finalFocus={trigger} aria-labelledby={trigger.current?.id || undefined}>
+          <Menu.Popup ref={popup} className={POPUP} finalFocus={finalFocus} aria-labelledby={trigger.current?.id || undefined}>
             {children}
           </Menu.Popup>
         </Menu.Positioner>

@@ -43,6 +43,8 @@ import { ConnectionNote } from '@/components/connection-note';
 import { useItemSheet } from '@/lib/use-item-sheet';
 import { useNarrowArea, useWidthRem } from '@/lib/use-narrow';
 import { readPage, searchToView, viewBase, viewToSearch, withPage, type ItemsView, type PageSettings, type ViewSearch } from '@/lib/view-url';
+import { focusSearch } from '@/lib/focus-search';
+import type { SearchPlace } from '@/lib/search-places';
 import { focusMain } from '@/lib/use-return-focus';
 import { useWorkflow } from '@/lib/workflow';
 import { WRITES_OFF } from '@/lib/connection';
@@ -127,19 +129,33 @@ export function ItemsPage() {
   const narrow = useNarrowArea(area);
   // Two full drawers need room for both and a readable list.
   const sheets = sheetsFor(sheet.shown.length, areaRem);
+  // The search places stay chosen while the page is open, also with no text; the address names them only with a text, and then it says them.
+  const [places, setPlaces] = useState<SearchPlace[]>([]);
   const state = useMemo(() => {
     const view = searchToView(search, narrow);
+    if (view.search === '') view.searchIn = places;
     return elsewhere ? { ...view, scope: null, ready: false } : view;
-  }, [search, narrow, elsewhere]);
+  }, [search, narrow, elsewhere, places]);
+  if (state.search !== '' && state.searchIn.join() !== places.join()) setPlaces(state.searchIn);
 
   // The first keystroke of a search is one Back step (it returns to the view before); the rest of the typing replaces that entry.
   // Every other change is one Back step. The page settings, the open item and the form of a new one stay.
   // A view change drops the mark of the open: the entry below is no longer the page as it was.
   const change = useCallback(
-    (next: DataViewState, replace = false) =>
-      navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) }),
-    [navigate, narrow]
+    (next: DataViewState, replace = false) => {
+      setPlaces(next.searchIn);
+      // Other places without a text are no step of the history: the address says nothing of them.
+      if (next.search === '' && next.searchIn.join() !== places.join()) return;
+      return navigate({ to: '.', search: (prev) => ({ ...withPage(viewToSearch(next, narrow, prev), readPage(prev)), item: prev.item, new: prev.new, parent: prev.parent }), replace, state: () => ({}) });
+    },
+    [navigate, narrow, places]
   );
+  // "Search titles…" of the Title head: the field opens and looks in titles alone. `false`: no field can take the focus.
+  const searchTitles = () => {
+    if (!focusSearch()) return false;
+    void change({ ...state, searchIn: ['title'] });
+    return true;
+  };
   /** The plain list of Items, scoped to `scope`; with the open item unless `keep` is off. */
   const scopeList = (scope: string, keep = true) =>
     navigate({ to: '/items', search: (prev: ViewSearch) => ({ view: viewToSearch({ ...searchToView({}, narrow), scope }, narrow, {}).view, item: keep ? prev.item : undefined }) });
@@ -233,7 +249,7 @@ export function ItemsPage() {
     (id, on) => change({ ...state, hidden: on ? state.hidden.filter((each) => each !== id) : [...state.hidden, id] }),
     changed ? () => void resetColumns() : undefined
   );
-  const tableHeads = { filter: { rows: count.rows, columns }, order: page.columnOrder, onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }) };
+  const tableHeads = { filter: { rows: count.rows, columns }, order: page.columnOrder, onOrder: (columnOrder: readonly string[]) => void setSettings({ columnOrder }), onSearchTitles: searchTitles };
   const viewColumns = list ? tableChecks : board ? boardColumns : undefined;
   // "5 of 7 columns" stays while a person has hidden a column; on a phone the view button says it.
   const hid = list ? state.hidden.some((id) => !base.includes(id)) : board && statusColumns.some(({ id }) => page.hiddenColumns.includes(id));

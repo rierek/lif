@@ -370,7 +370,7 @@ test.describe('desk', () => {
     await expect(page.getByText('Nothing in 2 items matches “None”.')).toBeVisible();
     await entry(page, 'Text').click();
     await expect(page.getByText('Nothing in 2 items matches “Text”.')).toBeVisible();
-    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Clear search']);
+    await expect(page.getByTestId('found-nothing').getByRole('button')).toHaveText(['Search everywhere', 'Clear search']);
   });
 
   test('unreadable views: the section says why and offers Try again, Save view is not offered, items work', async ({ page, lif, app }) => {

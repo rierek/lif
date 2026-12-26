@@ -150,6 +150,8 @@ flowchart LR
   Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
   SearchBox["SearchBox (Molecule)"]
   Button -->|"appearance=outline"| SearchBox
+  SearchPlacesMenu["SearchPlacesMenu (Molecule)"]
+  Button --> SearchPlacesMenu
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
   StartSection["StartSection (Molecule)"]

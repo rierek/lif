@@ -1,6 +1,7 @@
 import type { DataViewState, FacetChoice } from '@/components/data-view/data-view';
 import { checkedOf } from '@/components/data-view-toolbar/data-view-toolbar-model';
 import type { ItemFilter } from '@/graphql/generated';
+import { searchFilter } from '@/lib/search-places';
 
 /** The data-view field (column) ids the server can filter on by value lists, with the ItemFilter fields that take their values. */
 const LIST_FIELDS = {
@@ -41,7 +42,7 @@ const NOTHING: ItemFilter = { hasParent: true, noParent: true };
 export function toItemFilter(state: DataViewState): ItemFilter | undefined {
   const filter: ItemFilter = {};
   const search = state.search.trim();
-  if (search !== '') filter.search = search;
+  if (search !== '') Object.assign(filter, searchFilter(search, state.searchIn));
   for (const [field, names] of Object.entries(LIST_FIELDS)) {
     const choice = state.facets[field];
     if (!choice) continue;

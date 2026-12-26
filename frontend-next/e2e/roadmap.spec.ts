@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Route } from '@playwright/test';
 import { test, expect } from './app';
 
 // The Roadmap view of the items page (`/items?view=roadmap`): lines and their work as a tree, the keys, the side sheet, the settings in the URL,
@@ -19,14 +20,14 @@ test.describe('roadmap', () => {
   test('says that the archive could not be read, not that there is no milestone, and tries again', async ({ lif, app, page }) => {
     await lif.create('Line Old', { type: 'milestone', status: 'completed' });
     lif.run(['archive']);
-    const asksIds = (url: URL) => url.href.includes('ItemIds');
-    await page.route(asksIds, (route) => route.abort());
+    const refuseIds = (route: Route) => ((route.request().postData() ?? '').includes('query ItemIds') ? route.abort() : route.fallback());
+    await page.route('**/api/graphql', refuseIds);
     await app.goto('/items?view=roadmap');
     const error = page.getByTestId('roadmap-error');
     await expect(error).toContainText('The archived milestones could not be read.');
     await expect(page.getByTestId('roadmap-empty')).toHaveCount(0);
 
-    await page.unroute(asksIds);
+    await page.unroute('**/api/graphql', refuseIds);
     await error.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByTestId('roadmap-archived')).toBeVisible();
   });

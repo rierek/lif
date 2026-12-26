@@ -199,6 +199,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		return fmt.Errorf("server error: %w", err)
 	}
 	defer ln.Close()
+	opts.storeRoot = core.Root()
 	access, err := newServeAccess(ln.Addr(), opts)
 	if err != nil {
 		return err
@@ -229,10 +230,14 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 
 	// Create Gin router
 	router := gin.New()
+	// gin would answer /playground/ with a redirect before any guard runs, to a
+	// path without the prefix a proxy stripped.
+	router.RedirectTrailingSlash = false
 
 	// Add middleware
 	router.Use(accessLog(gin.DefaultWriter))
-	router.Use(gin.Recovery())
+	router.Use(recoverPanic)
+	router.Use(noStoreAPI)
 
 	// Access guards come first: a refused request takes no WebSocket slot and
 	// reaches no handler.
@@ -246,23 +251,9 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	router.Use(maxBodyMiddleware(maxRequestBodyBytes))
 	router.Use(newConnLimiter(maxWebSocketConnections).Middleware())
 
-	// CORS middleware
-	router.Use(func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-		if allowed := checker.CORSOrigin(origin); allowed != "" {
-			c.Header("Access-Control-Allow-Origin", allowed)
-			if allowed != "*" {
-				c.Header("Vary", "Origin")
-			}
-		}
-		c.Header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		c.Header("Access-Control-Allow-Headers", "Content-Type")
-		if c.Request.Method == "OPTIONS" {
-			c.AbortWithStatus(204)
-			return
-		}
-		c.Next()
-	})
+	registerSignIn(router, access)
+	registerDevices(router, access)
+
 	projectRoot := filepath.Dir(core.Root())
 	h, err := startHub(access, projectRoot)
 	if err != nil {
@@ -273,27 +264,11 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Create GraphQL server with explicit transports. A remote server refuses
 	// the hub fields unless --allow-remote-agent says otherwise (see hubGate):
 	// every agent, worktree, file-change and editor operation then fails with
-	// the reason, and the UI learns from agentEnabled to hide the hub. The
-	// resolver gets only the managers a served field reads: the agent manager
-	// and the forge belong to the hub fields; the terminal fields (startRun,
-	// writeTerminalInput) read the worktree manager and the port allocator; no
-	// item field reads any of them.
-	resolver := &graph.Resolver{
-		CoreResolver: newResolver(),
-		TerminalMgr:  h.terminals,
-		ProjectRoot:  projectRoot,
-	}
-	if access.agentEnabled() {
-		resolver.AgentMgr = h.agents
-		resolver.Forge = h.forge
-	}
-	if access.agentEnabled() || access.terminalEnabled() {
-		resolver.WorktreeMgr = h.worktrees
-		resolver.PortAlloc = h.ports
-	}
-	es := graph.NewExecutableSchema(graph.Config{Resolvers: resolver})
+	// the reason, and the UI learns from agentEnabled to hide the hub.
+	es := graph.NewExecutableSchema(graph.Config{Resolvers: newServeResolver(access, h, projectRoot)})
 	gqlHandler := handler.New(es)
 	gqlHandler.SetErrorPresenter(presentGraphQLError)
+	gqlHandler.AroundOperations(limitSubscriptions)
 	gqlHandler.AroundOperations(func(ctx context.Context, next graphql.OperationHandler) graphql.ResponseHandler {
 		return next(itemgraph.WithDeleteRun(ctx))
 	})
@@ -304,6 +279,7 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	// Add transports in order (WebSocket first for upgrade handling)
 	gqlHandler.AddTransport(transport.Websocket{
 		KeepAlivePingInterval: 10 * time.Second,
+		InitFunc:              withSubscriptionSlots,
 		Implementation:        gqlWebsocketImplementation{checkOrigin: checker.CheckOriginFunc()},
 	})
 	gqlHandler.AddTransport(transport.Options{})
@@ -426,6 +402,27 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 	}
 
 	return nil
+}
+
+// newServeResolver builds the GraphQL resolver of the server. It gets only the
+// managers a served field reads: the agent manager and the forge belong to the
+// hub fields; the terminal fields (startRun, writeTerminalInput) read the
+// worktree manager and the port allocator; no item field reads any of them.
+func newServeResolver(access serveAccess, h *hub, projectRoot string) *graph.Resolver {
+	resolver := &graph.Resolver{
+		CoreResolver: newResolver(),
+		TerminalMgr:  h.terminals,
+		ProjectRoot:  projectRoot,
+	}
+	if access.agentEnabled() {
+		resolver.AgentMgr = h.agents
+		resolver.Forge = h.forge
+	}
+	if access.agentEnabled() || access.terminalEnabled() {
+		resolver.WorktreeMgr = h.worktrees
+		resolver.PortAlloc = h.ports
+	}
+	return resolver
 }
 
 // newWorktreeManager builds the worktree manager for the store at storeRoot.

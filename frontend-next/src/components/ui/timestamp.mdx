@@ -26,6 +26,8 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 ```mermaid
 flowchart LR
   Timestamp["Timestamp (Atom)"]:::self
+  DeviceRow["DeviceRow (Molecule)"]
+  Timestamp --> DeviceRow
   ItemContent["ItemContent (Organism)"]
   Timestamp --> ItemContent
   TrashList["TrashList (Organism)"]

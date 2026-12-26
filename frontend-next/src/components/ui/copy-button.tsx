@@ -9,12 +9,14 @@ type CopyButtonProps = {
   what: string;
   /** What the button says in place of the text, for a text too long to print. */
   label?: string;
+  /** `small` (default), in a row of text; `default` beside other buttons. */
+  size?: 'default' | 'small';
   /** With `label`: what the text is about, for the accessible name ("Copy path: <about>"), where several buttons stand. */
   about?: string;
 };
 
 /** A text that copies itself on a click; for a moment its name says Copied. */
-export function CopyButton({ text, what, label, about }: CopyButtonProps) {
+export function CopyButton({ text, what, label, about, size = 'small' }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -33,7 +35,7 @@ export function CopyButton({ text, what, label, about }: CopyButtonProps) {
   return (
     <Button
       appearance={label ? 'outline' : 'link'}
-      size="small"
+      size={size}
       label={label ? undefined : copied ? `Copied ${text}` : `Copy ${what} ${text}`}
       {...(label && about ? { 'aria-label': `${copied ? 'Copied' : label}: ${about}` } : {})}
       // The ID is a control of its own, not a link in a line of text: its 16 px line takes a 44 px hit area under a coarse pointer.

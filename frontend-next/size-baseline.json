@@ -1,5 +1,5 @@
 {
-  "bytes": 180858,
+  "bytes": 185830,
   "allowedStepBytes": 2000,
   "budgetBytes": 200000,
   "lazyBudgets": {
@@ -15,6 +15,6 @@
     "/src/(?:.*/)?(?:editor|graph)(?:[/.-]|$)",
     "/src/graphql/writes/",
     "/src/lib/mutat(?:e|or)\\.ts",
-    "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|@dnd-kit|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs)/"
+    "/node_modules/(?:@codemirror|codemirror|@tiptap|prosemirror-[^/]+|@xyflow|reactflow|@dnd-kit|d3-[^/]+|cytoscape|@dagrejs|dagre|elkjs|uqr)/"
   ]
 }

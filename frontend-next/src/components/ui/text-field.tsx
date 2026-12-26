@@ -19,8 +19,7 @@ export type TextFieldProps = {
    */
   fill?: boolean;
   /**
-   * A text area that takes the height its flex column leaves, at least 8rem and at first that of `rows`; on a touch screen
-   * its text is 16 px, so that iOS does not zoom into it.
+   * A text area that takes the height its flex column leaves, at least 8rem and at first that of `rows`.
    */
   stretch?: boolean;
   /** Takes no typing and no keyboard on a touch screen, and keeps its look: a text to read and to select. */
@@ -43,6 +42,8 @@ export type TextFieldProps = {
   disabled?: boolean;
   /** The box takes the focus when it mounts, with its text selected, so typing replaces it. */
   autoFocus?: boolean;
+  /** With `autoFocus`: the cursor goes behind the text and nothing is selected, for text the person typed. */
+  caretAtEnd?: boolean;
 };
 
 /**
@@ -50,12 +51,15 @@ export type TextFieldProps = {
  * (`--control-height`, 44 px under a coarse pointer). A box that is off stays focusable and keeps its text (`readOnly` with
  * `aria-disabled`), so a focus inside it is not lost when a write pauses.
  */
-export function TextField({ value, onValueChange, rows, grow = false, fill = false, stretch = false, readOnly = false, disabled = false, autoFocus = false, ...props }: TextFieldProps) {
+export function TextField({ value, onValueChange, rows, grow = false, fill = false, stretch = false, readOnly = false, disabled = false, autoFocus = false, caretAtEnd = false, ...props }: TextFieldProps) {
   const box = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   // A box opened on request starts with its text selected: the first key replaces it.
   useEffect(() => {
-    if (autoFocus) box.current?.select();
+    if (autoFocus && !caretAtEnd) box.current?.select();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the box mounts
+  useEffect(() => {
+    if (autoFocus && caretAtEnd) box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+  }, [caretAtEnd]); // eslint-disable-line react-hooks/exhaustive-deps -- when the text comes back
   const shared = { ...props, ref: box, value, readOnly: disabled || readOnly, 'aria-disabled': disabled || undefined, autoFocus };
   return rows || grow || fill || stretch ? (
     // Where the browser cannot size a box to its text, the lines of the text set the rows.
@@ -68,7 +72,7 @@ export function TextField({ value, onValueChange, rows, grow = false, fill = fal
         'py-2',
         grow && 'field-sizing-content max-h-48 min-h-(--control-height) resize-y',
         fill && 'field-sizing-content max-h-[50dvh] min-h-32 @columns:max-h-none @columns:min-h-64 @columns:flex-1',
-        stretch && 'min-h-32 grow resize-none pointer-coarse:text-base'
+        stretch && 'min-h-32 grow resize-none'
       )}
     />
   ) : (

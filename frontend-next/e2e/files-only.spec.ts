@@ -19,7 +19,7 @@ function watchOperations(page: Page): string[] {
   };
   page.on('request', (req) => {
     if (!new URL(req.url()).pathname.endsWith('/api/graphql')) return;
-    take(req.method() === 'GET' ? new URL(req.url()).searchParams.get('query') ?? undefined : req.postDataJSON()?.query);
+    take(req.postDataJSON()?.query);
   });
   page.on('websocket', (ws) =>
     ws.on('framesent', ({ payload }) => {
@@ -56,7 +56,7 @@ test.describe('files-only server', () => {
     expect(roots).toContain('subscription.itemChanged');
     await expect.poll(() => roots).toContain('query.item');
     // The project's workflow (statuses, types, priorities, defaults) and its saved views are read-only item data too.
-    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults', 'query.views', 'subscription.itemCountsChanged', 'subscription.integrityChanged'];
+    const allowed = ['subscription.itemChanged', 'query.item', 'query.items', 'query.statuses', 'query.types', 'query.priorities', 'query.createDefaults', 'query.views', 'subscription.itemCountsChanged', 'subscription.integrityChanged', 'query.projectName'];
     expect(roots.filter((r) => !allowed.includes(r))).toEqual([]);
   });
 

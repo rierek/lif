@@ -1,0 +1,53 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './qr-code.stories';
+
+<Meta of={Stories} />
+
+# QrCode
+
+## Purpose
+
+A QR code of a link.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  QrCode["QrCode (Atom)"]:::self
+  PairDialog["PairDialog (Organism)"]
+  QrCode -->|"label=QR code with the sign-in link"| PairDialog
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- Black on white in both themes: a camera reads nothing else reliably.
+- The library (`uqr`) loads only with the pairing dialog.
+
+## Variants
+
+None.
+
+## States
+
+None.
+
+## Accessibility
+
+An image with a name that says what it holds.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

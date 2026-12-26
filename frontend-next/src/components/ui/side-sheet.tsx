@@ -41,7 +41,8 @@ export interface SideSheetProps {
 // less 2rem, which ignores the header above the column. Expanded, the readable width grows to hold a main and a side column (76rem).
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 // On a phone the sheet rises from the bottom edge to just under the top bar, so the list stays in view above it.
-const PHONE = 'h-[calc(100dvh-3rem)]';
+// The height is of the room the viewport leaves: inside the safe areas and above the page notices.
+const PHONE = 'h-[calc(100%-3rem)]';
 // With `fill` the panel and the box around its content are columns, so the last part of the content can take the height left.
 const FILL = 'flex flex-col *:flex *:min-h-0 *:flex-1 *:flex-col';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.

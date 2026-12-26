@@ -2,13 +2,16 @@ package web
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"embed"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 )
 
@@ -93,9 +96,13 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 	index, err := fs.ReadFile(fsys, "index.html")
 	built := err == nil
 	var rewrite func([]byte, int) []byte
+	var policy string // of index.html; empty for the SvelteKit build
 	if built {
 		if rewrite, err = rewriteFor(index); err != nil {
 			return nil, err
+		}
+		if !isSvelteKit(index) {
+			policy = contentSecurityPolicy(index)
 		}
 	}
 
@@ -123,6 +130,9 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		// A file of the build. A directory is no route and is never listed.
 		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
+			if strings.HasSuffix(p, ".webmanifest") { // not in the type table of every system
+				w.Header().Set("Content-Type", "application/manifest+json")
+			}
 			fileServer.ServeHTTP(w, r)
 			return
 		}
@@ -150,6 +160,9 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 			http.NotFound(w, r)
 			return
 		}
+		if policy != "" {
+			w.Header().Set("Content-Security-Policy", policy)
+		}
 		serveHTML(w, rewrite(index, depth))
 	}), nil
 }
@@ -171,12 +184,40 @@ func serveHTML(w http.ResponseWriter, body []byte) {
 // base './' (relative assets, literal <head>). Any other page is an error.
 func rewriteFor(index []byte) (func([]byte, int) []byte, error) {
 	switch {
-	case bytes.Contains(index, []byte(`"/_app/`)):
+	case isSvelteKit(index):
 		return rewriteSvelteKitIndex, nil
 	case bytes.Contains(index, []byte("<head>")):
 		return rewriteViteIndex, nil
 	}
 	return nil, errors.New(`index.html is no SvelteKit build and has no literal "<head>" for the <base href>`)
+}
+
+func isSvelteKit(index []byte) bool {
+	return bytes.Contains(index, []byte(`"/_app/`))
+}
+
+// inlineScript matches a <script> element; group 1 holds its attributes,
+// group 2 its text.
+var inlineScript = regexp.MustCompile(`(?is)<script([^>]*)>(.*?)</script>`)
+
+// contentSecurityPolicy is the policy of the Vite build whose page is index:
+// scripts come from this server only, and the inline ones of the page (the
+// first-paint theme) run by their hash, so an event handler or a script that
+// the text of an item smuggles into the page does not run. Diagrams and the
+// editor set inline styles, and a PDF or picture may come from any host.
+func contentSecurityPolicy(index []byte) string {
+	scripts := "'self'"
+	// A browser hashes the text it parsed, with every line end as "\n".
+	for _, m := range inlineScript.FindAllSubmatch(bytes.ReplaceAll(index, []byte("\r\n"), []byte("\n")), -1) {
+		if !bytes.Contains(bytes.ToLower(m[1]), []byte("src=")) {
+			sum := sha256.Sum256(m[2])
+			scripts += " 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
+		}
+	}
+	return "default-src 'none'; script-src " + scripts + "; style-src 'self' 'unsafe-inline'; " +
+		"img-src 'self' data: http: https:; media-src 'self' http: https:; font-src 'self'; " +
+		"connect-src 'self' http: https:; worker-src 'self'; manifest-src 'self'; " +
+		"base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 }
 
 // rootPath is the path from a URL that has depth slashes below the app root

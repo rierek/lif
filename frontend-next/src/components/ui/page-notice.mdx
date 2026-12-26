@@ -1,0 +1,85 @@
+import { ArgTypes, Canvas, Controls, Meta } from '@storybook/addon-docs/blocks';
+import * as Stories from './page-notice.stories';
+
+<Meta of={Stories} />
+
+# PageNotice
+
+## Purpose
+
+One line over the foot of the window for what concerns the whole page.
+
+## Preview
+
+<Canvas of={Stories.Default} />
+
+<Controls of={Stories.Default} />
+
+## Composition
+
+{/* AUTOGEN:composition START */}
+
+Generated from the import tree (`scripts/gen-composition.mjs`): left the parts it uses, right the parts and pages that use it; an edge names the literal props passed.
+
+```mermaid
+flowchart LR
+  PageNotice["PageNotice (Molecule)"]:::self
+  ToastRegion["ToastRegion (Layout)"]
+  ToastRegion --> PageNotice
+  FormCopyTold["FormCopyTold (Page)"]
+  PageNotice --> FormCopyTold
+  LoadFailed["LoadFailed (Molecule)"]
+  PageNotice -->|"danger=true, role=alert"| LoadFailed
+  PageNotices["PageNotices (Page)"]
+  PageNotice -->|"danger=true, role=alert, yields=true"| PageNotices
+  classDef self stroke-width:3px
+```
+
+{/* AUTOGEN:composition END */}
+
+## Decisions & Information
+
+- It stands above the bottom bar of a phone and clear of the home indicator.
+- `routes/page-notices.tsx` shows the signed-out, new-version and install notices; `LoadFailed` uses it for a part that did not load.
+
+## Variants
+
+None.
+
+## States
+
+### SignedOut
+
+#### Purpose
+
+Signed out while text is unsaved.
+
+#### Preview
+
+<Canvas of={Stories.stateSignedOut} />
+
+#### Decisions & Information
+
+None recorded.
+
+### InstallHint
+
+#### Purpose
+
+A phone browser that was not asked before.
+
+#### Preview
+
+<Canvas of={Stories.stateInstallHint} />
+
+#### Decisions & Information
+
+None recorded.
+
+## Accessibility
+
+`status` waits its turn; `alert` is announced at once.
+
+## Properties
+
+<ArgTypes of={Stories.Default} />

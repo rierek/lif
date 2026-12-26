@@ -399,15 +399,16 @@ test.describe('item content', () => {
     const subject = await lif.create('Held', { blockedBy: gate });
     // The blocked answer comes late, as on a slow link: a view that asks before it has it would ask twice.
     await app.page.route(
-      (url) => url.search.includes('operationName=BlockedIds'),
+      (url) => url.pathname.endsWith('/graphql'),
       async (route) => {
+        if (!(route.request().postData() ?? '').includes('"operationName":"BlockedIds"')) return route.fallback();
         await new Promise((resolve) => setTimeout(resolve, 600));
         await route.continue();
       }
     );
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     await app.goto(`/items?item=${subject}`);
     await expect(app.items.details().getByRole('grid', { name: 'Blocked by' }).getByRole('row')).toHaveCount(1);
@@ -425,7 +426,7 @@ test.describe('item content', () => {
     await app.page.waitForTimeout(1_000); // the opening asks have settled
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     lif.update(gate, { status: 'completed' });
     await expect(blockers).toHaveCount(0, { timeout: 5_000 });
@@ -449,7 +450,7 @@ test.describe('item content', () => {
     await expect.poll(async () => (await lif.graphql<{ item: { archived: boolean } | null }>(`{ item(id: "${id}") { archived } }`)).item?.archived).toBe(true);
     const asks: string[] = [];
     app.page.on('request', (request) => {
-      if (/operationName=ItemBody/.test(request.url()) || /"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
+      if (/"operationName":"ItemBody"/.test(request.postData() ?? '')) asks.push(request.url());
     });
     await app.goto(`/items?item=${id}`);
     const details = app.items.details();

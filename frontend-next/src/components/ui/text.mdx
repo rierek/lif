@@ -58,6 +58,10 @@ flowchart LR
   Text -->|"variant=body"| DependencyBar
   DescriptionField["DescriptionField (Molecule)"]
   Text -->|"variant=label, variant=meta"| DescriptionField
+  DevicePanel["DevicePanel (Organism)"]
+  Text -->|"variant=description"| DevicePanel
+  DeviceRow["DeviceRow (Molecule)"]
+  Text -->|"variant=label, variant=meta"| DeviceRow
   DifferenceList["DifferenceList (Molecule)"]
   Text -->|"variant=label, variant=meta, variant=code"| DifferenceList
   DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
@@ -110,6 +114,8 @@ flowchart LR
   Text -->|"variant=label, truncate=true, variant=description"| LaneHead
   LoadingNote["LoadingNote (Molecule)"]
   Text -->|"variant=body, role=status"| LoadingNote
+  PairDialog["PairDialog (Organism)"]
+  Text -->|"variant=body, breakAnywhere=true, variant=heading"| PairDialog
   PaletteFlow["PaletteFlow (Page)"]
   Text -->|"variant=meta"| PaletteFlow
   PaletteItem["PaletteItem (Page)"]
@@ -130,6 +136,8 @@ flowchart LR
   Text -->|"variant=meta"| ProblemsView
   RelationField["RelationField (Molecule)"]
   Text -->|"variant=meta, variant=body, variant=id"| RelationField
+  RemoveDeviceDialog["RemoveDeviceDialog (Organism)"]
+  Text -->|"variant=body"| RemoveDeviceDialog
   RoadmapView["RoadmapView (Page)"]
   Text -->|"variant=description, variant=code"| RoadmapView
   SavedViewBar["SavedViewBar (Molecule)"]

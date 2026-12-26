@@ -24,8 +24,10 @@ export const Default: Story = {
     await expect(box).toHaveTextContent('open https://lif.example/ and type this code:');
     await expect(within(box).getByTestId('pairing-code')).toHaveTextContent('4921 7038');
     await expect(box).toHaveTextContent(/Works once, for 4:[23]\d more minutes\./);
-    await expect(within(box).getByRole('button', { name: 'Copy link' })).toBeVisible();
-    await expect(within(box).getByRole('button', { name: 'Cancel' })).toBeVisible();
+    // Both buttons of the foot have one size.
+    const [copy, cancel] = ['Copy link', 'Cancel'].map((name) => within(box).getByRole('button', { name }).getBoundingClientRect());
+    await expect(copy.height).toBe(cancel.height);
+    await expect(copy.top).toBe(cancel.top);
   }
 };
 

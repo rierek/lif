@@ -516,6 +516,10 @@ test('text in Complete and Scrap comes back after a reload, closing asks first, 
   await reload(page);
   await expect(complete.getByLabel('Summary')).toHaveValue('half of a summary');
   await expect(complete.getByLabel('Commit')).toHaveValue('HEAD');
+  // As the edit form: it says so, and the caret stands behind the text that is back.
+  await expect(complete.getByText(RESTORED)).toBeVisible();
+  await expect(complete.getByLabel('Summary')).toBeFocused();
+  expect(await complete.getByLabel('Summary').evaluate((box: HTMLTextAreaElement) => [box.selectionStart, box.selectionEnd])).toEqual([17, 17]);
 
   await complete.getByRole('button', { name: 'Cancel' }).click();
   await question.getByRole('button', { name: 'Keep editing' }).click();
@@ -538,6 +542,8 @@ test('text in Complete and Scrap comes back after a reload, closing asks first, 
   await scrap.getByLabel('Reason').fill('not needed');
   await reload(page);
   await expect(scrap.getByLabel('Reason')).toHaveValue('not needed');
+  await expect(scrap.getByLabel('Reason')).toBeFocused();
+  await expect(scrap.getByText(RESTORED)).toBeVisible();
   expect(await stored(page)).toHaveLength(1);
   await scrap.getByRole('button', { name: 'Scrap', exact: true }).click();
   await expect(scrap).toHaveCount(0);

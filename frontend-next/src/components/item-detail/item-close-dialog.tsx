@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button';
 import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
 import { Form } from '@/components/ui/form';
 import { FormField } from '@/components/ui/form-field';
+import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
+import { RESTORED } from '@/components/item-edit/form-state';
 import { type CloseCopy, closeId, readCopy, useFormCopy } from '@/lib/form-copy';
 import { ConflictError } from '@/lib/mutate';
 import { mutator } from '@/lib/mutator';
@@ -37,7 +39,7 @@ type ItemCloseDialogProps = {
  * and the section (`## Summary of Changes`, `## Reason for Scrapping`, D95). The write is based on the item as the dialog opened. A refusal
  * keeps the dialog and the typed text and shows the server's message; a conflict says so and relabels the button, which then sends with the
  * item as it is now. An item that is closed already (a write whose answer got lost, or another writer) takes no second section text.
- * Typed text is kept as in the edit form (`lib/form-copy`): a reload brings it back, and closing asks before it goes.
+ * Typed text is kept as in the edit form (`lib/form-copy`): a reload brings it back and says so, and closing asks before it goes.
  */
 export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogProps) {
   const { title, action } = COPY[kind];
@@ -50,6 +52,8 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
   const [commit, setCommit] = useState(stored?.commit ?? '');
   const [reason, setReason] = useState(stored?.reason ?? '');
   const [asking, setAsking] = useState(false);
+  // The field that gets the focus back with its text, the caret behind it, as the edit form does.
+  const back = stored && (kind === 'scrap' ? 'reason' : stored.summary ? 'summary' : 'commit');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -107,7 +111,7 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
       title={title}
       description={row?.title}
       size="sm"
-      initialFocus={cancel}
+      initialFocus={back ? () => document.getElementById(formId)?.querySelector<HTMLElement>('[data-restored]') : cancel}
       footer={
         <>
           <Button ref={cancel} onClick={close}>
@@ -123,19 +127,24 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
         {kind === 'complete' ? (
           <>
             <FormField label="Summary" hint="Added to the end of the description.">
-              {({ id: field, describedBy }) => <TextField id={field} rows={4} aria-describedby={describedBy} value={summary} onValueChange={setSummary} />}
+              {({ id: field, describedBy }) => <TextField id={field} rows={4} aria-describedby={describedBy} value={summary} onValueChange={setSummary} autoFocus={back === 'summary'} caretAtEnd data-restored={back === 'summary' || undefined} />}
             </FormField>
             <FormField label="Commit" hint="A git ref such as HEAD or a SHA.">
-              {({ id: field, describedBy }) => <TextField id={field} aria-describedby={describedBy} value={commit} onValueChange={setCommit} />}
+              {({ id: field, describedBy }) => <TextField id={field} aria-describedby={describedBy} value={commit} onValueChange={setCommit} autoFocus={back === 'commit'} caretAtEnd data-restored={back === 'commit' || undefined} />}
             </FormField>
           </>
         ) : (
           <FormField label="Reason" hint="Required. Added to the end of the description.">
-            {({ id: field, describedBy }) => <TextField id={field} rows={4} aria-describedby={describedBy} value={reason} onValueChange={setReason} />}
+            {({ id: field, describedBy }) => <TextField id={field} rows={4} aria-describedby={describedBy} value={reason} onValueChange={setReason} autoFocus={back === 'reason'} caretAtEnd data-restored={back === 'reason' || undefined} />}
           </FormField>
         )}
         {(already || conflict || error) && (
           <Alert data-testid="close-alert">{already ? `This item is already ${row.status}.` : conflict ? 'This item changed on disk since you opened it.' : error}</Alert>
+        )}
+        {back && dirty && (
+          <Text variant="meta" role="status">
+            {RESTORED}
+          </Text>
         )}
       </Form>
     </Dialog>

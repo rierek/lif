@@ -308,13 +308,40 @@ test('a remote image waits for its button, in the editor as in the read view', a
   await expect.poll(() => asked.length).toBeGreaterThan(0);
 });
 
-test('"Copy code" stands above the code, not on it', async ({ page, lif, app }) => {
-  await openItem(lif, app, 'Holds code', { body: `\`\`\`\n${'a long line of code '.repeat(6)}\n\`\`\`` });
-  const button = app.items.drawer().getByRole('button', { name: 'Copy code' });
-  const code = app.items.drawer().locator('pre code');
-  await expect(button).toBeVisible();
-  const [above, below] = [(await button.boundingBox())!, (await code.boundingBox())!];
-  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
+test('"Copy code" covers neither code nor the line above, and a code block is no higher for it', async ({ page, lif, app }) => {
+  const fence = (code: string, lead = '') => ['```', code, '```'].map((line) => lead + line).join('\n');
+  // Lines that reach under the button from the left.
+  const long = 'a long line of words that reaches the far side '.repeat(3);
+  const body = [fence(`first ${long}`), '## A heading', fence(`below a heading ${long}`), long, fence(`below a paragraph ${long}`), `- ${long}\n\n${fence(`in a list ${long}`, '  ')}`, `> ${long}\n>\n${fence(`in a quote ${long}`, '> ')}`].join('\n\n');
+  await openItem(lif, app, 'Holds code', { body });
+  const buttons = app.items.drawer().getByRole('button', { name: 'Copy code' });
+  await expect(buttons).toHaveCount(5);
+  // The first block of the description has its margin inside the box: the button above it is not cut off.
+  expect(await buttons.first().evaluate((button) => { const at = button.getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + 2) === button; })).toBe(true);
+  const found = await buttons.evaluateAll((all) =>
+    all.map((button) => {
+      const pre = button.parentElement!.querySelector('pre')!;
+      const at = button.getBoundingClientRect();
+      // Every line of text of the drawer outside this button: the code, the line above and the heading of the section.
+      const covered: string[] = [];
+      // Below the box of a long description the rest is cut off: only its own section is under the button.
+      const walker = document.createTreeWalker(button.closest('section')!, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (button.contains(text) || !text.textContent!.trim() || text.parentElement!.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        // A line of code that scrolls goes on past its block: only what shows counts.
+        const clip = text.parentElement!.closest('pre')?.getBoundingClientRect();
+        for (const line of range.getClientRects()) {
+          const right = Math.min(line.right, clip?.right ?? line.right);
+          if (line.left < at.right && right > at.left && line.top < at.bottom && line.bottom > at.top) covered.push(text.textContent!.slice(0, 30));
+        }
+      }
+      const style = getComputedStyle(pre);
+      return { covered, padding: [style.paddingTop, style.paddingBottom] };
+    })
+  );
+  expect(found).toEqual(Array.from({ length: 5 }, () => ({ covered: [], padding: ['12px', '12px'] })));
 });
 
 test('with the on-screen keyboard up, Save, the line of the caret and the button of a dialog stay above it', async ({ page, lif, app }) => {

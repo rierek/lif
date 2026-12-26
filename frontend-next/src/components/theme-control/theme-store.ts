@@ -90,7 +90,13 @@ function subscribeThemeChoice(key: string, onChange: () => void): () => void {
 function startTheme({ storageKey = DEFAULT_THEME_KEY, dataTheme = false }: ThemeOptions = {}): () => void {
   const root = document.documentElement
   const query = window.matchMedia(SYSTEM_QUERY)
-  const apply = () => applyThemeChoice(root, readThemeChoice(storageKey), query.matches, dataTheme)
+  const apply = () => {
+    const choice = readThemeChoice(storageKey)
+    applyThemeChoice(root, choice, query.matches, dataTheme)
+    // The browser takes a `theme-color` tag whose media matches: the tag of the scheme on screen matches, the other never.
+    const scheme = themeIsDark(choice, query.matches) ? "dark" : "light"
+    for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"][data-scheme]')) meta.media = meta.dataset.scheme === scheme ? "all" : "not all"
+  }
   apply()
   const stop = subscribeThemeChoice(storageKey, apply)
   query.addEventListener("change", apply)

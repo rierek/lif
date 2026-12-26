@@ -92,6 +92,8 @@ The toolbar's popup texts (`POPOVER_LABELS`) sit in `data-view-toolbar-popovers.
 
 `theme-control`: lif keeps only `theme-store.ts`; the lif `AppSettingsMenu` (a theme radio group in a DropdownMenu) replaces the kit's `ThemeControl`, so the drift loop reports nothing for the missing `theme-control.tsx` (an `Only in` line of the kit). Upstream proposal: ThemeControl as a menu radio group.
 
+lif changes for a phone (beans-han7): `dialog` and `drawer` load `src/lib/keyboard-inset.ts` and keep their content above the on-screen keyboard (`--keyboard-inset`); a centred `dialog` keeps clear of the safe areas, as do `command-palette` under 640 px and the popovers of `data-view-toolbar`; the rows of `combobox` and of the `markdown-editor` Insert menu are 44 px high under a coarse pointer; `markdown` keeps "Copy code" above the code, not on it; `theme-store` sets which `theme-color` tag of the page matches. Upstream proposals.
+
 `theme` is the FEK file unchanged: `diff -B "$FEK/theme/theme.css" src/styles/fek-theme.css` shows nothing. The lif additions (roles, fonts, sizes, motion, radius) live in `src/styles/lif-theme.css`.
 
 Add a FEK item: `cd <FEK>/public/r && mise exec -- npx shadcn@latest add ./<item>.json --cwd <absolute project dir> -o -y` (theme first; local registry dependencies resolve against the directory the command runs in, so run it from `public/r`; do not use `mise exec -C`). `-o` is needed because `src/lib/utils.ts` exists; a non-TTY run stops at that overwrite prompt, exits 0 and writes only some files. Do not run `shadcn init`: it adds a `button.tsx` and a `cn` package that the skeleton does not use.

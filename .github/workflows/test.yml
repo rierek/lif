@@ -36,6 +36,8 @@ jobs:
           node-version: "24"
       - name: Install dependencies
         run: mise run deps
+      - name: Check Go module licences
+        run: mise exec -- bash scripts/go-licences.sh check
       - name: Install Playwright browsers
         working-directory: frontend
         run: pnpm exec playwright install --with-deps chromium chromium-headless-shell

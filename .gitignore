@@ -9,6 +9,8 @@
 /.lif/
 # Added by goreleaser init:
 /dist/
+# Written by scripts/go-licences.sh for the release archives
+/third_party_licences/
 /.docs.local
 # Embedded frontend (generated from frontend/build)
 /internal/web/dist/*

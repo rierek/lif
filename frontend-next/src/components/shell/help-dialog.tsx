@@ -62,6 +62,8 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
   const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
   // `null`: the help shows. Else the licences, with their text once it has arrived.
   const [licences, setLicences] = useState<{ text?: string } | null>(null);
+  // Back from the licences: the focus returns to the button that led there.
+  const [back, setBack] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const showLicences = () => {
     setLicences({});
@@ -153,11 +155,11 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
       open={open}
       onOpenChange={onOpenChange}
       // It opens with the help again.
-      onOpenChangeComplete={(next) => !next && setLicences(null)}
+      onOpenChangeComplete={(next) => !next && (setLicences(null), setBack(false))}
       size="lg"
       title={licences ? 'Licences' : 'Legend and keys'}
       description={licences ? 'The third-party packages in lif and their licence texts.' : singleKeys && !touch ? 'Click a row or press Tab, then use the keys. A capital letter means Shift.' : 'What the icons and symbols mean, and the keys.'}
-      headerStart={licences ? <Button autoFocus icon={ChevronLeft} label="Back to help" onClick={() => setLicences(null)} /> : undefined}
+      headerStart={licences ? <Button autoFocus icon={ChevronLeft} label="Back to help" onClick={() => (setLicences(null), setBack(true))} /> : undefined}
       bodyRef={body}
       labels={{ close: 'Close help' }}
       trigger={trigger ? <Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} /> : undefined}
@@ -170,9 +172,12 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
         <Stack gap={4}>
           {!singleKeys && <Text variant="body">Single-key shortcuts are off. Turn them on in App settings.</Text>}
           <SectionGrid twoFrom="dialog">{touch ? [...legend, ...sections] : [...sections.slice(0, before), ...legend, ...sections.slice(before)]}</SectionGrid>
-          <Button appearance="link" onClick={showLicences}>
-            Licences
-          </Button>
+          {/* The row keeps the button as wide as its word; a finger gets 44 px of height (the hit area of a link action). */}
+          <Stack direction="row">
+            <Button appearance="link" autoFocus={back} onClick={showLicences}>
+              Licences
+            </Button>
+          </Stack>
         </Stack>
       )}
     </Dialog>

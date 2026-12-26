@@ -7,8 +7,8 @@ type NavigationColumnProps = {
   /** The brand mark, centred over the icon column in a row of its own. */
   brand: ReactNode;
   /**
-   * The rows under the brand: each one aligns its glyph with the icon column. A row that may grow long scrolls itself (`min-h-0`
-   * with a minimum of a few rows). In a low window (a phone in landscape) they scroll together, above the foot.
+   * The rows under the brand: each one aligns its glyph with the icon column. A row that may grow long scrolls itself (`min-h-0`).
+   * In a low window (a phone in landscape) they scroll together, above the foot, and such a row does not shrink.
    */
   children: ReactNode;
   /** The row at the foot of the column. */

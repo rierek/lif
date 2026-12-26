@@ -19,5 +19,8 @@ test('the help dialog shows the licences of what ships, readable and with a way 
   const sideways = await shown.evaluate((dialog) => [...dialog.querySelectorAll('*')].filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX === 'auto').length);
   expect(sideways).toBe(0);
   await shown.getByRole('button', { name: 'Back to help' }).click();
-  await expect(help.getByRole('button', { name: 'Licences' })).toBeVisible();
+  const licences = help.getByRole('button', { name: 'Licences' });
+  await expect(licences).toBeFocused();
+  // As wide as its word, not as the dialog.
+  expect((await licences.boundingBox())!.width).toBeLessThan(100);
 });

@@ -48,6 +48,8 @@ button {
   color: var(--brand-text); background: var(--brand); border: 0; border-radius: .5rem;
 }
 :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* The installed app has no tab to close. */
+@media (display-mode: standalone) { .keep { display: none; } }
 </style>
 </head>
 <body>
@@ -58,11 +60,11 @@ button {
 <p class="error" id="error" role="alert">{{.Error}}</p>
 {{- end}}
 {{- if .TextKept}}
-<p class="hint">Unsaved text in this tab comes back after you sign in. Keep the tab open.</p>
+<p class="hint">Unsaved text in this tab comes back after you sign in.<span class="keep"> Keep the tab open.</span></p>
 {{- end}}
 <form method="post" action="signin">
 <label for="code">Pairing code</label>
-<input id="code" name="code" value="{{.Code}}" required autofocus inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>
+<input id="code" name="code" value="{{.Code}}" required{{if not .Touch}} autofocus{{end}} inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" aria-describedby="{{if .Error}}error {{end}}hint"{{if .CodeWrong}} aria-invalid="true"{{end}}>
 <p class="hint" id="hint">On your computer: App settings, Devices, Pair a phone. Or paste the access token.</p>
 <label for="name">Name of this device</label>
 <input id="name" name="name" value="{{.Name}}" maxlength="60" autocomplete="off">

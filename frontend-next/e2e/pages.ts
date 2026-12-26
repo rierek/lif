@@ -68,7 +68,8 @@ export class ItemsPage {
   constructor(private page: Page) {}
 
   /** A row of the DOM table (the modal drawer hides the list from the accessibility tree). */
-  domRow = (title: string) => this.page.locator('tbody tr', { hasText: title });
+  // By the title cell: the blocked mark of another row names this item too.
+  domRow = (title: string) => this.page.locator('tbody tr').filter({ has: this.page.getByTestId('title').filter({ hasText: title }) });
   row = (title: string | RegExp) => this.page.getByRole('row', { name: title });
   select = (title: string | RegExp) => this.row(title).click();
 

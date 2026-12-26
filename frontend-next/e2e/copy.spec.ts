@@ -17,7 +17,8 @@ const isCopy = (request: Request) => (request.postData() ?? '').includes('"opera
 const onCopy = (page: Page, answer: (route: Route) => unknown) => page.route(isGraphql, async (route) => void (await (isCopy(route.request()) ? answer(route) : route.fallback())));
 /** The app's address of an item: the tests reach it under a path prefix. */
 const addressOf = (page: Page, id: string) => new URL(`items?item=${id}`, page.url()).href;
-const rowOf = (page: Page, title: string) => page.getByRole('row', { name: new RegExp(title) });
+// By the title cell: the blocked mark of another row names this item too.
+const rowOf = (page: Page, title: string) => page.getByRole('row').filter({ has: page.getByTestId('title').filter({ hasText: new RegExp(title) }) });
 /** The text the server renders, which a Go test holds equal to the TUI yank. */
 const served = async (lif: { graphql: <T>(q: string) => Promise<T> }, format: string, ...ids: string[]) =>
   (await lif.graphql<{ copyText: string }>(`{ copyText(ids: ${JSON.stringify(ids)}, format: ${format}) }`)).copyText;

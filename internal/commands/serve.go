@@ -159,9 +159,6 @@ func loadTLSConfig(certFile, keyFile string) (*tls.Config, error) {
 	return &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12}, nil
 }
 
-// runServer serves the web UI and the API on host:port until it is told to
-// stop. The address the listener really gets decides who may use the server;
-// see serveAccess.
 func buildSearchIndex(c *itemcore.Core) {
 	start := time.Now()
 	if err := c.BuildSearchIndex(); err != nil {
@@ -171,6 +168,9 @@ func buildSearchIndex(c *itemcore.Core) {
 	fmt.Printf("[lif] search index built in %s\n", time.Since(start).Round(time.Millisecond))
 }
 
+// runServer serves the web UI and the API on host:port until it is told to
+// stop. The address the listener really gets decides who may use the server;
+// see serveAccess.
 func runServer(host string, port int, origins []string, opts serveOptions) error {
 	// A certificate that does not load fails before anything is bound.
 	tlsConfig, err := loadTLSConfig(opts.tlsCert, opts.tlsKey)

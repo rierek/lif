@@ -213,8 +213,8 @@ type Core struct {
 	// Search index (optional, see search_build.go)
 	searchIndex *search.Index
 	indexBuild  *indexBuild // the build under way
-	// newSearchIndex replaces search.NewIndex in tests of the build.
-	newSearchIndex func() (*search.Index, error)
+	// syncIndex replaces (*search.Index).Sync beside the lock in tests of the build.
+	syncIndex func(*search.Index, []*item.Item) error
 
 	// File watching (optional)
 	watching               bool

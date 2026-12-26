@@ -277,6 +277,43 @@ test.describe('context menu with a pointer and keys', () => {
     await expect(button).toBeFocused();
   });
 
+  for (const [view, path] of [['List', '/items'], ['Start', '/start'], ['Roadmap', '/items?view=roadmap']] as const) {
+    // Each pick is the first of its page: the parts it opens have never been drawn.
+    test(`in ${view} Edit, Scrap and Complete take the keys typed right after the pick`, async ({ page, lif, app }) => {
+      await project(lif);
+      const pick = async (entry: string) => {
+        await app.goto(path);
+        // Start lists an item in each section it belongs to.
+        await row(page, 'demo-task').first().click({ button: 'right' });
+        await page.getByRole('menuitem', { name: entry }).click();
+        await expect(menu(page)).toHaveCount(0);
+      };
+      await pick('Edit');
+      await page.keyboard.type('zq');
+      await expect(page.getByRole('form', { name: 'Edit item' }).getByRole('textbox', { name: 'Title' })).toHaveValue(/zq/);
+      for (const entry of ['Scrap', 'Complete']) {
+        await pick(entry);
+        // `n` on the page would open the form of a new item.
+        await page.keyboard.type('n');
+        await expect(page.getByRole('dialog', { name: `${entry} item` })).toBeVisible();
+        await page.waitForTimeout(500);
+        expect(new URL(page.url()).searchParams.has('new')).toBe(false);
+      }
+    });
+  }
+
+  test('parts put in place for a menu do not draw anew what is open', async ({ page, lif, app }) => {
+    const { epic } = await project(lif);
+    await app.goto(`/items?item=${epic}`);
+    const sheet = page.getByRole('dialog', { name: 'demo-epic' });
+    await expect(sheet).toBeVisible();
+    await sheet.evaluate((element) => (element.dataset.drawn = 'once'));
+    // The first hover of a row button puts the parts in place.
+    await row(page, 'demo-task').first().locator('[data-row-menu]').first().hover();
+    await page.waitForTimeout(1000);
+    await expect(page.locator('[role="dialog"][data-drawn="once"]')).toHaveCount(1);
+  });
+
   test('a scope chosen during a search shows the way to the element once the search is gone', async ({ page, lif, app }) => {
     await project(lif);
     await app.goto('/items?view=roadmap');

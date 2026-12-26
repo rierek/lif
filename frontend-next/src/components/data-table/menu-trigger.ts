@@ -32,15 +32,14 @@ function moduleOf<M>(load: () => Promise<M>) {
 
 /**
  * A menu trigger is a plain button: the Base UI menu code (about 45 kB gzip) is imported on its first focus, hover or press,
- * not with the first paint. `load` is a module-level `() => import("./my-menu")`, left out where the menu code is there already;
- * `mod` is that module once it is there, and
+ * not with the first paint. `load` is a module-level `() => import("./my-menu")`; `mod` is that module once it is there, and
  * `popup` goes to `MenuPopup` of `data-table-menus`, so a host menu (a filter menu, say) loads the same way and shares the code.
  *
  * It opens like Base UI's `Menu.Trigger`: a mouse on press, touch and pen on click, Enter and Space on the first item,
  * ArrowDown on the first and ArrowUp on the last. Press, drag and release picks the item under the pointer: only `Menu.Trigger`
  * can arm that in Base UI 1.9, so a mouse press held for 200 ms or more clicks the regular menu item (not a checkbox or radio item, as in Base UI) its mouseup lands on.
  */
-export function useMenuTrigger<M>(load?: () => Promise<M>, onOpenChange?: (open: boolean) => void) {
+export function useMenuTrigger<M>(load: () => Promise<M>, onOpenChange?: (open: boolean) => void) {
   const ref = useRef<HTMLButtonElement>(null)
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -54,7 +53,7 @@ export function useMenuTrigger<M>(load?: () => Promise<M>, onOpenChange?: (open:
   }, [open])
   const [highlight, setHighlight] = useState<Highlight>(null)
   const [at, setAt] = useState<MenuAt>()
-  const [mod, setMod] = useState(() => load && moduleOf(load).value)
+  const [mod, setMod] = useState(() => moduleOf(load).value)
   // A mouse press has opened the menu: the click that follows it must not toggle again.
   const pressed = useRef(false)
   const gesture = useRef<AbortController | null>(null)
@@ -64,7 +63,7 @@ export function useMenuTrigger<M>(load?: () => Promise<M>, onOpenChange?: (open:
   useEffect(() => () => gesture.current?.abort(), [])
   /** `asked`: the person opens it. A hover or a focus only fetches ahead, and fails without a word. */
   const fetchMod = (asked: boolean) => {
-    if (load && !mod)
+    if (!mod)
       moduleOf(load)
         .fetch()
         .then(setMod, (error) => {
@@ -88,7 +87,7 @@ export function useMenuTrigger<M>(load?: () => Promise<M>, onOpenChange?: (open:
     type: "button" as const,
     "aria-haspopup": "menu" as const,
     "aria-expanded": open,
-    "aria-controls": open && (mod || !load) ? `${id}-menu` : undefined,
+    "aria-controls": open && mod ? `${id}-menu` : undefined,
     "data-popup-open": open ? "" : undefined,
     onPointerEnter: prefetch,
     onFocus: prefetch,

@@ -72,6 +72,7 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-view.tsx`: with `presorted` the view keeps a sort key that is no column of the table, so a header adds to it instead of replacing it (beans-l3kh); upstream proposal.
 - `data-table-model.ts` and `data-table-menus.tsx`: a row action may hold a submenu (`items`), print its keys (`keys`) and start a group after a separator (`separated`); the item menu's "Copy" uses both (beans-ru8z); upstream proposal.
 - `menu-trigger.ts`, `data-table-menus.tsx` and `data-table.tsx`: the context menu (beans-zdrg). The row actions button carries `data-row-menu`; `src/lib/menu-at.ts` presses it and says where the menu opens (`at`). `MenuPopup` then stands at the pointer, draws a head line (`heading`, `menuHeading` of the table) and takes `finalFocus`; on a coarse pointer it has a backdrop above a drawer.
+- `data-table.tsx`: the menu code of a row also waits for `placeMenuParts` (`src/lib/menu-at.ts`), so that the form or dialog an entry opens is in place at its first pick and takes the typed keys (beans-zdrg).
 - `data-view-toolbar.tsx`: a search field that has the focus stays open when its text goes (beans-zdrg); upstream proposal.
 
 `data-table/menu-trigger.ts` and `data-view-toolbar/lazy-popup.ts` report a menu that cannot be loaded (`reportLoadFailed`), where the kit only closes it; upstream proposal.

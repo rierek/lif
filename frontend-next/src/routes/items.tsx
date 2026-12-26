@@ -32,6 +32,8 @@ import { copyItems } from '@/lib/copy';
 import { isNew, newId, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
+import { placeMenuParts, setMenuParts } from '@/lib/menu-at';
+import { preloadWhenIdle } from '@/lib/preload-when-idle';
 import { lazyPart } from '@/lib/lazy-part';
 import { liveStore } from '@/lib/live-store';
 import { scopableIds } from '@/lib/scope';
@@ -71,6 +73,10 @@ const BoardView = lazyPart(() => import('@/routes/board-view').then((m) => m.def
 const ArchiveView = lazyPart(() => import('@/routes/archive-view').then((m) => m.default));
 const ProblemsView = lazyPart(() => import('@/routes/problems-view').then((m) => m.default));
 const StartView = lazyPart(() => import('@/routes/start-view').then((m) => m.default));
+// What the entries of an item menu open: in place before the menu opens, so that a picked form or dialog takes the keys at once.
+const placeItemParts = () =>
+  Promise.all([startWays(), ItemActionFlow.place(), ItemDetails.place(), ItemCreate.place(), import('@/components/item-detail/edit-parts').then((m) => m.placeEditForm())]);
+setMenuParts(placeItemParts);
 /** Start asks the server for what is ready, as `lif next` orders it. */
 const READY: ItemFilter = { ready: true };
 
@@ -323,6 +329,8 @@ export function ItemsPage() {
     []
   );
   const { openHelp, preloadHelp, openStep } = useContext(AppOverlaysContext);
+  // Ahead of the first menu too, so that it does not wait for them.
+  useEffect(() => preloadWhenIdle(() => void placeMenuParts()), []);
   const asking = (kind: 'complete' | 'scrap' | 'delete') => (id: string, opener: HTMLElement | null, onEnd?: (done: boolean) => void) => setAsk({ kind, id, opener, onEnd });
   // Why an item takes no Complete, Scrap or move now (its conflict, its form with changes, a move on its way): its sheet and the flow say, the menus read it.
   const [offs, setOffs] = useState<ReadonlyMap<string, string>>(() => new Map());

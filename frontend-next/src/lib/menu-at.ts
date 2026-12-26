@@ -10,6 +10,21 @@ export interface MenuAt {
   point?: { x: number; y: number };
 }
 
+let parts: () => Promise<unknown> = () => Promise.resolve();
+
+/** The page says how to put in place what the entries of a row menu open: the edit form and the dialogs (`lazyPart.place`). */
+export const setMenuParts = (place: () => Promise<unknown>): void => void (parts = place);
+
+/**
+ * A row menu waits for them before it opens: a form or dialog then draws at its first pick, and typed letters reach it, not the
+ * page. A part that did not load says so where it stands.
+ */
+export const placeMenuParts = (): Promise<void> =>
+  parts().then(
+    () => {},
+    () => {}
+  );
+
 let asked: MenuAt | undefined;
 
 /** Read by the button's own press: how this menu was asked for, `undefined` for a plain press. */

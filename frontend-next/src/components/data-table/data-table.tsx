@@ -16,6 +16,7 @@ import type { ColumnEntries, ColumnFilter } from "@/components/column-menu/colum
 import type { MenuHeading } from "./data-table-menus"
 import { useColumnHeads } from "@/components/column-menu/use-column-heads"
 import { Announce } from "@/components/ui/announce"
+import { placeMenuParts } from "@/lib/menu-at"
 import { arrowKey } from "@/lib/single-keys"
 import { cn } from "@/lib/utils"
 
@@ -211,7 +212,8 @@ const Kebab = () => (
   </svg>
 )
 
-const loadTableMenus = () => import("./data-table-menus")
+// lif: a row menu waits for the parts its entries open (`placeMenuParts`).
+const loadTableMenus = () => Promise.all([import("./data-table-menus"), placeMenuParts()]).then(([menus]) => menus)
 
 /** The head of one column: its name as the button of the column menu (sort, the host's filter, move, hide). */
 function HeaderMenu<T>({

@@ -18,11 +18,15 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
     stop?.();
     stop = undefined;
   };
+  /** `React.lazy` has drawn with the code. */
+  let arrived = false;
   // Loaded before it takes the place: what says that it failed stays on screen until the part is there.
   const place = () =>
     load().then((Loaded) => {
       unwatch();
       failed = false;
+      // Once `React.lazy` has the code it draws at once, and another type in its place would throw away what is drawn.
+      if (arrived) return;
       Part = Loaded;
       swaps.forEach((swap) => swap());
     });
@@ -30,7 +34,10 @@ export function lazyPart<P extends object>(load: () => Promise<ComponentType<P>>
   const make = (): ComponentType<P> =>
     lazy(() =>
       load().then(
-        (Loaded) => ({ default: Loaded }),
+        (Loaded) => {
+          arrived = true;
+          return { default: Loaded };
+        },
         (error: unknown) => {
           console.error(error);
           failed = true;

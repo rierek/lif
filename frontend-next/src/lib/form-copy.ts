@@ -288,6 +288,12 @@ export function reopens(id: string | null, listed: (item: string) => boolean): s
   return found;
 }
 
+/** The form or dialog that `reopens` named is not opening after all: its copy is news again. */
+export function release(id: string): void {
+  held.delete(id);
+  notify();
+}
+
 /**
  * The copy of one form. While it is `open`, a page that hides keeps what `take` answers, if the form is `dirty`. A form that is
  * clean again (saved, set back) drops its copy; `drop` is for the ways out that end it at once.

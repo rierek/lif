@@ -544,3 +544,39 @@ test('text in Complete and Scrap comes back after a reload, closing asks first, 
   await expect.poll(() => stored(page)).toEqual([]);
   expect(lif.run(['show', id])).toContain('## Reason for Scrapping\n\nnot needed');
 });
+
+test('a sheet whose code does not load does not hold back the dialog that stood over it', async ({ page, lif, app }) => {
+  const id = await lif.create('demo-stuck', { status: 'todo' });
+  await app.goto(`/items?item=${id}`);
+  await app.items.drawerMenu().click();
+  await app.items.menuEntry('Complete').click();
+  await app.edit.closeDialog('Complete').getByLabel('Summary').fill('still here');
+  await page.route((url) => url.pathname.includes('/assets/item-details-'), (route) => route.abort('connectionrefused'));
+  await reload(page);
+  await expect(app.edit.closeDialog('Complete').getByLabel('Summary')).toHaveValue('still here');
+});
+
+test('"Open" on a notice stores the text of the dialog it replaces', async ({ page, lif, app }) => {
+  const first = await lif.create('demo-first', { status: 'todo' });
+  await lif.create('demo-second', { status: 'todo' });
+  await app.goto('/items');
+  // With the rows there the page has done its one look for what is to open again.
+  await expect(app.items.domRow('demo-second')).toBeVisible();
+  // A copy that waits, beside the dialog that is about to open.
+  await page.evaluate((id) => {
+    const copy = { title: 'demo-first', baseEtag: 'old', summary: '', commit: '', reason: 'kept before', page: performance.timeOrigin };
+    sessionStorage.setItem(`lif.form:1:${new URL(document.baseURI).pathname}:scrap:${id}`, JSON.stringify(copy));
+  }, first);
+  await app.items.rowMenu('demo-second').click();
+  await app.items.menuEntry('Scrap').click();
+  const scrap = app.edit.closeDialog('Scrap');
+  await scrap.getByLabel('Reason').fill('typed here');
+  // The dialog hides the page from assistive technology; the notice still takes a press.
+  const waiting = page.getByRole('status', { includeHidden: true }).filter({ hasText: 'Unsaved text in' });
+  const open = waiting.getByRole('button', { name: 'Open', includeHidden: true });
+  await open.click();
+  await expect(scrap.getByLabel('Reason')).toHaveValue('kept before');
+  await expect(waiting).toContainText('Unsaved text in “demo-second”.');
+  await open.click();
+  await expect(scrap.getByLabel('Reason')).toHaveValue('typed here');
+});

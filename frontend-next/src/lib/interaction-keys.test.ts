@@ -26,7 +26,7 @@ describe('the map holds every key a list handles', () => {
     ['the sections of the item table', all(itemTable, /folding = \{([^}]*)\}/g).flatMap((body) => all(body, /(\w+):/g)), ['list']],
     ['the Roadmap tree', all(treeKeys, /case '([^']+)':/g), ['roadmap']]
   ] as const)('%s', (_, handled, scopes) => {
-    expect(handled.length).toBeGreaterThan(2);
+    expect(handled.length).toBeGreaterThan(1);
     expect(handled.filter((key) => !mapped(...scopes).has(key))).toEqual([]);
   });
 

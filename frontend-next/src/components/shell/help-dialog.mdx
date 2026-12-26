@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   HelpDialog["HelpDialog (Organism)"]:::self
   Button["Button (Atom)"]
-  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  Button --> HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
   Icon["Icon (Atom)"]
@@ -36,6 +36,8 @@ flowchart LR
   PriorityLabel -->|"symbolOnly=true"| HelpDialog
   Section["Section (Molecule)"]
   Section -->|"title=Type, the icon before a title, title=Status, the glyph in its column, title=Priority, the symbol before a name"| HelpDialog
+  SectionGrid["SectionGrid (Layout)"]
+  SectionGrid -->|"twoFrom=dialog"| HelpDialog
   Stack["Stack (Layout)"]
   Stack -->|"direction=row, align=center"| HelpDialog
   Text["Text (Atom)"]
@@ -60,7 +62,19 @@ One look.
 
 ## Variants
 
-None.
+### SingleKeysOff
+
+#### Purpose
+
+"Single-key shortcuts" off in the app settings: a line says so, and no key that acts alone is named.
+
+#### Preview
+
+<Canvas of={Stories.varSingleKeysOff} />
+
+#### Decisions & Information
+
+- The keys of the description stay: they are typed text.
 
 ## States
 

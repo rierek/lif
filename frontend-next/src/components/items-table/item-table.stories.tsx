@@ -195,12 +195,12 @@ export const interactionSectionFold: Story = {
     await expect(section.closest('tr')).toHaveAccessibleName(name('collapsed'));
     await expect(section).toHaveAttribute('data-count', String(inStatus(sampleStatus)));
     await waitFor(() => expect(shown()).toBe(false));
-    // The row takes the keys: l unfolds, h folds again, Enter toggles.
+    // The row takes the keys: l unfolds, j folds again (as the arrows), Enter toggles.
     section.closest('tr')!.focus();
     await userEvent.keyboard('l');
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await waitFor(() => expect(shown()).toBe(true));
-    await userEvent.keyboard('h');
+    await userEvent.keyboard('j');
     await expect(button).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('{Enter}');
     await expect(button).toHaveAttribute('aria-expanded', 'true');

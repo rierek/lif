@@ -4,6 +4,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 // With this part, so that "paused until the connection is back" can still show when the server is gone.
 import '@/components/ui/toast';
 import { connection } from '@/lib/client';
+import { focusLost } from '@/lib/focus-back';
 import { nameProblem, newViewId } from '@/lib/saved-view-write';
 import { placed, queryOf, type SavedView } from '@/lib/saved-views';
 import { readPage, withPage } from '@/lib/view-url';
@@ -90,7 +91,10 @@ async function restore(router: AnyRouter, view: SavedView, at: number, home: boo
     const id = find(view.id) ? newViewId(currentViews()) : view.id;
     await writeViews((set) => ({ views: placed(set.views, { ...view, id }, at), home: home ? id : set.home }), true);
     say(`Restored “${view.name}”.`);
-    focusEntry(id, 'a');
+    // To the entry only where the press on Undo lost the focus; with `u` it stays where the person is.
+    requestAnimationFrame(() => {
+      if (focusLost()) focusEntry(id, 'a');
+    });
     const search = router.state.location.search as Parameters<typeof readPage>[0];
     if (left !== null && readPage(search).saved === null && queryOf(search) === left) openAs(router, id);
   } catch (error) {

@@ -2,6 +2,7 @@ import { Autocomplete } from "@base-ui/react/autocomplete"
 import { Dialog } from "@base-ui/react/dialog"
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
+import { singleKeysOn } from "@/lib/single-keys"
 import { cn } from "@/lib/utils"
 
 export type CommandPaletteRow = {
@@ -133,7 +134,7 @@ function Row({ row, text, currentLabel, onRun, register }: { row: CommandPalette
       value={row.id}
       aria-disabled={off || undefined}
       aria-describedby={reason ? reasonId : undefined}
-      aria-keyshortcuts={off ? undefined : row.keyHint}
+      aria-keyshortcuts={off || !singleKeysOn() ? undefined : row.keyHint}
       onClick={() => onRun(row)}
       className={cn("flex min-h-9 cursor-default items-center gap-2 rounded-sm border-l-4 border-transparent py-1 pr-2 pl-1 outline-none select-none max-sm:min-h-11 max-sm:flex-wrap max-sm:gap-y-0", !row.waiting && "data-highlighted:border-brand data-highlighted:bg-brand-soft")}
     >
@@ -157,7 +158,7 @@ function Row({ row, text, currentLabel, onRun, register }: { row: CommandPalette
           {reason}
         </span>
       ) : (
-        row.keyHint && !off && <kbd aria-hidden className="min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted max-sm:hidden pointer-coarse:hidden">{row.keyHint}</kbd>
+        row.keyHint && !off && <kbd aria-hidden data-single-key className="min-w-5 shrink-0 rounded-sm border border-border-strong px-1 text-center font-mono text-xs text-text-muted max-sm:hidden pointer-coarse:hidden">{row.keyHint}</kbd>
       )}
     </Autocomplete.Item>
   )

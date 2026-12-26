@@ -64,6 +64,9 @@ diff -B "$FEK/lib/utils.ts" src/lib/utils.ts
 - `data-table.tsx`: `presorted`, rows the host sorted by `view.sort` (the head shows the sort, the table keeps the order); checked items of the list are copied in that order (beans-ru8z); upstream proposal.
 - `data-table.tsx`: `rowLabel`, the accessible name of a row that says more than its cells (a status heading says its count and fold state, beans-dz5r); upstream proposal.
 - `data-table-menus.tsx`: a menu is at most 24rem and the room beside it wide, and a long word breaks: a row menu names its item (`beans-anfv`); upstream proposal.
+- `data-table.tsx`: the rows also move with the twins of the arrows (`arrowKey` of `src/lib/single-keys.ts`, beans-zdrg).
+- `command-palette.tsx` and `data-table-menus.tsx`: a printed key carries `data-single-key`, so it goes with the switch "Single-key shortcuts" off; the palette row then names no `aria-keyshortcuts` (beans-zdrg).
+- `command-palette/shortcut-register.ts`: `letterOf` is exported, so the movement twins read a layout without Latin letters the same way (beans-zdrg).
 - `data-view.tsx`: with `presorted` the view keeps a sort key that is no column of the table, so a header adds to it instead of replacing it (beans-l3kh); upstream proposal.
 - `data-table-model.ts` and `data-table-menus.tsx`: a row action may hold a submenu (`items`), print its keys (`keys`) and start a group after a separator (`separated`); the item menu's "Copy" uses both (beans-ru8z); upstream proposal.
 

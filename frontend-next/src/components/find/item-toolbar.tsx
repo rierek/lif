@@ -6,6 +6,7 @@ import { DataViewToolbar, type DataViewToolbarLabels, type ScopeOption } from '@
 import { ReadyToggle } from '@/components/find/ready-toggle';
 import { Chip } from '@/components/ui/chip';
 import { Stack } from '@/components/ui/stack';
+import { focusFirstRow, isSearchEnter, isSearchField } from '@/lib/focus-search';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Row } from '@/lib/live-store';
 import { FLAT_ORDER } from '@/lib/order';
@@ -23,6 +24,8 @@ export interface ItemToolbarProps {
   total: number;
   /** The title of the scope item; the ID until the store knows it. */
   scopeLabel: string | undefined;
+  /** The server has not answered for `state` yet: an `Enter` in the search field waits for the rows it brings. */
+  pending?: boolean;
   /** The server refused the search or filter. The toolbar says so in its own words, never the server's. */
   error: string | undefined;
   /** With `error`: the list still shows an earlier result of the server; without it nothing narrowed the list. */
@@ -85,7 +88,7 @@ const Alert = lazyPart(() => import('@/components/ui/alert').then((m) => m.Alert
  * The box keeps its own text: the URL answers a keystroke a render later, and a value that comes back late would move the cursor to
  * the end. A `state.search` that is not one this box sent (Back, "Clear all") replaces the text.
  */
-export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
+export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel, scopes, defaultOrder, relevance = false, pending = false, error, kept = false, ready = true, views, settings, help, cover, rooted = false, sortable = true, unit = 'item' }: ItemToolbarProps) {
   const [text, setText] = useState(state.search);
   const sent = useRef<string[]>([]);
   useEffect(() => {
@@ -96,6 +99,19 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
       setText(state.search);
     }
   }, [state.search]);
+  // The text `Enter` was pressed on, until the list shows what it finds.
+  const [entered, setEntered] = useState<string>();
+  useEffect(() => {
+    if (entered === undefined) return;
+    if (text !== entered) return setEntered(undefined);
+    if (pending || state.search.trim() !== text.trim()) return;
+    // A frame later the list has drawn the answer; a `pending` that comes before it takes this one back.
+    const frame = requestAnimationFrame(() => {
+      setEntered(undefined);
+      if (isSearchField(document.activeElement)) focusFirstRow();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [entered, pending, text, state.search]);
   // The toolbar offers a filter only for a column that is shown; the page has no table column for most of them, so it never hides one.
   const shown = useMemo(() => ({ ...state, search: text, hidden: [] }), [state, text]);
   const filtered = isFiltered(rooted ? { ...state, scope: null } : state);
@@ -115,7 +131,14 @@ export function ItemToolbar({ state, onChange, columns, rows, total, scopeLabel,
     ) : null;
 
   return (
-    <Stack gap={1}>
+    <Stack
+      gap={1}
+      onKeyDown={(event) => {
+        if (!isSearchEnter(event)) return;
+        event.preventDefault();
+        setEntered(text);
+      }}
+    >
       <DataViewToolbar
         state={shown}
         onChange={change}

@@ -106,17 +106,17 @@ export const stateNoNumbersYet: Story = {
   }
 };
 
-/** The keys move the cursor and fold: j moves down, h folds the open row, l unfolds it again. */
+/** The twins of the arrows move the cursor and fold: k moves down, i up, j folds the open row, l unfolds it again. */
 export const interactionKeys: Story = {
   play: async ({ canvasElement }) => {
     const grid = within(canvasElement).getByRole('treegrid');
     const first = within(grid).getAllByRole('row').find((r) => r.hasAttribute('data-key'))!;
     first.focus();
-    await userEvent.keyboard('j');
-    await expect(document.activeElement).not.toBe(first);
     await userEvent.keyboard('k');
+    await expect(document.activeElement).not.toBe(first);
+    await userEvent.keyboard('i');
     await expect(document.activeElement).toBe(first);
-    await userEvent.keyboard('h');
+    await userEvent.keyboard('j');
     await expect(first).toHaveAttribute('aria-expanded', 'false');
     await userEvent.keyboard('l');
     await expect(first).toHaveAttribute('aria-expanded', 'true');

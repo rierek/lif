@@ -1,5 +1,5 @@
 import { useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
-import { Archive, CircleQuestionMark, Compass, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Waves } from 'lucide-react';
+import { Archive, CircleQuestionMark, Compass, ListTodo, Map, Palette, Plus, Search, SquareKanban, Table2, Trash2, TriangleAlert, Undo2, Waves } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOpenView, useViewCounts, useViewLook } from '@/components/saved-views';
 import { CommandPalette, type CommandPaletteGroup, type CommandPaletteRow } from '@/components/command-palette/command-palette';
@@ -14,10 +14,14 @@ import { useBreakpoint } from '@/lib/breakpoints';
 import { useSelection } from '@/lib/bulk-selection';
 import { WRITES_OFF } from '@/lib/connection';
 import { focusReturn } from '@/lib/focus-back';
+import { focusSearch } from '@/lib/focus-search';
+import { heldBack } from '@/lib/held-back';
+import { undoButton } from '@/lib/undo-button';
 import { lazyPart } from '@/lib/lazy-part';
 import type { Glyph } from '@/lib/glyphs';
 import { targetAt } from '@/lib/action-target';
-import { ARCHIVED_REASON, interaction, type ActionTarget, type InteractionId } from '@/lib/interactions';
+import { toView } from '@/lib/item-keys';
+import { ARCHIVED_REASON, interaction, keyStep, noParentReason, type ActionTarget, type InteractionId } from '@/lib/interactions';
 import type { NewItemStart } from '@/lib/new-item';
 import { byName, hitRank, matches, orderHits, parseAdd } from '@/lib/palette';
 import { useArchivedTarget } from '@/lib/use-archived-target';
@@ -68,16 +72,6 @@ function afterPalette(then: () => void, tries = 60) {
   requestAnimationFrame(() => (dialogOpen(true) && tries > 0 ? afterPalette(then, tries - 1) : then()));
 }
 
-/** The search field of the list, opening it first where the compact bar holds it behind its button. */
-function focusSearch() {
-  requestAnimationFrame(() => {
-    const name = interaction('app.search').label;
-    const field = document.querySelector<HTMLElement>(`input[aria-label="${name}"]`);
-    if (field?.checkVisibility()) field.focus();
-    else document.querySelector<HTMLElement>(`button[aria-label="${name}"]`)?.click();
-  });
-}
-
 /** `text`, once it has stood for a moment: a screen reader hears the result, not every key. */
 function useAfterPause(text: string): string {
   const [said, setSaid] = useState('');
@@ -89,6 +83,7 @@ function useAfterPause(text: string): string {
 }
 
 const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+const keyOf = (id: InteractionId) => interaction(id).keys?.[0];
 
 type PaletteFlowProps = {
   /** Whether it is open, the text it starts with and what had the focus before. */
@@ -96,8 +91,11 @@ type PaletteFlowProps = {
     open: boolean;
     text: string;
     from: Element | null;
-    /** Open at a step of one item (a menu entry asked for it): Escape and the arrow back then close. */
-    at?: { id: string; step: PaletteStep; finding?: FindingStep };
+    /**
+     * Open at a step: Escape and the arrow back then close. With `id` a menu entry, the Board or a finding asked for that item; without
+     * it a key asked, for what the focus is on. Where the step cannot act the palette opens at its first page, which says why.
+     */
+    at?: { id?: string; step: PaletteStep; finding?: FindingStep };
   };
   onClose: () => void;
   onHelp: () => void;
@@ -123,19 +121,30 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const phone = useBreakpoint() === 'phone';
   const theme = useThemeChoice(THEME.storageKey);
   const [text, setText] = useState(ask.text);
-  const [step, setStep] = useState<'theme' | ItemStep | null>(ask.at?.step ?? null);
-  const aim = (): ActionTarget => (ask.at ? { kind: 'item', id: ask.at.id } : targetAt(ask.from, search.item, rows));
-  const [target, setTarget] = useState(aim);
+  const aim = (): { target: ActionTarget; step: ItemStep | null } => {
+    const target: ActionTarget = ask.at?.id ? { kind: 'item', id: ask.at.id } : targetAt(ask.from, search.item, rows);
+    const step = ask.at?.step;
+    // A finding knows that its step can act, and may ask for an item that is not listed yet.
+    if (!step || ask.at!.finding) return { target, step: step ?? null };
+    const off = (id: string) => !rows.has(id) || heldBack(id) || (step === 'parent' && noParentReason(rows.get(id)!.type, workflow.types));
+    return { target, step: keyStep(step, target, connection === 'live', off) };
+  };
+  const [aimed, setAimed] = useState(aim);
+  const target = aimed.target;
+  const [step, setStep] = useState<'theme' | ItemStep | null>(aimed.step);
   const [seen, setSeen] = useState(ask);
   if (seen !== ask) {
     setSeen(ask);
     // Each opening starts fresh; the target does not change while it is open.
     if (ask.open && !seen.open) {
+      const next = aim();
       setText(ask.text);
-      setStep(ask.at?.step ?? null);
-      setTarget(aim());
+      setStep(next.step);
+      setAimed(next);
     } else if (ask.open) setText(ask.text);
   }
+  /** It opened at its step: Escape closes, and the focus goes back to what asked. */
+  const direct = ask.at !== undefined && aimed.step !== null;
   const themeStep = step === 'theme';
 
   // "add:" shows its one create row alone: the server is not asked.
@@ -173,6 +182,8 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     close();
     void Promise.resolve(to()).then(focus);
   };
+  /** The item of the step the palette opened at. */
+  const directId = direct && target.kind === 'item' ? target.id : undefined;
   const single = usePaletteItem({
     target,
     open: ask.open,
@@ -187,7 +198,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ask: (asked) => setAsked({ ...asked, announce: !!ask.at?.finding, opener: ask.from as HTMLElement | null }),
     // Asked from a menu: its button gets the focus back, or the drawer's title once the row has left.
     finding: ask.at?.finding,
-    onMoved: ask.at && !ask.at.finding ? (id) => afterPalette(() => focus.back(id, !!search.item?.length)) : undefined,
+    onMoved: directId !== undefined && !ask.at!.finding ? (id) => afterPalette(() => focus.back(id, !!search.item?.length)) : undefined,
     say: tell,
     onItems,
     onPage,
@@ -218,18 +229,17 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const view = onItems ? readPage(search).view : undefined;
   // Waves shows the children of the scope: without one there is nothing to show it of.
   const scoped = onItems && searchToView(search).scope !== null;
-  const switchView = (next: ItemsView) => () =>
-    go(() => navigate({ to: '.', search: (prev) => withPage(prev, { ...readPage(prev), view: next }), state: () => ({}) }), focusMain);
+  const switchView = (next: ItemsView) => () => go(() => toView(router, next), focusMain);
   // The saved views, in the order of the sidebar; none while they load or cannot be read (the sidebar says why).
   const saved = useOpenView();
   // A view of that name that shows the plain Roadmap stands for the row under "Go to".
   const roadmapListed = saved.views?.some((entry) => entry.name === interaction('go.roadmap').label && sameList(entry.query, ROADMAP));
   const goTo: Entry[] = [
-    ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'))] : []),
-    ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'))] : []),
+    ...(view && view !== 'roadmap' ? [action('go.as-roadmap', Map, switchView('roadmap'), { keyHint: keyOf('app.roadmap') })] : []),
+    ...(view && view !== 'list' ? [action('go.as-list', Table2, switchView('list'), { keyHint: keyOf('app.list') })] : []),
     ...(view && view !== 'board' ? [action('go.as-board', SquareKanban, switchView('board'))] : []),
     ...(view !== 'waves' && scoped ? [action('go.as-waves', Waves, switchView('waves'))] : []),
-    ...(onList ? [action('app.search', Search, () => go(() => {}, focusSearch))] : []),
+    ...(onList ? [action('app.search', Search, () => go(() => {}, () => requestAnimationFrame(() => focusSearch())))] : []),
     action('go.start', Compass, () => go(() => navigate({ to: '/start' }), focusMain)),
     action('go.items', ListTodo, () => go(() => navigate({ to: '/items' }), focusMain)),
     ...(onItems || roadmapListed ? [] : [action('go.roadmap', Map, () => go(() => navigate({ to: '/items', search: { view: ROADMAP } }), focusMain))]),
@@ -240,7 +250,9 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
   const appRows: Entry[] = [
     action('app.theme', Palette, () => setStep('theme')),
     // The dialog opens after the palette gave the focus back, so that it returns there too.
-    action('app.help', CircleQuestionMark, () => (close(), setTimeout(onHelp, 50)))
+    action('app.help', CircleQuestionMark, () => (close(), setTimeout(onHelp, 50))),
+    // While there is something to take back; the press runs once the palette has given the focus back.
+    ...(ask.open && undoButton() ? [action('app.undo', Undo2, () => (close(), afterPalette(() => undoButton()?.click())))] : [])
   ];
   // A new item: from every page, with what was typed here. "New child" is of the one item in front of the person.
   const writesOff = connection === 'live' ? undefined : WRITES_OFF[connection];
@@ -252,18 +264,18 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
     ...(what && { keyHint: undefined })
   });
   const newItemRow = newRow(interaction('item.new').label, writesOff);
-  const aimed = target.kind === 'item' ? rows.get(target.id) : undefined;
-  const childVerdict = aimed ? (writesOff ?? childAllowed(aimed, workflow)) : item.archived ? ARCHIVED_REASON : noItem(true);
+  const inFront = target.kind === 'item' ? rows.get(target.id) : undefined;
+  const childVerdict = inFront ? (writesOff ?? childAllowed(inFront, workflow)) : item.archived ? ARCHIVED_REASON : noItem(true);
   const childRow = action(
     'item.create',
     Plus,
-    () => start(aimed!.id),
+    () => start(inFront!.id),
     childVerdict === true
       ? // `c` acts on the open item only: no hint when the palette aims at a row.
-        { keyHint: onPage && search.item?.at(-1) === aimed!.id ? interaction('item.create').keys![0] : undefined }
+        { keyHint: onPage && search.item?.at(-1) === inFront!.id ? interaction('item.create').keys![0] : undefined }
       : { off: childVerdict, keyHint: undefined, hold: true }
   );
-  const createRows = aimed ? [newItemRow, childRow] : [newItemRow];
+  const createRows = inFront ? [newItemRow, childRow] : [newItemRow];
   // Found by name also without an item, off with the reason, like the other item actions.
   const findableCreate = target.kind === 'selection' ? [newItemRow] : [newItemRow, childRow];
   /** The one row of "add:": the item to create by name, or what is missing for it. */
@@ -445,7 +457,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       groups={groups}
       step={themeStep ? { id: 'theme', label: interaction('app.theme').label, placeholder: 'Choose a theme', activeRowId: `theme:${theme}` } : item.view?.step}
       onStepBack={() => {
-        if (ask.at) return close();
+        if (direct) return close();
         item.reset();
         setStep(null);
       }}
@@ -459,7 +471,7 @@ export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) 
       onEnterWithoutRow={() => (waiting.current = query !== '' && found.key !== searchKey({ search: query }))}
       onRowMove={() => (waiting.current = false)}
       // A card that left for its new place before the palette closed gets the focus from `onMoved`, not the one focused before it.
-      finalFocus={ask.at ? () => (opener?.isConnected ? opener : (focus.title() ?? !focus.onBoard)) : () => !moved.current}
+      finalFocus={direct ? () => (moved.current ? false : opener?.isConnected ? opener : (focus.title() ?? !focus.onBoard)) : () => !moved.current}
       labels={{ name: interaction('app.palette').label, placeholder: interaction('app.palette').label }}
     />
     </>

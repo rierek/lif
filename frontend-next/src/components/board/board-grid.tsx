@@ -47,6 +47,7 @@ import {
 } from '@/lib/board';
 import { interaction, type InteractionId } from '@/lib/interactions';
 import type { Row } from '@/lib/live-store';
+import { arrowKey, singleKeyOff } from '@/lib/single-keys';
 import { boardPlaces, keyOf, targetOf, useBoardFocus } from '@/lib/use-board-focus';
 import { versionOf, type Drop } from '@/lib/use-card-move';
 import { useFold } from '@/lib/use-fold';
@@ -275,8 +276,9 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
   };
   const onKeyDown = (event: KeyboardEvent) => {
     const from = event.target as HTMLElement;
-    if (held || !from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (held || !from.hasAttribute('data-board-target') || event.ctrlKey || event.metaKey || event.altKey || singleKeyOff(event)) return;
     const key = keyOf(from)!;
+    const pressed = arrowKey(event);
     if (interaction('board.shift').keys!.includes(`Shift+${event.key}`) && event.shiftKey) {
       event.preventDefault();
       if (!key.startsWith('#') && !event.repeat) shift(key, event.key === 'ArrowRight' ? 1 : -1, from);
@@ -290,12 +292,12 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       return;
     }
     // On a lane head left and right fold and unfold, never by a held key.
-    if (key.startsWith('#') && interaction('board.fold').keys!.includes(event.key)) {
+    if (key.startsWith('#') && interaction('board.fold').keys!.includes(pressed)) {
       event.preventDefault();
-      if (!event.repeat) folds.setOpen(key.slice(1), event.key === 'ArrowRight');
+      if (!event.repeat) folds.setOpen(key.slice(1), pressed === 'ArrowRight');
       return;
     }
-    const id = KEYS.find((entry) => interaction(entry).keys!.includes(event.key));
+    const id = KEYS.find((entry) => interaction(entry).keys!.includes(pressed));
     if (!id) return;
     if (id === 'board.open') {
       // The button opens or folds by itself; a held key must not.
@@ -307,7 +309,7 @@ export function BoardGrid({ columns: liveColumns, lanes: liveLanes, parentOf, me
       return;
     }
     event.preventDefault();
-    const next = nextTarget(nav, key, event.key, column.current);
+    const next = nextTarget(nav, key, pressed, column.current);
     if (next) go(next);
   };
 

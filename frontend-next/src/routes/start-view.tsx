@@ -19,6 +19,7 @@ import { itemActions, type ItemActionVerbs } from '@/lib/interaction-core';
 import type { Row } from '@/lib/live-store';
 import { parentAction, type MoveVerbs } from '@/lib/move-actions';
 import { sortItems } from '@/lib/order';
+import { arrowKey, useSingleKeys } from '@/lib/single-keys';
 import { useProgress } from '@/lib/progress';
 import { useRowActions } from '@/lib/row-actions';
 import { useBlockers } from '@/lib/use-blockers';
@@ -64,6 +65,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
   const connection = useConnectionState();
   const stale = connection === 'stale';
   const phone = useBreakpoint() === 'phone';
+  const singleKeys = useSingleKeys();
   const navigate = useNavigate();
   const config = useOrderConfig();
   const figures = useProgress();
@@ -135,7 +137,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
     }
     const rows = [...root.current!.querySelectorAll<HTMLElement>('[role="row"]')];
     const at = rows.indexOf(row);
-    const to = { ArrowDown: at + 1, j: at + 1, ArrowUp: at - 1, k: at - 1, Home: 0, End: rows.length - 1 }[event.key];
+    const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: rows.length - 1 }[arrowKey(event)];
     if (to === undefined) return;
     event.preventDefault();
     rows[to]?.focus();
@@ -299,7 +301,7 @@ export default function StartView({ found, itemId, held, onOpen, onClose, onNewI
               <Button appearance="primary" icon={Plus} onClick={onNewItem}>
                 New item
               </Button>
-              {!phone && <Text variant="meta">or press n</Text>}
+              {!phone && singleKeys && <Text variant="meta">or press n</Text>}
             </>
           )
         }

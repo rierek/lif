@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { endUndoMessage } from '@/components/ui/toast';
 import { ArchivedIdsDocument } from '@/graphql/writes/generated';
 import { client } from '@/lib/client';
 import { liveStore, type Row } from '@/lib/live-store';
@@ -103,6 +104,7 @@ export function useBulkRun(rows: readonly Row[]) {
       });
       const undo = inverseChanges(was, after);
       setUndoable(undo.length > 0 ? { changes: undo, created } : null);
+      if (undo.length > 0) endUndoMessage();
       return after;
     };
     try {

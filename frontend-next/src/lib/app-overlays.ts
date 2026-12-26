@@ -1,7 +1,7 @@
 import { createContext } from 'react';
 
 /** The steps of one item that the palette opens at. */
-export type PaletteStep = 'status' | 'type' | 'priority' | 'parent';
+export type PaletteStep = 'status' | 'type' | 'priority' | 'parent' | 'tags';
 
 /**
  * A step opened for a finding of the Problems page, which moves the focus itself. `undone` runs after an Undo; without it the step

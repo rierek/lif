@@ -11,6 +11,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 
+import { arrowKey } from "@/lib/single-keys"
 import { cn } from "@/lib/utils"
 
 import {
@@ -421,7 +422,7 @@ function BodyRow<T>({
       }
     }
     if (!own) return
-    if (onMove(e.key, index)) {
+    if (onMove(arrowKey(e), index)) {
       e.preventDefault()
     } else if (e.key === "Enter" || e.key === " ") {
       e.preventDefault()

@@ -1,7 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
-import { allowed, INTERACTIONS, itemActions, keyText, noParentReason, targetOf } from './interactions';
+import { allowed, editTarget, INTERACTIONS, itemActions, keyStep, keyText, noParentReason, targetOf } from './interactions';
 
 const all = () => ({ edit: vi.fn(), scope: vi.fn(), complete: vi.fn(), scrap: vi.fn(), remove: vi.fn() });
+
+describe('an item key', () => {
+  const item = { kind: 'item', id: 'a' } as const;
+  const rows = { kind: 'selection', ids: ['a', 'b'] } as const;
+  const free = () => undefined;
+
+  it('takes no step offline, without a target or on an item that is held', () => {
+    expect(keyStep('status', item, true, free)).toBe('status');
+    expect(keyStep('status', item, false, free)).toBeNull();
+    expect(keyStep('status', rows, false, free)).toBeNull();
+    expect(keyStep('status', { kind: 'none' }, true, free)).toBeNull();
+    expect(keyStep('parent', item, true, () => 'Saving…')).toBeNull();
+    // Checked rows say in the step itself why a row is held.
+    expect(keyStep('status', rows, true, () => 'Saving…')).toBe('status');
+  });
+
+  it('edits one item that can be edited now', () => {
+    expect(editTarget(item, true, free)).toBe('a');
+    expect(editTarget({ kind: 'selection', ids: ['b'] }, true, free)).toBe('b');
+    expect(editTarget(rows, true, free)).toBeUndefined();
+    expect(editTarget({ kind: 'none' }, true, free)).toBeUndefined();
+    expect(editTarget(item, false, free)).toBeUndefined();
+    expect(editTarget(item, true, () => 'Saving…')).toBeUndefined();
+  });
+});
 
 describe('itemActions', () => {
   it('puts New child before Delete, not on a finished item', () => {

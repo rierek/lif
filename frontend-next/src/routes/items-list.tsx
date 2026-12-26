@@ -17,6 +17,7 @@ import { orderRows } from '@/lib/order';
 import type { Found } from '@/lib/use-find';
 import { useRowActions } from '@/lib/row-actions';
 import { useReturnFocus } from '@/lib/use-return-focus';
+import { useSingleKeys } from '@/lib/single-keys';
 import { useConnectionState, useSnapshot, useStoreLoaded } from '@/lib/use-items';
 import { useWorkflow } from '@/lib/workflow';
 import { searchToView, viewToSearch } from '@/lib/view-url';
@@ -50,6 +51,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
   const loaded = useStoreLoaded();
   const navigate = useNavigate();
   const phone = useBreakpoint() === 'phone';
+  const singleKeys = useSingleKeys();
   const config = useOrderConfig();
   const searching = state.search.trim() !== '';
   const rows = useMemo(() => orderRows(found, state.sort, searching, config), [found, state.sort, searching, config]);
@@ -101,7 +103,7 @@ export default function ItemsList({ state, onChange, found, itemId, held, onOpen
                   <Button appearance="primary" icon={Plus} onClick={onNewItem}>
                     New item
                   </Button>
-                  {!phone && <Text variant="meta">or press n</Text>}
+                  {!phone && singleKeys && <Text variant="meta">or press n</Text>}
                 </>
               )
             }

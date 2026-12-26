@@ -75,7 +75,7 @@ flowchart LR
   GroupLabel["GroupLabel (Molecule)"]
   Button -->|"size=small"| GroupLabel
   HelpDialog["HelpDialog (Organism)"]
-  Button -->|"label=Help (?), aria-keyshortcuts=?"| HelpDialog
+  Button --> HelpDialog
   ItemBoard["ItemBoard (Organism)"]
   Button -->|"appearance=primary, appearance=outline, appearance=ghost"| ItemBoard
   ItemCloseDialog["ItemCloseDialog (Organism)"]
@@ -93,7 +93,7 @@ flowchart LR
   ItemMenu["ItemMenu (Molecule)"]
   Button -->|"appearance=outline"| ItemMenu
   Items["Items (Page)"]
-  Button -->|"appearance=primary, label=New item, aria-keyshortcuts=n"| Items
+  Button -->|"appearance=primary, label=New item"| Items
   ItemSideSheet["ItemSideSheet (Organism)"]
   Button -->|"size=small, label=Edit item, appearance=outline"| ItemSideSheet
   ItemsList["ItemsList (Page)"]
@@ -137,7 +137,7 @@ flowchart LR
   SavedViewNav["SavedViewNav (Molecule)"]
   Button -->|"label=Views, aria-haspopup=dialog"| SavedViewNav
   SearchBox["SearchBox (Molecule)"]
-  Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
+  Button -->|"appearance=outline"| SearchBox
   SideSheet["SideSheet (Molecule)"]
   Button -->|"appearance=ghost, size=small, label=Close"| SideSheet
   StartSection["StartSection (Molecule)"]

@@ -43,9 +43,9 @@ test.describe('roadmap', () => {
     await app.goto('/items?view=roadmap');
     const line = app.roadmap.row('Line Now');
     await line.focus();
-    await page.keyboard.press('j');
+    await page.keyboard.press('k');
     await expect(app.roadmap.row('Epic Now')).toBeFocused();
-    await page.keyboard.press('h');
+    await page.keyboard.press('j');
     await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'false');
     await page.keyboard.press('l');
     await expect(app.roadmap.row('Epic Now')).toHaveAttribute('aria-expanded', 'true');

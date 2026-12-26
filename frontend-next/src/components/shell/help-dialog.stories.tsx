@@ -5,7 +5,9 @@ import { priorityGlyph } from '@/lib/glyphs';
 import { INTERACTIONS, type Interaction } from '@/lib/interactions';
 import { setColouredTypeIcons } from '@/lib/use-coloured-type-icons';
 import { storeColouredTypeIcons } from '@/testing/coloured-type-icons';
+import { setSingleKeys } from '@/lib/single-keys';
 import { workflow } from '@/testing/items';
+import { storeSingleKeys } from '@/testing/single-keys';
 import { HelpDialog } from './help-dialog';
 
 /** Holds `open`, as the root of the app does. */
@@ -46,6 +48,20 @@ export const Default: Story = {
       // The symbol is the configured text, or an icon where the priority has one.
       await expect(priorities.getByText(name).closest('div')!.querySelector('svg') !== null).toBe(priorityGlyph(symbol ?? '') !== undefined);
     }
+  }
+};
+
+/** "Single-key shortcuts" off: the dialog says so and names no key that acts alone; the keys with Mod and the arrows stay. */
+export const varSingleKeysOff: Story = {
+  beforeEach: () => storeSingleKeys(false),
+  play: async ({ canvasElement }) => {
+    setSingleKeys(false);
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Legend and keys' });
+    await waitFor(() => expect(within(dialog).getByText('Single-key shortcuts are off. Turn them on in App settings.')).toBeVisible());
+    const everywhere = within(within(dialog).getByRole('region', { name: 'Keys everywhere' }));
+    await expect(everywhere.getByText('Find an item or action')).toBeInTheDocument();
+    await expect(everywhere.queryByText('New item')).toBeNull();
   }
 };
 

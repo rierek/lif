@@ -249,7 +249,7 @@ export function RowActionsPopup<T>({ popup, actions, data }: { popup: Omit<Popup
           </span>
         )}
         {a.keys !== undefined && (
-          <kbd aria-hidden className={cn(MENU_KEY, "ml-auto")}>
+          <kbd aria-hidden data-single-key className={cn(MENU_KEY, "ml-auto")}>
             {a.keys}
           </kbd>
         )}

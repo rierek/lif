@@ -13,10 +13,13 @@ import { AppOverlaysContext, type AppOverlays, type FindingStep, type PaletteSte
 import { useBreakpoint } from '@/lib/breakpoints';
 import { loadCopy, useCopy, withCopy } from '@/lib/copy';
 import { lazyPart } from '@/lib/lazy-part';
+import { focusSearch } from '@/lib/focus-search';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { dropNotice, useNotices } from '@/lib/notices';
 import { useNavigationCollapsed } from '@/lib/use-navigation-collapsed';
 import { dialogOpen, useShortcuts } from '@/lib/use-shortcuts';
+import { holdSingleKeys } from '@/lib/single-keys';
+import { undoButton } from '@/lib/undo-button';
 import { readPage, type ViewSearch } from '@/lib/view-url';
 
 // The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
@@ -35,6 +38,15 @@ const PRELOAD_AFTER_MS = 3000;
 const SavedViewSection = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewSection));
 const SavedViewMessage = lazyPart(() => import('@/components/saved-views').then((m) => m.SavedViewMessage));
 const Toast = lazyPart(() => import('@/components/ui/toast').then((m) => m.Toast));
+// The keys that need the items: with their code on the first press.
+const itemKeys = () => import('@/lib/item-keys');
+
+/** The keys of the shown view, for the help dialog. */
+function shownView({ pathname, search }: { pathname: string; search: ViewSearch }) {
+  if (pathname.endsWith('/start')) return 'start';
+  if (pathname.endsWith('/archive')) return 'list';
+  return pathname.endsWith('/items') ? readPage(search).view : undefined;
+}
 
 /**
  * The root route: the app shell for the width of the window, the current page in its main area. On a desktop and a tablet the
@@ -49,7 +61,7 @@ export function Root() {
   const [help, setHelp] = useState<boolean>();
   const router = useRouter();
   // `text`: what was typed on the search box; keys that arrive while the palette loads are added.
-  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id: string; step: PaletteStep; finding?: FindingStep } } | null>(null);
+  const [palette, setPalette] = useState<{ open: boolean; text: string; from: Element | null; at?: { id?: string; step: PaletteStep; finding?: FindingStep } } | null>(null);
   const overlays = useMemo<AppOverlays>(
     () => ({
       openHelp: () => setHelp(true),
@@ -68,6 +80,12 @@ export function Root() {
     setPalette((last) => (last?.open ? { ...last, text: last.text + text } : { open: true, text, from: last && from?.closest('[role="dialog"][data-closed]') ? last.from : from }));
   };
   const closePalette = () => setPalette((last) => last && { ...last, open: false });
+  /** A key of an item: the palette opens at that step for what the focus is on; where it cannot act, at its first page. */
+  const atStep = (step: PaletteStep) => () => {
+    if (!clear()) return;
+    PaletteFlow.retry();
+    setPalette({ open: true, text: '', from: document.activeElement, at: { step } });
+  };
   /** By a key: an open menu closes first, so that the palette acts from its button. */
   const openPalette = (tries = 30) => {
     const menu = document.activeElement?.closest('[role="menu"]');
@@ -125,6 +143,30 @@ export function Root() {
     'item.create': start,
     'item.copy': copyChord,
     'go.waves': () => clear() && void waysToWaves().then((m) => m.showWavesByKey(router)),
+    'app.list': () => clear() && void itemKeys().then((m) => m.showView(router, 'list')),
+    'app.roadmap': () => clear() && void itemKeys().then((m) => m.showView(router, 'roadmap')),
+    'app.search': () => clear() && !focusSearch() && find(''),
+    'app.undo': () => clear() && undoButton()?.click(),
+    'item.status': atStep('status'),
+    'item.type': atStep('type'),
+    'item.priority': atStep('priority'),
+    'item.parent': atStep('parent'),
+    'item.tags': atStep('tags'),
+    // Until the form is there no single key acts: a step opened now would lie over it.
+    'item.edit': () => {
+      if (!clear()) return;
+      let refused = false;
+      holdSingleKeys(() => refused || document.querySelector('form[data-save-key]') !== null);
+      void itemKeys().then(
+        (m) => {
+          if (clear() && !m.editByKey(router)) {
+            refused = true;
+            find('');
+          }
+        },
+        () => (refused = true)
+      );
+    },
     // Pressed again it closes; `:` only opens. While another dialog asks something, nothing happens, in the browser neither.
     'app.palette': (event) => {
       if (palette?.open) {
@@ -138,18 +180,25 @@ export function Root() {
   return (
     <AppShell
       variant={variant}
+      // The app settings stand in both navigations, and they open the help.
       navigation={
-        <Sidebar
-          collapsed={navigation.collapsed}
-          onToggle={navigation.toggle}
-          views={
-            <Suspense fallback={null}>
-              <SavedViewSection collapsed={navigation.collapsed} />
-            </Suspense>
-          }
-        />
+        <AppOverlaysContext value={overlays}>
+          <Sidebar
+            collapsed={navigation.collapsed}
+            onToggle={navigation.toggle}
+            views={
+              <Suspense fallback={null}>
+                <SavedViewSection collapsed={navigation.collapsed} />
+              </Suspense>
+            }
+          />
+        </AppOverlaysContext>
       }
-      topNavigation={<TopNavigation standalone={variant === 'phone'} onFind={find} onPreload={preloadPalette} />}
+      topNavigation={
+        <AppOverlaysContext value={overlays}>
+          <TopNavigation standalone={variant === 'phone'} onFind={find} onPreload={preloadPalette} />
+        </AppOverlaysContext>
+      }
       main={
         <AppOverlaysContext value={overlays}>
           <Outlet />
@@ -169,7 +218,7 @@ export function Root() {
       bottomNavigation={DESTINATIONS.length > 1 && <BottomNavigation />}
       overlays={
         <Suspense fallback={null}>
-          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} waves={readPage(router.state.location.search as ViewSearch).view === 'waves'} />}
+          {help !== undefined && <HelpDialog open={help} onOpenChange={setHelp} trigger={false} view={shownView(router.state.location)} />}
           {palette && <PaletteFlow ask={palette} onClose={closePalette} onHelp={overlays.openHelp} />}
           {copy && <copy.CopyHost />}
         </Suspense>

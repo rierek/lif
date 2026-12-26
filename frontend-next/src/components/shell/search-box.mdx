@@ -25,7 +25,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   SearchBox["SearchBox (Molecule)"]:::self
   Button["Button (Atom)"]
-  Button -->|"appearance=outline, aria-keyshortcuts=Control+K Meta+K :"| SearchBox
+  Button -->|"appearance=outline"| SearchBox
   TopNavigation["TopNavigation (Organism)"]
   SearchBox --> TopNavigation
   classDef self stroke-width:3px

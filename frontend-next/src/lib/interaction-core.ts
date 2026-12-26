@@ -7,7 +7,7 @@ import { WRITES_OFF, type ConnectionState } from './connection';
  */
 
 /** Where an action holds: everywhere, on one item (or the checked ones), in the item form, on the Trash page, in the list, in the Roadmap tree, on the Board, on the Waves board, in the palette, in the description, on the saved views. */
-export type InteractionScope = 'app' | 'item' | 'form' | 'trash' | 'start' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
+export type InteractionScope = 'app' | 'item' | 'open' | 'form' | 'trash' | 'start' | 'list' | 'roadmap' | 'board' | 'waves' | 'palette' | 'editor' | 'views';
 
 export interface Interaction {
   id: string;
@@ -31,13 +31,22 @@ export const CORE_INTERACTIONS = [
   { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
   { id: 'go.start', label: 'Start', group: 'Go to', scope: 'app', keys: ['R'] },
   { id: 'item.new', label: 'New item', group: 'App', scope: 'app', keys: ['n'] },
+  { id: 'app.search', label: 'Search this list', group: 'Go to', scope: 'app', keys: ['/'] },
+  { id: 'app.undo', label: 'Undo', group: 'App', scope: 'app', keys: ['u'] },
+  // The names of the palette rows that do the same on Items.
+  { id: 'app.list', label: 'Show as list', group: 'Go to', scope: 'app', keys: ['L'] },
+  { id: 'app.roadmap', label: 'Show as roadmap', group: 'Go to', scope: 'app', keys: ['M'] },
   // On the open item, from wherever the focus is: a key of the page, not of a row.
-  { id: 'item.create', label: 'New child', group: 'Item', scope: 'app', keys: ['c'] },
+  { id: 'item.create', label: 'New child', group: 'Item', scope: 'open', keys: ['c'] },
   { id: 'item.open', label: 'Open', group: 'Item', scope: 'item', keys: ['Enter'] },
   { id: 'item.scope', label: 'Show only the items below this one', group: 'Item', scope: 'item' },
   { id: 'go.waves', label: 'Show waves', group: 'Item', scope: 'app', keys: ['W'] },
-  { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item' },
-  { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item' },
+  { id: 'item.edit', label: 'Edit', group: 'Item', scope: 'item', keys: ['e'] },
+  { id: 'item.status', label: 'Set status', other: 'change state', group: 'Item', scope: 'item', keys: ['s'] },
+  { id: 'item.type', label: 'Set type', other: 'change kind', group: 'Item', scope: 'item', keys: ['t'] },
+  { id: 'item.priority', label: 'Set priority', other: 'change importance', group: 'Item', scope: 'item', keys: ['p'] },
+  { id: 'item.parent', label: 'Move to parent', other: 'set parent', group: 'Item', scope: 'item', keys: ['a'] },
+  { id: 'item.tags', label: 'Edit tags', other: 'set tags create tag label', group: 'Item', scope: 'item', keys: ['g'] },
   { id: 'item.complete', label: 'Complete', group: 'Item', scope: 'item' },
   { id: 'item.scrap', label: 'Scrap', group: 'Item', scope: 'item' },
   { id: 'item.archive', label: 'Archive', group: 'Item', scope: 'item' },
@@ -105,6 +114,12 @@ export function allowed(id: string, { status, finished, container, archived = fa
   return true;
 }
 
+/** The key a menu entry shows: the single key of the action. `Enter` is no hint, and `c` acts on the open item only. */
+const menuKey = (id: CoreId): string | undefined => {
+  const key = (CORE_INTERACTIONS as readonly Interaction[]).find((entry) => entry.id === id)!.keys?.[0];
+  return id === 'item.open' || id === 'item.create' ? undefined : key;
+};
+
 /** An entry of the item menu. */
 export interface ItemAction {
   id: ItemActionId | CopyId | MoveId | ShowInId;
@@ -113,6 +128,8 @@ export interface ItemAction {
   glyph?: Glyph;
   /** The keys that do the same outside the menu, as the row shows them. */
   keys?: string;
+  /** A key that a screen reader hears and no hint shows: it acts on the open item only, and the entry may be of a row. */
+  shortcut?: string;
   /** The menu draws a separator before it: a new group starts. */
   separated?: boolean;
   /** A submenu; the entry itself then does nothing. */
@@ -132,7 +149,7 @@ export type MoveId = 'item.move' | 'item.first' | 'item.up' | 'item.down' | 'ite
 export type ShowInId = 'item.show-in' | `item.show-in:${string}`;
 
 /** The actions of the item menu. */
-export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'go.start' | 'item.new' | CopyId>;
+export type ItemActionId = Exclude<CoreId, 'app.help' | 'app.palette' | 'app.search' | 'app.undo' | 'app.list' | 'app.roadmap' | 'go.start' | 'item.new' | 'item.type' | 'item.priority' | 'item.parent' | 'item.tags' | CopyId>;
 
 /** A verb that opens a dialog: `trigger` is the menu button, where the focus returns on Cancel. */
 type Ask = (id: string, trigger: HTMLElement | null) => void;
@@ -199,7 +216,7 @@ export function itemActions(id: string, { title, open, edit, scope, above = [], 
   const actions: ItemAction[] = [];
   const add = (action: ItemActionId, run: ((trigger: HTMLElement | null) => void) | undefined, disabled?: string, separated?: boolean) => {
     if (!run || allowed(action, facts) !== true) return;
-    actions.push({ id: action, label: interactionLabel(action), appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
+    actions.push({ id: action, label: interactionLabel(action), keys: menuKey(action), shortcut: action === 'item.create' ? 'c' : undefined, appearance: action === 'item.delete' ? 'danger' : undefined, separated, disabled, run });
   };
   add('item.open', open && (() => open(id)));
   add('item.edit', edit && (() => edit(id)), off);
@@ -215,7 +232,7 @@ export function itemActions(id: string, { title, open, edit, scope, above = [], 
     );
   }
   add('go.waves', waves && (() => waves(id)));
-  if (status && allowed('item.status', facts) === true) actions.push({ id: 'item.status', label: `${interactionLabel('item.status')}…`, disabled: closeOff, run: (trigger) => status(id, trigger) });
+  if (status && allowed('item.status', facts) === true) actions.push({ id: 'item.status', label: `${interactionLabel('item.status')}…`, keys: menuKey('item.status'), disabled: closeOff, run: (trigger) => status(id, trigger) });
   add('item.complete', complete && ((trigger) => complete(id, trigger)), closeOff);
   add('item.scrap', scrap && ((trigger) => scrap(id, trigger)), closeOff);
   if (move) actions.push(...move.map((entry) => ({ ...entry, disabled: closeOff ?? entry.disabled })));

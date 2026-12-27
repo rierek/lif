@@ -28,9 +28,13 @@ Each entry lists the old form, the new form and the migration step. Work through
 | If you … | Do this |
 | --- | --- |
 | reach the server with an access token | Sign in once more in every browser. See [Sign-in](#lif-serve-signs-in-each-browser-024). |
+| have a script that uses `?token=` | Send `Authorization: Bearer <token>` instead. |
+| have a script that runs `lif delete` to remove files | Also run `lif trash empty -f <id>`. See [Deletes go to the trash](#deletes-go-to-the-trash-024). |
+| have a script that runs `lif archive` | Check the exit code: it now refuses some items. See [Archive moves are checked](#archive-moves-are-checked-024). |
+| have a script that runs `lif order --before` or `--after` | Name a sibling with the same status. See [Order](#order-is-kept-per-parent-and-status-024). |
 | keep bookmarks of the web UI | Nothing. `/` now opens **Start** (before: the Backlog). `/planning` opens **Items**, `/planning/board` the **Board**, `/workspace/<id>` opens **Start**, `?item=<id>` still opens the item. Other query parts are dropped. |
 | chose a theme in the browser | Choose it again under **App settings**: **Light**, **Dark** or **System** (the old **Auto**). |
-| set `display.theme` to colour the web UI | Nothing works there any more: the web UI ignores it, and `frappe` and `macchiato` are gone from it. The CLI and the TUI still use it. |
+| set `display.theme` to colour the web UI | Nothing to do. The web UI ignores the key and has no `frappe` or `macchiato` scheme. The CLI and the TUI still use it. |
 | use the agent hub | Set `agent.enabled: true`. See [The agent hub](#lif-serve-serves-the-agent-hub-only-when-asked-024). |
 | have a config file written by an older `lif init` and do not use the hub | Set `enabled: false` under `agent:`. That file holds `true`, so its hub stays on. |
 | used agent chat, workspaces, changes, the terminal or the Run button in the browser | They are no longer in the browser. The server keeps them in its API when the hub is on. |
@@ -107,6 +111,13 @@ If you use the command line: `lif delete` no longer removes the file for good, i
 | `pkg/itemcore`: `LoadAndUnarchive(id)` | removed | Call `Unarchive(id, nil)`, then `Get(id)`. |
 
 New, not breaking: `UpdateItemInput.archived`, the field `Item.archived` and `itemChanged(onlyArchived: true)`; see [GraphQL](../../reference/graphql/).
+
+### Order is kept per parent and status (0.24)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `lif order <id> --before/--after <other>` took any sibling with the same parent | the sibling must also have the same status, else the command fails | Set the status first, or name a sibling with the same status. |
+| an archived item could be ordered | it is refused | Unarchive it first: **Unarchive** in the web UI, or `lif graphql 'mutation { updateItem(id: "<id>", input: {archived: false}) { id } }'`. |
 
 ### Error code of an ambiguous link target (0.24)
 

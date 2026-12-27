@@ -111,7 +111,8 @@ a full view of your project.`,
 
 			core = itemcore.New(root, cfg)
 			// By name: a reference to serveCmd here would link the web server
-			// and the embedded UI into lif, which has no serve command.
+			// and the embedded UI into lif, where "serve" is only a placeholder
+			// that names lif-serve.
 			if cmd.Name() == "serve" {
 				core.SkipUnreadable() // the web UI names the file
 			}

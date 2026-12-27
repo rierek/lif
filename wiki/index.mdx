@@ -47,7 +47,6 @@ Lif is a lightweight work tracker. Every item is one Markdown file, a Liff, that
   >
     <div slot="cli"><TerminalWindow title="~/app" command={demo.show.command} html={demo.show.html} cols={80} label="Details of the item Password reset: a feature in progress with high priority, tags backend and security, its parent epic, timestamps and the acceptance criteria checklist." /></div>
     <div slot="tui"><TerminalWindow title="~/app · lif tui" html={demo.tui.html} cols={110} label="Lif terminal UI: filter bar, the item tree with the feature Password reset selected, and its fields on the right: title, status in-progress, type feature, priority high, parent and tags." /></div>
-    {/* TODO: verify: the web board view is not in FACTS.md (source: frontend BoardView.svelte, columns todo, in-progress, completed). */}
     <div slot="web"><TerminalWindow variant="browser" title="localhost:8080"><WebBoard items={demo.board} project="app" /></TerminalWindow></div>
     <div slot="markdown"><TerminalWindow title={`.lif/${demo.file.name}`} html={demo.file.html} cols={64} label="The item Password reset as a Markdown file: YAML front matter with title, status, priority, tags and timestamps, then the description and acceptance criteria." /></div>
   </FeatureTabs>

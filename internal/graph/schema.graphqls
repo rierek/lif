@@ -108,7 +108,7 @@ type Query {
 
   """
   Shell command to run the project (from worktree.run config).
-  When non-empty, the UI shows a "Run" button in workspace toolbars.
+  Empty when none is configured; startRun then fails.
   """
   worktreeRunCommand: String!
 
@@ -124,8 +124,8 @@ type Query {
 
   """
   The configured integration mode for worktrees (from worktree.integrate config).
-  "local" = squash-merge locally (hides PR buttons).
-  "pr" = push and create PRs (hides Integrate button).
+  "local" = squash-merge locally (agentActions offers no pull request).
+  "pr" = push and create pull requests (agentActions offers no local integration).
   Defaults to "local".
   """
   worktreeIntegrateMode: String!

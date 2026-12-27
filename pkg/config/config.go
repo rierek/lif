@@ -357,8 +357,8 @@ type WorktreeConfig struct {
 	Run string `yaml:"run,omitempty"`
 
 	// Integrate controls the worktree integration strategy.
-	// "local" (default): squash-merge locally, hides PR buttons.
-	// "pr": push and create PRs, hides the local Integrate button.
+	// "local" (default): squash-merge locally; agentActions offers no pull request.
+	// "pr": push and create pull requests; agentActions offers no local integration.
 	Integrate IntegrateMode `yaml:"integrate,omitempty"`
 
 	// FetchTimeout is the timeout in seconds for the git fetch that runs before

@@ -155,7 +155,7 @@ Caddy passes WebSocket upgrades (GraphQL subscriptions, the terminal) without ex
 |---|---|
 | `GET localhost:8793/lif/` | `401` |
 | `GET localhost:8793/lif/?token=<token>` | `303`, `Location: ./` |
-| `GET localhost:8793/lif/planning` with `Authorization: Bearer` | `200` |
+| `GET localhost:8793/lif/items` with `Authorization: Bearer` | `200` |
 | WebSocket upgrade of `localhost:8793/lif/api/graphql` with `Authorization: Bearer` | `101` |
 | `GET localhost:8793/lif` (no trailing slash) | `200` with an empty body: `handle_path /lif/*` does not match it |
 

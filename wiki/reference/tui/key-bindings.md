@@ -34,7 +34,7 @@ The roadmap footer shows the sibling and open/close keys above at its right edge
 | `M` | Roadmap |
 | `L` | Flat list |
 | `R` | Ready |
-| `W` | Waves of the focused item (Roadmap, flat list, Ready); keys inside the view: see [Waves view](views.md#waves-view) |
+| `W` | Waves of the focused item (Roadmap, flat list, Ready); keys inside the view: see [Waves view](../views/#waves-view) |
 | `P` | Repository picker (lobby) |
 | `v` / `shift+v` | Next or previous layout: roadmap, roadmap + filter, roadmap + filter + details, details; both wrap |
 

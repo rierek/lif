@@ -107,7 +107,7 @@ Download `lif_<Os>_<arch>.tar.gz` (`.zip` on Windows) from the Releases page. Ar
 go install github.com/rierek/lif/cmd/lif@latest
 ```
 
-Installs `lif` only. A `lif-serve` built this way embeds no web assets and returns 404 for the browser UI. Use Homebrew, the script, Nix or an archive for a working `lif-serve`.
+Installs `lif` only. A `lif-serve` built this way embeds no web UI: it answers every page with 503 `Web UI not built`. Use Homebrew, the script, Nix or an archive for a working `lif-serve`.
 
 `lif version` after `go install` shows the release tag as the version. Commit and build date show `unknown`.
 

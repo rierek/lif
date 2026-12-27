@@ -3,7 +3,7 @@ title: "Web server"
 description: "lif-serve: the web UI and GraphQL HTTP server."
 ---
 
-`lif-serve` is a separate binary. It serves the web interface and the GraphQL HTTP API for one Lif store, and a terminal WebSocket when the [agent hub](#files-only-mode) is on. The hub (agent chat, worktree workspaces, terminal, file changes, editor) is **off unless the config file sets `agent.enabled: true`**. The web UI itself was read from the code, not run (frontend not built in the test checkout).
+`lif-serve` is a separate binary. It serves the [web UI](../web-ui/) and the GraphQL HTTP API for one Lif store, and a terminal WebSocket when the [agent hub](#files-only-mode) is on. The hub (agent chat, worktree workspaces, terminal, file changes, editor) is **off unless the config file sets `agent.enabled: true`**. It is served through the API only; the web UI does not show it.
 
 :::caution[Network access, TLS and the terminal [8h4v]]
 Since 0.15 `lif-serve` listens on `127.0.0.1` only, so only this machine can reach it. There is **no authentication on loopback**: every local user of the machine can use the port. A web page cannot: the server refuses a request whose `Host` names a host outside the origin list, and a request that changes something when its `Origin` is neither in the list nor the server's own address.
@@ -66,7 +66,7 @@ Startup output with the defaults:
 
 With the hub on, the last two lines are `[lif] Agent: enabled` and `[lif] Terminal: enabled`. The other examples on this page show a server with the hub on.
 
-The `Hooks:` line appears when `.lif.yml` has hooks. It says `OFF` with the reason when they do not run: not allowed yet (`lif hooks allow`, then restart), or `LIF_NO_HOOKS` set. A project hook that is not allowed fails open (the change goes through, the gate is not enforced), so check the line after you edit `.lif.yml`. The web UI and GraphQL show no hook state: there is no query for tasks, hooks or the trust state. A refused write shows its message (a gate block in an alert, the Edit dialog in its error box).
+The `Hooks:` line appears when `.lif.yml` has hooks. It says `OFF` with the reason when they do not run: not allowed yet (`lif hooks allow`, then restart), or `LIF_NO_HOOKS` set. A project hook that is not allowed fails open (the change goes through, the gate is not enforced), so check the line after you edit `.lif.yml`. The web UI and GraphQL show no hook state: there is no query for tasks, hooks or the trust state. A refused write shows its message.
 
 The first line is the address the listener really got [9a66]. With `--host 0.0.0.0` the output is:
 
@@ -107,7 +107,7 @@ What may use the server depends on the address it listens on.
 
 - **`Host` header.** A request whose `Host` names a host outside the list gets 403 `host "…" is not allowed`. This stops DNS rebinding: a page of another site makes its name resolve to `127.0.0.1`, so the browser treats the server as that site's own origin. The list gives the host names (`localhost`, `127.0.0.1` and the loopback address the server is bound to, plus those of your entries); the port is not compared.
 - **`Origin` header.** A request that can change state, that is any method but GET, HEAD and OPTIONS and every WebSocket upgrade, gets 403 `origin "…" is not allowed` when its `Origin` is neither in the list nor the server's own origin. The server's own origin is `http://` plus the `Host` the request was sent to: the page that `lif-serve` serves comes from there, so the built-in UI needs no `--cors-origin`. `Origin: null` (sandboxed pages) is refused. This stops a page of another site from sending `POST /api/graphql` or opening a WebSocket. Reads are not refused, but the page cannot read the answer: the CORS header goes only to listed origins.
-- **No `Origin` at all** passes, so `curl` and scripts keep working, as in the example on [GraphQL](../graphql/). The two checks keep web pages out; they are no protection against a program, which can send any header. The exception is `/api/terminal`: only the web UI uses it and a browser always sends `Origin` on a WebSocket upgrade, so a client without one gets 403 there.
+- **No `Origin` at all** passes, so `curl` and scripts keep working, as in the example on [GraphQL](../graphql/). The two checks keep web pages out; they are no protection against a program, which can send any header. The exception is `/api/terminal`: it expects a browser, which always sends `Origin` on a WebSocket upgrade, so a client without one gets 403 there.
 - A `POST /api/graphql` needs `Content-Type: application/json`. Form and `text/plain` posts, the kinds a page can send without a CORS preflight, answer `transport not supported`, and a mutation over GET answers `GET requests only allow query operations`.
 - **Default: the server's own origin only.** Without `--cors-origin` (and without `server.cors_origins`) nothing but the page that `lif-serve` serves itself may change items or open a WebSocket. On loopback that page is reachable as `localhost`, `127.0.0.1` or the bound loopback address, each on the port of the server. A request from any other local port, such as a dev server of the UI on `http://localhost:5173`, gets 403 `origin "…" is not allowed`, like a page of another site. Entries of `--cors-origin` are added to the own origins; they do not replace them. An entry matches exactly (`http://localhost:5173`). The pattern `scheme://host:*` matches any port.
 - **Risk of a port wildcard.** With `http://localhost:*` (or `http://127.0.0.1:*`) in the list, a page served from any local port can use the server: another local web app, or an XSS hole in one, can change items, which runs the project hooks and gates of `.lif.yml`, and open the terminal (a shell as your user). Do not set it. Name the exact origin of your dev server instead, for example `--cors-origin http://localhost:5173`, and do not open untrusted pages in a browser while `lif-serve` runs on a project with hooks. The startup output shows a `NOTE` while the list has a `:*` entry. Before 0.16 the default list was `http://localhost:*, http://127.0.0.1:*`; a setup that relied on it needs an explicit entry now.
@@ -122,7 +122,7 @@ What may use the server depends on the address it listens on.
 - The origin check still applies to requests that change state, and the UI the server serves passes it as its own origin: open `http://192.168.1.50:8080/?token=<token>` and no `--cors-origin` is needed.
 - A page of another origin can use a server on the network only when `--cors-origin` lists its origin and it knows the token. The server answers its preflight without a token and allows the header `Authorization`; the request itself needs `Authorization: Bearer <token>`. The preflight of any other origin gets 403. The answers allow no cookies, so a page of another origin cannot read them with the sign-in of the browser. The cookie itself does not know ports: a browser sends it to every port of the host name (see [Remote access](../remote-access/#an-own-port-for-a-phone)).
 - `/api/terminal` answers 403 `the terminal is disabled…`, and the GraphQL calls `writeTerminalInput`, `startRun` and `stopRun` fail with `terminal support not available`. With the hub on in the config, `--allow-remote-terminal` turns the terminal on; the token is still required.
-- The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list), `/api/attachments/…` answers 404, and the UI hides the whole hub. With the hub on in the config, `--allow-remote-agent` serves it here too; the token is still required.
+- The hub is off in the same way: every worktree, file-change, editor and agent mutation or subscription fails with an error that names `--allow-remote-agent`, the hub queries answer empty (`agentEnabled` returns `false`, `worktrees` an empty list) and `/api/attachments/…` answers 404. With the hub on in the config, `--allow-remote-agent` serves it here too; the token is still required.
 - **TLS.** `--tls-cert` and `--tls-key` make the server speak HTTPS itself. The own origin of the UI is then `https://` plus the `Host`, and the session cookie is `Secure`. Without TLS, or a proxy that ends it, the token travels in clear text beyond loopback.
 - **Behind a proxy.** A proxy connects from loopback, so on its own the server sees only local clients. Two flags make it safe. `--require-token` asks for the token on loopback. `--public-url <url>` also names the address clients use: the server adds its origin (`scheme://host[:port]`) to the origin list, which is also the list of host names it answers to, builds the links in the log and the playground endpoint from it, and sets `Secure` on the cookie when the URL is `https://`.
 - **A forwarded request without the flag.** On loopback without a token, a request that carries one of the headers `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto`, `Forwarded` or `Tailscale-User-Login` gets 403 `this request came through a proxy, but lif-serve runs without an access token. Start it with --public-url <url> or --require-token.` Measured: Caddy (`reverse_proxy`) and `tailscale serve` send such a header. nginx adds none by default, so the server cannot detect it: with nginx the flag is mandatory, not a safety net. Tools that connect to loopback directly (`curl`, the UI dev server of the frontend) send none of these headers and keep working.
@@ -166,36 +166,17 @@ A page of the web UI comes with a `Content-Security-Policy`: scripts run only fr
 | `/api/attachments/:beanId/:filename` | Image attachments of the agent chat. `:beanId` is the item ID. |
 | `/signin`, `/signout`, `/api/devices`, `/api/pairing-code` | See [Sign-in and devices](#sign-in-and-devices). |
 | `/api/terminal` | WebSocket terminal. Starts `$SHELL` (else `/bin/sh`), on Windows `pwsh` (else Windows PowerShell). Needs an `Origin` header. Exists only with the agent hub on; then it is off when the server listens beyond loopback or asks for a token (`--require-token`, `--public-url`), unless `--allow-remote-terminal` is given. |
-| everything else | The embedded single-page app. A path that names a file gets that file. A path with a `.` that matches no file (a missing `.js` or `.css`) gets a plain 404. A path without `.` gets the prerendered page when `<path>.html` exists (`/planning`), else `index.html`. The page refers to its scripts and to the API by relative paths, so the UI works under a path prefix that a proxy removes before it forwards the request (see [Remote access](../remote-access/)). |
+| everything else | The embedded single-page app. A path that names a file gets that file. A path with a `.` that matches no file (a missing `.js` or `.css`) gets a plain 404. Every other path gets `index.html`. The page refers to its scripts and to the API by relative paths, so the UI works under a path prefix that a proxy removes before it forwards the request (see [Remote access](../remote-access/)). |
 
 Limits: request body 10 MB, 100 concurrent WebSocket upgrades (then 503), 32 open subscriptions per GraphQL WebSocket (the next one fails, the others go on; a subscription without a WebSocket is refused), 200 filters per `itemCountsChanged`, 1,024 bytes per search text, read and write timeout 15 s, idle timeout 60 s. `/api/graphql` has no write timeout: hooks and gates run synchronously inside a mutation, and an after hook can take longer than 15 s. `/api/graphql` subscriptions and `/api/terminal` share the 100 WebSocket slots.
 
 ## Web UI
 
-The web UI is embedded in the binary. No second server is needed. `/licences.txt` holds the licence texts of the software in it.
+The web UI is embedded in the binary. No second server is needed. How to use it is on [Web UI](../web-ui/). `/licences.txt` holds the licence texts of the software in it.
 
-- `/planning` is the **Backlog**: two sections, Todo and Draft, with top-level items and their children nested.
-- `/planning/board` is the **Board**: three fixed columns Todo, In Progress, Completed. Dragging a card sets `status` and `order`.
-- `/workspace/<id>` is the workspace of a Git worktree: agent chat, changes, terminal. It appears only when the hub is on (`agent.enabled` is true, see [Files-only mode](#files-only-mode)). A **Run** button appears when `worktree.run` is set. Removing a worktree first closes its terminal and run command.
-- The UI has a filter field (substring over title, type, status, ID, tags). It does not use [search syntax](../search-syntax/).
-- The UI keeps layout in `localStorage` under `lif-planning-chat`, `lif-changes-pane`, `lif-filter-text`, `lif-theme`, `lif-dark-flavour` and `lif-split-<panel>`. The selected item is mirrored as `?item=<id>`, so `http://localhost:8080/?item=<id>` is a deep link.
-- There is no settings page. The theme button at the right end of the toolbar switches between Auto, Light and Dark; see [Theme](#theme).
-- Statuses, types and priorities come from `.lif.yml`: the built-in lists plus your entries, in config order (the order also sorts items, as in the CLI). Badges, card borders and priority labels use the `color` of their entry, a Catppuccin tone name or `#rrggbb`. An entry without a valid colour, and a name the config does not list, gets a neutral grey. The server reads the config at start: restart `lif-serve` after a change and reload the page.
-- The Backlog sections (Todo, Draft) and the Board columns (Todo, In Progress, Completed) stay fixed. A top-level item whose status has no section or column, such as `scrapped` or a custom status, is not listed; it appears under its parent and opens from its `?item=<id>` link.
-
-![The Backlog of the web UI in the dark scheme](../screenshots/web-ui.png)
-
-## Theme
-
-The UI uses the [Catppuccin](https://catppuccin.com) palette, the same as the CLI. It has a light and a dark scheme:
-
-- **Light** is always `latte`.
-- **Dark** uses the flavour that `display.theme` names in `.lif.yml`: `frappe`, `macchiato` or `mocha` (the default). `latte` or an unknown name leaves the dark scheme on `mocha`. The server reads the key at start: restart `lif-serve` after a change and reload the page.
-- The theme button chooses the scheme. **Auto** follows the operating system and changes with it while the page is open; **Light** and **Dark** override it.
-- The choice is stored in `localStorage` under `lif-theme`, and the last dark flavour under `lif-dark-flavour`. A small script in the page applies both before the first paint, so a reload does not flash.
-- The accent is the mauve of the flavour, as in the CLI. Code blocks and the terminal follow the scheme and the flavour.
-
-The web UI keeps its copy of the tones in `frontend/src/styles/ctp-tones.css`; a test fails when it differs from the colour table of the CLI in `internal/ui/theme.go`.
+- Statuses, types and priorities come from `.lif.yml`: the built-in lists plus your entries, in config order (the order also sorts items, as in the CLI). Their `color` is a Catppuccin tone name or `#rrggbb`. An entry without a valid colour, and a name the config does not list, gets a neutral grey. The server reads the config at start: restart `lif-serve` after a change and reload the page.
+- Light and dark follow the choice under **App settings**, stored in this browser; the default is the operating system. Workflow colours use the `latte` tones in the light scheme and the `mocha` tones in the dark one. `display.theme` does not change the web UI.
+- Old addresses still work: see [Upgrading](../../overview/upgrading/#who-must-act-024).
 
 ## Live updates
 
@@ -211,7 +192,7 @@ Only `lif-serve` provides worktrees, agent sessions, terminal sessions and start
 | `stopAgent(itemId:"...")` | `Error: graphql: agent manager not available` | `true` |
 | `writeTerminalInput(...)` | `Error: graphql: terminal support not available` | `true` |
 
-On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Worktree, file-change, editor and agent operations are refused there as well unless `--allow-remote-agent` is given: each call fails with an error that names the flag, and the UI hides the whole hub. The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). Without `agent.enabled: true` the whole hub is off on the server, not only in the UI; see [Files-only mode](#files-only-mode). An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
+On loopback these calls need no credentials. Beyond loopback, or with `--require-token` or `--public-url`, they need the access token like every other call, and with the terminal off `writeTerminalInput` fails with `terminal support not available`. Worktree, file-change, editor and agent operations are refused there as well unless `--allow-remote-agent` is given: each call fails with an error that names the flag. The startup line `Agent: …` tells which case applies. Config keys: `agent.enabled`, `agent.default_mode`, `agent.default_effort`, `worktree.base_ref`, `worktree.path`, `worktree.setup`, `worktree.run`, `worktree.integrate`, `worktree.fetch_timeout`; see [Configuration](../configuration/). Without `agent.enabled: true` the whole hub is off on the server, not only in the UI; see [Files-only mode](#files-only-mode). An agent session in act mode, the default, runs commands without asking, so a client that can send an agent message can run commands even when the terminal is off. That is why `--allow-remote-agent` is a flag and not a config key. `createWorktree` runs the commands of `worktree.setup` in the new worktree, so it is a way to run commands as well, and it needs only the token.
 
 Shells in workspaces get the environment variable `LIF_WORKSPACE_PORT` (legacy `BEANS_WORKSPACE_PORT`).
 
@@ -230,14 +211,13 @@ The hub is worktrees, agent sessions, the terminal, file changes and the editor.
 - refuses every hub mutation and subscription, the terminal and run mutations included, with an error that names files-only mode and the lines that turn the hub on;
 - answers every hub query empty (`agentEnabled` is `false`, `worktrees` is an empty list);
 - has no `/api/terminal` and no `/api/attachments/…` route: they answer 404, like any other path under `/api/` without a route;
-- serves item operations (create, update, delete, list, `itemChanged`) as before, and the web UI hides the hub.
+- serves item operations (create, update, delete, list, `itemChanged`) as before.
 
-Worktrees that already exist are ignored. Their link to an item is not followed, so an edit in the web UI goes to the item file of the main store even when a worktree holds a copy of it. The server prints one line for each existing worktree at startup. `--allow-remote-agent` and `--allow-remote-terminal` are accepted and have no effect; the server says so at startup, so existing service files keep starting.
+Worktrees that already exist are ignored. Their link to an item is not followed, so an edit goes to the item file of the main store even when a worktree holds a copy of it. The server prints one line for each existing worktree at startup. `--allow-remote-agent` and `--allow-remote-terminal` are accepted and have no effect; the server says so at startup, so existing service files keep starting.
 
 ## Limits
 
 - Without TLS the access token travels in clear text beyond loopback. Use `--tls-cert` and `--tls-key`, a proxy that ends TLS, or a tunnel [8h4v].
 - No authentication on loopback: every local user of the machine, and every program that runs as you, can use the port [8h4v].
 - A `--cors-origin` entry with a port wildcard such as `http://localhost:*` lets a page from any local port use the server (see [Network and CORS](#network-and-cors)). The default does not.
-- Beyond loopback, and behind a proxy, the terminal pane of the UI cannot connect while the terminal is off and retries every 500 ms.
 - `lif serve` in the `lif` binary is only a placeholder.

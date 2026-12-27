@@ -42,33 +42,34 @@ Unlike Linear, Jira or Notion, lif has no account, no hosted state, no people an
 
 - Item fields: title, status, type, priority, tags, at most one parent, `blocking` and `blocked_by`, order, created and updated time, a Markdown body and free extra keys. There is no assignee, due date, estimate, comment or history.
 - Statuses, types, priorities, their order and their colours come from the project's `.lif.yml`; their number and the depth of the tree are open. Colours are Catppuccin tone names or `#rrggbb`; an unknown colour is neutral grey. The UI hard-codes no status name and never hides an item because of its status.
-- Planning views: ready, roadmap, integrity check, board, and Waves as a graph where dependencies are drawn and removed. Lists switch between table, list and nested tree; details open beside the list (drawer on the desk, bottom sheet on the phone); bulk changes on the desk; a command palette.
+- Planning views: ready, roadmap, integrity check, board, and Waves as a graph where dependencies are drawn and removed. The list is a table with status sections and the roadmap is the nested tree; details open beside the list (drawer on the desk, bottom sheet on the phone); bulk changes on the desk; a command palette.
 - The server validates every write (rank rule, valid values, cycles) and computes search, ready, blocked, roadmap, integrity and Waves. The UI offers only allowed actions and only displays derived views.
 - Every write carries the version of the file it was based on. A conflict is shown, never resolved silently. Text the user is typing is never overwritten by a live change. The list does not move under the pointer.
-- Delete is permanent and names the items that link to it; archive is the soft way.
+- Delete moves an item to the trash and names the items that link to it; only emptying the trash removes it. Archive keeps a finished item out of the way.
 - No agent area: the web UI handles item files only and never needs or shows hub features.
 - Remote media in item descriptions load only on click, behind a placeholder that names the host.
 - Heavy parts (editor, graph) load on demand; first-load size and render time of a large store are guarded.
 - Shared parts first: a proven frontend kit (FEK) part comes before an own build.
 - Terms: "item" is the unit of work and the word the UI uses; "Liff" is the Markdown file that stores an item, used only where the file is meant. Fixed terms: PWA, pairing, Waves, ready, roadmap, integrity check, archive, scrap. The product is "Lif" in prose, the command is `lif`.
-- Open decisions: the entry view for arriving in the work; the full item view as its own page or as the expanded drawer; the density direction; whether status, type and priority colours equal the terminal's; whether non-software use cases are a design target of the web UI.
+- Decided: the entry view is Start (or a saved view set as home page); an item opens in the drawer, which expands to the full width; the density is compact.
+- Open decisions: whether non-software use cases are a design target of the web UI.
 
 ## Brand Commitments
 
 - Name "Lif"; tagline "Plan in Markdown. Keep it in Git."
 - Interface language English.
-- One colour identity across CLI, TUI and web, generated from one colour table: Catppuccin, light `latte`, dark from `display.theme` (default `mocha`), accent mauve. The exact web tokens belong to DESIGN.md; the config colours as Catppuccin tone names are a data contract.
+- Workflow colours across CLI, TUI and web come from one Catppuccin table: `latte` in light, `mocha` in dark. `display.theme` picks the flavour in the CLI and the TUI only. Surfaces and accent of the web UI are its own; the exact web tokens belong to DESIGN.md. The config colours as Catppuccin tone names are a data contract.
 - Voice: short, plain, active sentences. Community copy speaks as the maintainer in the first person singular ("I").
 - Open source, one maintainer; an independent continuation of `hmans/beans`, credited to it, not a hostile fork.
 
 ## Evidence on Hand
 
 - Behaviour reference: the TUI and its reference spec; the command reference on the docs site.
-- Screens: the wireframe kit of the rebuild (public copy `site/public/lab/web-ui/wireframes/`), the Lab page `wiki/lab/web-ui.mdx`.
+- Screens: the user page `wiki/reference/web-ui.md`, the wireframe kit of the rebuild (public copy `site/public/lab/web-ui/wireframes/`), the Lab page `wiki/lab/web-ui.mdx`.
 - Open questions and community answers: GitHub discussions #25 (web UI rebuild) and #21 ("How do you use lif?").
 - Real data: any lif store, for example `lif roadmap --json` or `lif list --json`.
-- Measured: backlog render at 2,107 items 21.1 s in the old UI, 0.45 s with the contributor's performance branch.
-- Logo and banner: `wiki/assets/lif-logo.webp`, `wiki/assets/lif-banner.webp`; screenshots of the current UI in `wiki/assets/`.
+- Measured: backlog render at 2,107 items 21.1 s in the web UI before 0.24, 0.45 s with the contributor's performance branch.
+- Logo and banner: `wiki/assets/lif-logo.webp`, `wiki/assets/lif-banner.webp`; screenshots of the web UI in `site/public/media/` and `wiki/screenshots/`.
 - Docs site: https://rierek.github.io/lif/ (source `wiki/`).
 - Absent: user research beyond the maintainer and one contributor, analytics, usage counts, customer quotes, pricing, benchmarks. Never invent them.
 

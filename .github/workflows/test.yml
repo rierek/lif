@@ -38,9 +38,14 @@ jobs:
         run: mise run deps
       - name: Check Go module licences
         run: mise exec -- bash scripts/go-licences.sh check
-      # Before the tests: they check the web UI that the build embeds. web.yml runs the tests of the web UI itself.
+      # Before the tests: they check the web UI that the build embeds.
       - name: Build
         run: mise build
+      # The fast checks of the web UI run here too, because this job is the required one; web.yml runs all of them.
+      - name: Check web
+        run: mise exec just@1 -- just check-web
+      - name: Test web
+        run: mise exec just@1 -- just test-web
       - name: Test
         run: mise test
 

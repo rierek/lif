@@ -15,7 +15,7 @@ import KeyValueItem from '../site/src/components/KeyValueItem.astro';
 import KeyValueList from '../site/src/components/KeyValueList.astro';
 import Section from '../site/src/components/Section.astro';
 import TerminalWindow from '../site/src/components/TerminalWindow.astro';
-import WebBoard from '../site/src/components/WebBoard.astro';
+import WebShot from '../site/src/components/WebShot.astro';
 
 export const epic = demo.board.find((i) => i.title === 'Accounts and sign-in').id;
 
@@ -41,13 +41,13 @@ Lif is a lightweight work tracker. Every item is one Markdown file, a Liff, that
     tabs={[
       { id: 'cli', label: 'CLI', icon: Terminal, caption: 'Create, query and update items from the shell. Most commands take <code>--json</code> for scripts.' },
       { id: 'tui', label: 'TUI', icon: LayoutPanelLeft, caption: 'Browse the item tree, filter by type, status, priority or tag, and edit without leaving the terminal.' },
-      { id: 'web', label: 'Web', icon: Globe, caption: 'Run <code>lif-serve</code> and open <code>localhost:8080</code> for the same items as a board in your browser.' },
+      { id: 'web', label: 'Web', icon: Globe, caption: 'Run <code>lif-serve</code> and open <code>localhost:8080</code> for the same items in your browser: list, board and roadmap.' },
       { id: 'markdown', label: 'Markdown', icon: FileText, caption: 'Every item is one Markdown file with YAML front matter. Read it, edit it by hand, diff it like code.' },
     ]}
   >
     <div slot="cli"><TerminalWindow title="~/app" command={demo.show.command} html={demo.show.html} cols={80} label="Details of the item Password reset: a feature in progress with high priority, tags backend and security, its parent epic, timestamps and the acceptance criteria checklist." /></div>
     <div slot="tui"><TerminalWindow title="~/app · lif tui" html={demo.tui.html} cols={110} label="Lif terminal UI: filter bar, the item tree with the feature Password reset selected, and its fields on the right: title, status in-progress, type feature, priority high, parent and tags." /></div>
-    <div slot="web"><TerminalWindow variant="browser" title="localhost:8080"><WebBoard items={demo.board} project="app" /></TerminalWindow></div>
+    <div slot="web"><WebShot title="localhost:8080" alt="The Board view of the Lif web UI with one column per status: draft, todo, in-progress and completed. Each card shows title, ID, parent and priority." light="/media/web-board-light.webp" dark="/media/web-board-dark.webp" /></div>
     <div slot="markdown"><TerminalWindow title={`.lif/${demo.file.name}`} html={demo.file.html} cols={64} label="The item Password reset as a Markdown file: YAML front matter with title, status, priority, tags and timestamps, then the description and acceptance criteria." /></div>
   </FeatureTabs>
 </Section>

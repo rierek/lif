@@ -97,6 +97,7 @@ export default defineConfig({
 						'reference/search-syntax',
 						'reference/json-output',
 						'reference/graphql',
+						'reference/web-ui',
 						'reference/web-server',
 						'reference/remote-access',
 						{

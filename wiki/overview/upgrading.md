@@ -19,7 +19,25 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.24 changes are the latest, then come the 0.23, 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. Start with [Who must act (0.24)](#who-must-act-024). The 0.24 changes are the latest, then come the 0.23, 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+
+### Who must act (0.24)
+
+0.24 replaces the web UI. Your item files stay as they are, and nothing needs migrating.
+
+| If you … | Do this |
+| --- | --- |
+| reach the server with an access token | Sign in once more in every browser. See [Sign-in](#lif-serve-signs-in-each-browser-024). |
+| keep bookmarks of the web UI | Nothing. `/` now opens **Start** (before: the Backlog). `/planning` opens **Items**, `/planning/board` the **Board**, `/workspace/<id>` opens **Start**, `?item=<id>` still opens the item. Other query parts are dropped. |
+| chose a theme in the browser | Choose it again under **App settings**: **Light**, **Dark** or **System** (the old **Auto**). |
+| set `display.theme` to colour the web UI | Nothing works there any more: the web UI ignores it, and `frappe` and `macchiato` are gone from it. The CLI and the TUI still use it. |
+| use the agent hub | Set `agent.enabled: true`. See [The agent hub](#lif-serve-serves-the-agent-hub-only-when-asked-024). |
+| have a config file written by an older `lif init` and do not use the hub | Set `enabled: false` under `agent:`. That file holds `true`, so its hub stays on. |
+| used agent chat, workspaces, changes, the terminal or the Run button in the browser | They are no longer in the browser. The server keeps them in its API when the hub is on. |
+| have worktrees with item changes that are not merged | Merge them before you upgrade, or turn the hub on. With the hub off they are ignored, and the server names them at start. |
+| show lif inside a frame on another page | Open it in a tab of its own: lif now refuses to be framed. |
+
+**Back to 0.23.** Install 0.23 again and start it on the same store. Your items load as before. Before you go back, restore from the trash what you want to keep: 0.23 does not show the trash. 0.23 deletes for good, serves the hub unless `agent.enabled` is `false`, and asks you to sign in again.
 
 ### lif-serve serves the agent hub only when asked (0.24)
 
@@ -48,7 +66,6 @@ Only for a server that asks for the access token (`--require-token`, `--public-u
 | the cookie `lif_token_<port>` held the access token | each browser has a session of its own; the old cookie does not count | Sign in once more in every browser, with the printed address or the token on the sign-in page. |
 | `?token=<token>` worked on every path and method | it signs a browser in on a page (GET that accepts `text/html`); scripts, `/api/`, WebSockets and other methods get 401 | A script sends `Authorization: Bearer <token>`. |
 | a browser without a sign-in got the text of a 401 | it gets the sign-in page with status 200; a request that does not accept `text/html` still gets 401 | A script that checks the status sends no `Accept: text/html`. |
-| any page could show lif in a frame | the new web UI refuses to be framed | Open lif in a tab of its own. |
 | with `--public-url` one cookie for the host | each address, such as the public URL and `http://127.0.0.1:<port>`, needs a sign-in of its own; with an `https://` public URL Safari keeps none on a plain `http://` address | Open lif under the public URL. |
 | no device list | a kept token (`--token-file`, `LIF_SERVE_TOKEN`) also keeps a list under `~/.lif/devices/`; without a writable home folder it stays in memory, and the log says so | Give the service a home folder, or sign in again after each restart. |
 | two servers on one store may have two tokens | each start signs the devices of the other token out | Start both with the same token file and the same remote flags. |
@@ -60,6 +77,7 @@ These hold for every server, also on loopback without a token.
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | `/api/graphql/` and `/playground/` redirected to the path without the last slash | no redirect: `/api/graphql/` answers 404, `/playground/` shows the app | Remove the last slash. |
+| any page could show lif in a frame | the web UI refuses to be framed | Open lif in a tab of its own. |
 | a search text of any length, also in `lif list --search` | at most 1,024 bytes; a longer one is an error that names the limit | Shorten the text. |
 | a GraphQL subscription by `POST` answered with the first event | refused with an error | Use a WebSocket. |
 
@@ -231,7 +249,7 @@ Migration step: search your saved queries, scripts and client code for those nam
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | deep link `?bean=<id>` | `?item=<id>` | Update bookmarks and shared links. |
-| `localStorage` keys `beans-planning-chat`, `beans-changes-pane`, `beans-filter-text`, `beans-split-<panel>` | `lif-planning-chat`, `lif-changes-pane`, `lif-filter-text`, `lif-split-<panel>` | None required. There is no fallback, so the web UI starts once with its default layout (panes, sizes, filter text); rearrange it once. The old keys stay unused in the browser and can be cleared in the browser's developer tools. |
+| `localStorage` keys `beans-planning-chat`, `beans-changes-pane`, `beans-filter-text`, `beans-split-<panel>` | not read: the web UI of 0.24 keeps its own keys | None required. The old keys stay unused in the browser and can be cleared in the browser's developer tools. |
 
 ### Error code
 

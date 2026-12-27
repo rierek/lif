@@ -270,7 +270,7 @@ test.describe('ways to start a new item', () => {
     await expect(button).toHaveAttribute('aria-keyshortcuts', 'n');
     const box = (await button.boundingBox())!;
     const heading = (await page.getByRole('heading', { level: 1 }).boundingBox())!;
-    const help = (await page.getByRole('button', { name: 'Help (?)' }).boundingBox())!;
+    const help = (await page.getByRole('button', { name: 'Keys and legend (?)' }).boundingBox())!;
     expect(box.x + box.width).toBeGreaterThan(viewport!.width - 48);
     expect(Math.abs(box.y - heading.y)).toBeLessThan(12);
     expect(box.y + box.height).toBeLessThanOrEqual(help.y);

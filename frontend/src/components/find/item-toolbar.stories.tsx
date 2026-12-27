@@ -55,11 +55,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The bar as the Items page shows it: Search, Filter, Sort, Ready, the view button and Help; no gear. */
+/** The bar as the Items page shows it: Search, Filter, Sort, Ready, the view button and "Keys and legend"; no gear. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: List', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: List', 'Keys and legend (?)']);
     await expect(canvas.getByRole('button', { name: 'Ready' })).toHaveAttribute('aria-pressed', 'false');
     expect(canvas.queryByRole('button', { name: 'Blocked' })).toBeNull();
     await expect(canvasElement.querySelector('[data-slot="result"]')).toHaveTextContent(`${items.length} items`);
@@ -74,7 +74,7 @@ export const Default: Story = {
 export const varRoadmap: Story = {
   args: { views: <Views start="roadmap" /> },
   play: async ({ canvasElement }) => {
-    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: Roadmap', 'Help (?)']);
+    await expect(controls(canvasElement)).toEqual(['Search this list', 'Filter', 'Sort: default order', 'Ready', 'View: Roadmap', 'Keys and legend (?)']);
   }
 };
 

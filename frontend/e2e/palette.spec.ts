@@ -74,7 +74,7 @@ test.describe('command palette', () => {
   test('Mod+K and `:` open it, a character typed on the box goes into the field, and Esc gives the focus back', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
-    const help = page.getByRole('button', { name: 'Help (?)' });
+    const help = page.getByRole('button', { name: 'Keys and legend (?)' });
     for (const key of ['Control+k', ':']) {
       await help.focus();
       await page.keyboard.press(key);
@@ -93,7 +93,7 @@ test.describe('command palette', () => {
       await page.keyboard.press(typed);
       await expect(field(page)).toBeFocused();
       await expect(field(page)).toHaveValue(typed);
-      await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeHidden();
+      await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toBeHidden();
       await page.keyboard.press('Escape');
       await expect(box(page)).toBeFocused();
     }
@@ -104,7 +104,7 @@ test.describe('command palette', () => {
     await app.goto('/items');
     await expect(app.items.row('Alpha')).toBeVisible();
     await page.keyboard.press('?');
-    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toBeVisible();
     await page.keyboard.press('Control+k');
     await page.waitForTimeout(300);
     await expect(palette(page)).toHaveCount(0);
@@ -119,11 +119,11 @@ test.describe('command palette', () => {
     await expect(page.getByRole('dialog', { name: 'Alpha' })).toBeVisible();
   });
 
-  test('lists the pages, the other form of the Items page, Theme and Show keys, and runs each', async ({ page, lif, app }) => {
+  test('lists the pages, the other form of the Items page, Theme and Keys and legend, and runs each', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await open(page);
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Show as board/, /^Search this list/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Show as roadmap/, /^Show as board/, /^Search this list/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Keys and legend/]);
     await option(page, 'Show as roadmap').click();
     await expect(page).toHaveURL(/roadmap/);
     await expect(app.roadmap.grid()).toBeVisible();
@@ -142,7 +142,7 @@ test.describe('command palette', () => {
     await expect(page).toHaveURL(/\/trash$/);
     await open(page);
     // The view "Roadmap" stands for the row of that name under "Go to".
-    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Show keys/]);
+    await expect(palette(page).getByRole('option')).toHaveText([/^Open an item (or put the focus on a row|to act on it)/, /^New item/, /^Ready/, /^In progress/, /^Roadmap/, /^Start/, /^Items/, /^Go to Archive/, /^Go to Problems/, /^Trash/, /^Theme/, /^Keys and legend/]);
     await option(page, /^Roadmap/).click();
     await expect(app.roadmap.grid()).toBeVisible();
 
@@ -159,11 +159,11 @@ test.describe('command palette', () => {
     await expect(palette(page)).toBeHidden();
     await expect(box(page)).toBeFocused();
 
-    const help = page.getByRole('button', { name: 'Help (?)' });
+    const help = page.getByRole('button', { name: 'Keys and legend (?)' });
     await help.focus();
     await page.keyboard.press('Control+k');
-    await option(page, 'Show keys').click();
-    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+    await option(page, 'Keys and legend').click();
+    await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(help).toBeFocused();
   });
@@ -305,7 +305,7 @@ test.describe('command palette: keys and focus', () => {
     await page.keyboard.type('al?');
     release();
     await expect(field(page)).toHaveValue('al?');
-    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toHaveCount(0);
   });
 
   test('Mod+K with an open row menu closes the menu first and acts on that row', async ({ page, lif, app }) => {
@@ -350,9 +350,9 @@ test.describe('command palette: keys and focus', () => {
       await page.keyboard.press('Control+k');
       await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(1);
       await page.keyboard.press('?');
-      await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toBeVisible();
       await page.keyboard.press('Escape');
-      await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toHaveCount(0);
+      await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toHaveCount(0);
     }
   });
 

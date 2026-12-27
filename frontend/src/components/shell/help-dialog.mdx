@@ -9,7 +9,7 @@ import * as Stories from './help-dialog.stories';
 
 The legend and the keys of the app: what the type icons, the status glyphs and the priority symbols mean, and every built key of the interaction map (`src/lib/interactions.ts`), grouped by where it holds.
 
-The root of the app owns it: `?` outside a text field opens it on every page, and the Help button of a toolbar does the same.
+The root of the app owns it: `?` outside a text field opens it on every page, and the "Keys and legend" button of a toolbar does the same.
 
 ## Preview
 
@@ -27,7 +27,7 @@ Generated from the import tree (`scripts/gen-composition.mjs`): left the parts i
 flowchart LR
   HelpDialog["HelpDialog (Organism)"]:::self
   Button["Button (Atom)"]
-  Button -->|"autoFocus=true, label=Back to help, appearance=link"| HelpDialog
+  Button -->|"autoFocus=true, label=Back to keys and legend, appearance=link"| HelpDialog
   DescriptionList["DescriptionList (Molecule)"]
   DescriptionList --> HelpDialog
   Icon["Icon (Atom)"]
@@ -55,7 +55,7 @@ flowchart LR
 
 - Wave 7, an Organism on the FEK Dialog (catalogue 46). Types and statuses come from the workflow with their descriptions, the keys from the interaction map (`src/lib/interactions.ts`), which a test holds against the handlers.
 - The lab's `/` (search) is left out: the FEK toolbar does not let a page open its search; an open point.
-- "Licences" at the end shows `licences.txt` of the build (the third-party packages and their licence texts) in the same dialog, with "Back to help": an app on a home screen has no browser chrome to come back with. The file is fetched at that press; the dev server has no such file.
+- "Licences" at the end shows `licences.txt` of the build (the third-party packages and their licence texts) in the same dialog, with "Back to keys and legend": an app on a home screen has no browser chrome to come back with. The file is fetched at that press; the dev server has no such file.
 
 ### Information
 
@@ -95,7 +95,7 @@ None recorded.
 
 ## Accessibility
 
-A modal dialog named "Legend and keys" ("Legend" without `tree`) with a close button named "Close help"; the trigger is the icon Button "Help (?)" with `aria-keyshortcuts="?"` ("Help" without `tree`).
+A modal dialog named "Keys and legend" with a close button named "Close keys and legend"; the trigger is the icon Button "Keys and legend (?)" with `aria-keyshortcuts="?"` ("Keys and legend" with single-key shortcuts off).
 
 ## Properties
 

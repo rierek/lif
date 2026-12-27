@@ -112,7 +112,7 @@ A capital letter means `Shift`. `?` shows this list in the app.
 
 | Where | Keys |
 |---|---|
-| Everywhere | `Ctrl K` or `:` palette, `?` help, `/` search the list, `n` new item, `u` undo |
+| Everywhere | `Ctrl K` or `:` palette, `?` keys and legend, `/` search the list, `n` new item, `u` undo |
 | Go to | `R` Start, `L` List, `M` Roadmap, `W` waves of an item, `1`–`9` saved view |
 | Move | the arrow keys, or `i` `k` `j` `l` for up, down, left, right |
 | On an item | `Enter` open, `e` edit, `s` status, `t` type, `p` priority, `a` parent, `g` tags, `c` new child of the open item, `Shift F10` menu |

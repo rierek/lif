@@ -2,8 +2,8 @@ import { test, expect } from './app';
 
 test('the help dialog shows the licences of what ships, readable and with a way back', async ({ app, page }) => {
   await app.goto('/items');
-  await page.getByRole('button', { name: 'Help (?)' }).click();
-  const help = page.getByRole('dialog', { name: 'Legend and keys' });
+  await page.getByRole('button', { name: 'Keys and legend (?)' }).click();
+  const help = page.getByRole('dialog', { name: 'Keys and legend' });
 
   const answer = page.waitForResponse((r) => r.url().endsWith('/licences.txt'));
   await help.getByRole('button', { name: 'Licences' }).click();
@@ -18,7 +18,7 @@ test('the help dialog shows the licences of what ships, readable and with a way 
   expect(page.context().pages()).toHaveLength(1);
   const sideways = await shown.evaluate((dialog) => [...dialog.querySelectorAll('*')].filter((part) => part.scrollWidth > part.clientWidth + 1 && getComputedStyle(part).overflowX === 'auto').length);
   expect(sideways).toBe(0);
-  await shown.getByRole('button', { name: 'Back to help' }).click();
+  await shown.getByRole('button', { name: 'Back to keys and legend' }).click();
   const licences = help.getByRole('button', { name: 'Licences' });
   await expect(licences).toBeFocused();
   // As wide as its word, not as the dialog.

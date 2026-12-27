@@ -552,7 +552,7 @@ export function ItemsPage() {
                   </>
                 )
               }
-              help={<Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
+              help={<Button icon={CircleQuestionMark} label={singleKeys ? 'Keys and legend (?)' : 'Keys and legend'} aria-keyshortcuts={singleKeys ? '?' : undefined} onFocus={preloadHelp} onPointerEnter={preloadHelp} onClick={openHelp} />}
             />
           )}
           <ConnectionNote sections={start} />

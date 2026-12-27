@@ -104,7 +104,7 @@ type PaletteFlowProps = {
 
 /**
  * The command palette of the app: the actions on the item in front of the person, a new item or child (also by name with "add:"), the
- * pages, the other form of the Items page, Theme, Show keys and the items the server search finds, each as the interaction map names it.
+ * pages, the other form of the Items page, Theme, Keys and legend and the items the server search finds, each as the interaction map names it.
  * It loads on the first opening.
  */
 export default function PaletteFlow({ ask, onClose, onHelp }: PaletteFlowProps) {

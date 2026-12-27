@@ -671,7 +671,7 @@ test('the install hint and a part that did not load stand one above the other, u
 
   await phone.route('**/assets/help-dialog*.js', (route) => route.abort());
   await expect(phone.locator('[data-first]')).toHaveCount(1);
-  await phone.getByRole('button', { name: 'Help (?)' }).click();
+  await phone.getByRole('button', { name: 'Keys and legend (?)' }).click();
   const failed = phone.getByRole('alert').filter({ hasText: 'A part of the page could not be loaded.' });
   await expect(failed).toBeVisible();
   const [first, second] = [(await failed.boundingBox())!, (await hint.boundingBox())!].sort((a, b) => a.y - b.y);
@@ -793,8 +793,8 @@ test('the palette, a centred dialog and the filter popover keep clear of the saf
     // The box when it stands outside, so that a failure says where.
     await expect.poll(async () => { const at = await box(locator); return at.x >= 47 && at.x + at.width <= width - 47 && at.y >= 0 && at.y + at.height <= height - 21 ? 'inside' : JSON.stringify(at); }).toBe('inside');
   };
-  await phone.getByRole('button', { name: 'Help (?)' }).click();
-  await within(phone.getByRole('dialog', { name: 'Legend and keys' }));
+  await phone.getByRole('button', { name: 'Keys and legend (?)' }).click();
+  await within(phone.getByRole('dialog', { name: 'Keys and legend' }));
   await phone.keyboard.press('Escape');
   await phone.getByRole('button', { name: 'Filter', exact: true }).click();
   await within(phone.getByRole('dialog'));

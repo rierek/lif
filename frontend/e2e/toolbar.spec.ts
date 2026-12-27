@@ -18,25 +18,25 @@ const controls = (page: Page) =>
 const COMMON = ['Search this list', 'Filter', 'Sort: default order', 'Ready'];
 
 test.describe('the toolbar convention', () => {
-  test('criterion 8: List has Search, Filter, Sort, Ready, the view button and Help, and no gear', async ({ page, lif, app }) => {
+  test('criterion 8: List has Search, Filter, Sort, Ready, the view button and Keys and legend, and no gear', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
     await expect(app.items.table()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: List', 'Keys and legend (?)']);
   });
 
   test('Roadmap: the same order as List', async ({ page, lif, app }) => {
     await lif.create('Line', { type: 'milestone', status: 'in-progress' });
     await app.goto('/items?view=roadmap');
     await expect(app.roadmap.grid()).toBeVisible();
-    expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'Help (?)']);
+    expect(await controls(page)).toEqual([...COMMON, 'View: Roadmap', 'Keys and legend (?)']);
   });
 
-  test('Help in the List view opens the legend and every key', async ({ page, lif, app }) => {
+  test('Keys and legend in the List view opens the legend and every key', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
-    await page.getByRole('button', { name: 'Help (?)' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Legend and keys' });
+    await page.getByRole('button', { name: 'Keys and legend (?)' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Keys and legend' });
     await expect(dialog).toBeVisible();
     await expect(page.getByRole('region', { name: 'Keys of the Roadmap tree' })).toContainText('Move ten rows');
     // The priorities are listed; deferred and low are arrow icons, not text symbols.
@@ -45,7 +45,7 @@ test.describe('the toolbar convention', () => {
     await expect(priorities.locator('svg[data-glyph]')).toHaveCount(2);
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await expect(page.getByRole('button', { name: 'Help (?)' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Keys and legend (?)' })).toBeFocused();
   });
 
   test('criterion 8: each former setting is in the view button: columns in List, options in Roadmap and Board, columns in the Archive', async ({ page, lif, app }, testInfo) => {

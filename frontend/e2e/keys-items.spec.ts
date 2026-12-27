@@ -7,7 +7,7 @@ import { ItemToolbarPage, metaOf } from './pages';
 const palette = (page: Page) => page.getByRole('dialog', { name: 'Find an item or action' });
 const step = (page: Page, label: string) => page.getByRole('combobox', { name: `Find an item or action: ${label}` });
 const row = (page: Page, title: string) => page.getByRole('row', { name: new RegExp(title) });
-const help = (page: Page) => page.getByRole('dialog', { name: 'Legend and keys' });
+const help = (page: Page) => page.getByRole('dialog', { name: 'Keys and legend' });
 const settings = (page: Page) => page.getByRole('button', { name: 'App settings' });
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.closest('tr, [role="row"]')?.textContent ?? document.activeElement?.tagName);
 
@@ -198,7 +198,7 @@ test.describe('keys of an item', () => {
     await expect(page.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
     await expect(page.locator('kbd[data-single-key]:visible')).toHaveCount(0);
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: 'Help', exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Keys and legend', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'New item' })).not.toHaveAttribute('aria-keyshortcuts');
   });
 

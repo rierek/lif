@@ -29,7 +29,7 @@ const copy = <Id extends string>(id: Id, label: string, second: string, starts?:
 
 export const CORE_INTERACTIONS = [
   { id: 'app.palette', label: 'Find an item or action', group: 'App', scope: 'app', keys: ['Mod+k', ':'] },
-  { id: 'app.help', label: 'Show keys', group: 'App', scope: 'app', keys: ['?'] },
+  { id: 'app.help', label: 'Keys and legend', group: 'App', scope: 'app', keys: ['?'] },
   { id: 'go.start', label: 'Start', group: 'Go to', scope: 'app', keys: ['R'] },
   { id: 'item.new', label: 'New item', group: 'App', scope: 'app', keys: ['n'] },
   { id: 'app.search', label: 'Search this list', group: 'Go to', scope: 'app', keys: ['/'] },

@@ -187,7 +187,7 @@ test.describe('desk', () => {
     await page.keyboard.press('9');
     await expect(title(page)).toHaveText('Next up');
     // Under a modal dialog the keys are its own.
-    await page.getByRole('button', { name: 'Help' }).click();
+    await page.getByRole('button', { name: 'Keys and legend' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.keyboard.press('1');
     await page.keyboard.press('Escape');

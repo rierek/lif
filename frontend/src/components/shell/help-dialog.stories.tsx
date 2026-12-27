@@ -29,11 +29,11 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-/** The Help button; it opens the legend (types, statuses and priorities from the workflow) and every built key, by where it holds. */
+/** The "Keys and legend" button; it opens the legend (types, statuses and priorities from the workflow) and every built key, by where it holds. */
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help (?)' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Legend and keys' });
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Keys and legend (?)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Keys and legend' });
     for (const [region, scope] of [['Keys everywhere', 'app'], ['Keys of an item in a list', 'item'], ['Keys of the edit form', 'form'], ['Keys of the Roadmap tree', 'roadmap']] as const) {
       const keys = within(within(dialog).getByRole('region', { name: region }));
       for (const entry of INTERACTIONS as readonly Interaction[]) {
@@ -56,8 +56,8 @@ export const varSingleKeysOff: Story = {
   beforeEach: () => storeSingleKeys(false),
   play: async ({ canvasElement }) => {
     setSingleKeys(false);
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Legend and keys' });
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Keys and legend' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Keys and legend' });
     await waitFor(() => expect(within(dialog).getByText('Single-key shortcuts are off. Turn them on in App settings.')).toBeVisible());
     const everywhere = within(within(dialog).getByRole('region', { name: 'Keys everywhere' }));
     await expect(everywhere.getByText('Find an item or action')).toBeInTheDocument();
@@ -71,8 +71,8 @@ export const varSingleKeysOff: Story = {
 export const stateTypeIconsNeutral: Story = {
   beforeEach: () => storeColouredTypeIcons(true),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Help (?)' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Legend and keys' });
+    await userEvent.click(within(canvasElement).getByRole('button', { name: 'Keys and legend (?)' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Keys and legend' });
     const types = within(dialog).getByRole('region', { name: 'Type, the icon before a title' });
     const glyphs = () => [...types.querySelectorAll('svg')];
     const neutral = () => glyphs().every((g) => getComputedStyle(g).color === getComputedStyle(g.parentElement!).color);

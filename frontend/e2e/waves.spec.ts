@@ -536,7 +536,7 @@ test.describe('waves on a phone', () => {
     await page.waitForLoadState('networkidle');
     expect(await scripts.withLibrary()).toBe(false);
     await expect(page.getByRole('button', { name: 'Zoom in' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Help (?)' }).click();
+    await page.getByRole('button', { name: 'Keys and legend (?)' }).click();
     await expect(page.getByRole('dialog')).toContainText('It waits for an unfinished item.');
     await expect(page.getByRole('dialog')).not.toContainText('Red frame');
     await page.keyboard.press('Escape');

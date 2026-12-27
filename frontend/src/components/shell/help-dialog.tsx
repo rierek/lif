@@ -19,9 +19,9 @@ import { useWorkflow } from '@/lib/workflow';
 type HelpDialogProps = {
   /** The dialog shows. The page owns it, so `?` can open it from anywhere. */
   open: boolean;
-  /** Called when the dialog opens (the Help button) or closes. */
+  /** Called when the dialog opens (its button) or closes. */
   onOpenChange: (open: boolean) => void;
-  /** Draw the Help button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
+  /** Draw the "Keys and legend" button as the dialog's trigger (default). A page that loads the dialog on demand draws the button itself and passes `false`. */
   trigger?: boolean;
   /** The view on screen: its keys stand before the legend; on the Waves board its marks join the legend. */
   view?: InteractionScope;
@@ -157,12 +157,12 @@ export function HelpDialog({ open, onOpenChange, trigger = true, view }: HelpDia
       // It opens with the help again.
       onOpenChangeComplete={(next) => !next && (setLicences(null), setBack(false))}
       size="lg"
-      title={licences ? 'Licences' : 'Legend and keys'}
+      title={licences ? 'Licences' : 'Keys and legend'}
       description={licences ? 'The third-party packages in lif and their licence texts.' : singleKeys && !touch ? 'Click a row or press Tab, then use the keys. A capital letter means Shift.' : 'What the icons and symbols mean, and the keys.'}
-      headerStart={licences ? <Button autoFocus icon={ChevronLeft} label="Back to help" onClick={() => (setLicences(null), setBack(true))} /> : undefined}
+      headerStart={licences ? <Button autoFocus icon={ChevronLeft} label="Back to keys and legend" onClick={() => (setLicences(null), setBack(true))} /> : undefined}
       bodyRef={body}
-      labels={{ close: 'Close help' }}
-      trigger={trigger ? <Button icon={CircleQuestionMark} label={singleKeys ? 'Help (?)' : 'Help'} aria-keyshortcuts={singleKeys ? '?' : undefined} /> : undefined}
+      labels={{ close: 'Close keys and legend' }}
+      trigger={trigger ? <Button icon={CircleQuestionMark} label={singleKeys ? 'Keys and legend (?)' : 'Keys and legend'} aria-keyshortcuts={singleKeys ? '?' : undefined} /> : undefined}
     >
       {licences ? (
         <Text variant="body" preformatted>

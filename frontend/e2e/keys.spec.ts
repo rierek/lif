@@ -6,13 +6,13 @@ import { ItemToolbarPage } from './pages';
 test.describe('keys', () => {
   test('`?` opens the legend and keys on every page, also beside an open item', async ({ page, lif, app }) => {
     await lif.create('Alpha');
-    const help = page.getByRole('dialog', { name: 'Legend and keys' });
+    const help = page.getByRole('dialog', { name: 'Keys and legend' });
     for (const url of ['/items', '/trash']) {
       await app.goto(url);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await page.keyboard.press('?');
       await expect(help).toBeVisible();
-      await expect(help.getByRole('region', { name: 'Keys everywhere' })).toContainText('Show keys');
+      await expect(help.getByRole('region', { name: 'Keys everywhere' })).toContainText('Keys and legend');
       await page.keyboard.press('Escape');
       await expect(help).toBeHidden();
     }
@@ -26,7 +26,7 @@ test.describe('keys', () => {
   test('`?` is a character in the search field and in the edit form', async ({ page, lif, app }) => {
     await lif.create('Alpha');
     await app.goto('/items');
-    const help = page.getByRole('dialog', { name: 'Legend and keys' });
+    const help = page.getByRole('dialog', { name: 'Keys and legend' });
     const search = await new ItemToolbarPage(page).openSearch();
     await search.pressSequentially('a?');
     await expect(search).toHaveValue('a?');

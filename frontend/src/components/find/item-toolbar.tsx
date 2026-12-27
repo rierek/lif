@@ -43,7 +43,7 @@ export interface ItemToolbarProps {
   ready?: boolean;
   /** What tunes the view: the view button (`ViewMenu`) and on the Board "Group: …" (`GroupMenu`); it comes after Ready. */
   views?: ReactNode;
-  /** The Help button; it ends the bar. */
+  /** The "Keys and legend" button; it ends the bar. */
   help?: ReactNode;
   /** The scope is the root of the view, not a filter (Waves): no scope chip, no Scope field, no Sort, and "Clear all" keeps it. */
   rooted?: boolean;

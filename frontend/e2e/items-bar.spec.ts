@@ -2,7 +2,7 @@ import { test, expect } from './fixtures';
 import { closeColumns, openColumns, viewButton } from './pages';
 
 test.describe('the bar and the table', () => {
-  test('one bar holds the search, the view button and Help in a row; the table sits right under it', async ({ page, lif }, info) => {
+  test('one bar holds the search, the view button and Keys and legend in a row; the table sits right under it', async ({ page, lif }, info) => {
     test.skip(info.project.name !== 'desk', 'On a phone the bar wraps.');
     await lif.create('Alpha');
     await page.goto(`${lif.baseURL}/items`);
@@ -10,7 +10,7 @@ test.describe('the bar and the table', () => {
 
     const search = (await page.getByRole('button', { name: 'Search this list' }).boundingBox())!;
     const view = (await viewButton(page).boundingBox())!;
-    const help = (await page.getByRole('button', { name: 'Help' }).boundingBox())!;
+    const help = (await page.getByRole('button', { name: 'Keys and legend' }).boundingBox())!;
     const head = (await page.getByRole('columnheader').first().boundingBox())!;
 
     // Same row: the centres sit within a few px of each other.
@@ -39,7 +39,7 @@ test.describe('the bar and the table', () => {
       return Math.round(box.y + box.height / 2);
     };
     const ready = await middle(page.getByTestId('filter-ready'));
-    for (const name of ['Search this list', 'Filter', 'Sort', /^View: /, 'Help']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - ready)).toBeLessThan(6);
+    for (const name of ['Search this list', 'Filter', 'Sort', /^View: /, 'Keys and legend']) expect(Math.abs((await middle(page.getByRole('button', { name }))) - ready)).toBeLessThan(6);
     // Under the bar the page does not scroll sideways.
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
@@ -87,7 +87,7 @@ test.describe('the bar and the table', () => {
   });
 });
 
-test('with the search open the bar stays in one row beside a docked sidebar, and Help never stands alone', async ({ page, lif }, info) => {
+test('with the search open the bar stays in one row beside a docked sidebar, and Keys and legend never stands alone', async ({ page, lif }, info) => {
   test.skip(info.project.name !== 'desk', 'On a phone the open search takes a row of its own.');
   await lif.create('Alpha', { status: 'todo' });
   for (const width of [820, 1024]) {
@@ -100,7 +100,7 @@ test('with the search open the bar stays in one row beside a docked sidebar, and
         return box.y + box.height / 2;
       };
       await expect(bar.getByRole('searchbox')).toBeVisible();
-      const help = await middle(/^Help/);
+      const help = await middle(/^Keys and legend/);
       // The view button of the Archive is "Columns". The Board has a button more: there "Group by" wraps along with Help.
       const beside = await middle(path.startsWith('archive') ? /^Columns/ : path.includes('board') ? /^Group/ : /^View:/);
       expect(Math.abs(help - beside), `${width} ${path}`).toBeLessThan(6);

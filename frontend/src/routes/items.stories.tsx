@@ -177,7 +177,7 @@ const openPalette = async (canvasElement: HTMLElement) => {
   return screen.findByRole('dialog', { name: 'Find an item or action' }, LAZY);
 };
 
-/** The command palette, opened by the search box: the pages, the other form of the Items page, Theme and Show keys. */
+/** The command palette, opened by the search box: the pages, the other form of the Items page, Theme and Keys and legend. */
 export const statePalette: Story = {
   play: async ({ canvasElement }) => {
     const palette = await openPalette(canvasElement);

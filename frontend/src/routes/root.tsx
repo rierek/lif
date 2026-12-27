@@ -26,7 +26,7 @@ import { undoButton } from '@/lib/undo-button';
 import { endFocusMain } from '@/lib/use-return-focus';
 import { readPage, type ViewSearch } from '@/lib/view-url';
 
-// The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a Help button, or on `?`.
+// The help dialog (Base UI Dialog, about 24 kB gzip) loads on the first focus, hover or press of a "Keys and legend" button, or on `?`.
 const loadHelp = () => import('@/components/shell/help-dialog');
 const HelpDialog = lazyPart(() => loadHelp().then((m) => m.HelpDialog));
 // The command palette, its search and the rest of the interaction map load on the first focus, hover, key or press, at the latest

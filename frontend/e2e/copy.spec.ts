@@ -192,7 +192,7 @@ test.describe('copy', () => {
     await nothing();
     await page.keyboard.press('Escape');
     await page.keyboard.press('?');
-    await expect(page.getByRole('dialog', { name: 'Legend and keys' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Keys and legend' })).toBeVisible();
     await nothing();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: /^View: / }).click();

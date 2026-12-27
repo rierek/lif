@@ -201,8 +201,8 @@ export class RoadmapPage {
   row = (title: string) => this.grid().getByRole('row').filter({ has: this.page.getByTitle(title, { exact: true }) });
   settings = () => viewButton(this.page);
   setting = (name: string) => this.page.getByRole('menuitemcheckbox', { name });
-  helpButton = () => this.page.getByRole('button', { name: 'Help (?)' });
-  help = () => this.page.getByRole('dialog', { name: 'Legend and keys' });
+  helpButton = () => this.page.getByRole('button', { name: 'Keys and legend (?)' });
+  help = () => this.page.getByRole('dialog', { name: 'Keys and legend' });
 }
 
 /** Editing in the drawer: the status menu of the head, the pencil and the edit form, the conflict banner, the item dialogs. */

@@ -16,7 +16,7 @@ Every list page: Items (`src/routes/items.tsx`), in its List, Roadmap (`src/rout
 ## Behaviour
 
 1. The toolbar has one form: the compact icon bar. Search is an icon that opens into a field; Filter and Sort are icon buttons with a count; there is no open search box and no labelled button.
-2. The controls stand in this order, each present only when the page needs it: Search, Filter, Sort | Ready | the view button, "5 of 7 columns", "Group: …" | Help. Items, in List and Roadmap: Search, Filter, Sort, Ready, view button (named for the shown view: List, Roadmap, Board), Help. The Board has a fixed order, so it has no Sort, and it adds "Group: None" beside the view button (on a phone its icon alone). Thin dividers cut the groups; a phone drops them. A control a page leaves out does not move the others.
+2. The controls stand in this order, each present only when the page needs it: Search, Filter, Sort | Ready | the view button, "5 of 7 columns", "Group: …" | Keys and legend. Items, in List and Roadmap: Search, Filter, Sort, Ready, view button (named for the shown view: List, Roadmap, Board), Keys and legend. The Board has a fixed order, so it has no Sort, and it adds "Group: None" beside the view button (on a phone its icon alone). Thin dividers cut the groups; a phone drops them. A control a page leaves out does not move the others.
 3. The order is set by `ItemToolbar` (the slots `views`, `help`), not by each page.
 4. There is no gear. The view button, "Board ⌄", is the one place for what tunes the shown view: the views, "Columns 5 of 7" with a checkbox item per column in the shown order and "Reset columns" (List: the table columns; Board: one per status), and the options of the view (Roadmap: Hide done, Fold completed runs, Progress; Board: Show containers). A page with one view (the Archive) calls the button "Columns" and opens the checks. While a person has hidden a column, "5 of 7 columns" stands beside the view button and opens the checks; not on a phone. "Group: …" holds "Group by" and the lanes.
 5. The menus load on the first focus, hover or press of their button, so the first load stays under its size budget.
@@ -28,7 +28,7 @@ Every list page: Items (`src/routes/items.tsx`), in its List, Roadmap (`src/rout
 - A page without a view switch has no gap where the switch would stand.
 - The Roadmap view has no columns, so its view button offers the views and its options; the List view has no options, so it offers the views and the columns.
 - The count of the Board counts cards ("12 cards").
-- Help in the List view opens the plain key (types and statuses); the Roadmap view's Help also lists the keys of the tree and answers `?`.
+- "Keys and legend" in the List view opens the plain key (types and statuses); in the Roadmap view it also lists the keys of the tree and answers `?`.
 - The FEK copy `data-view-toolbar` keeps its own `compact` flag (beans-9q37 proposes it upstream); the lif copy has only the compact form.
 
 ## Proof

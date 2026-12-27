@@ -13,8 +13,8 @@ import { ViewMenu } from './view-menu';
 const wf = buildWorkflow(workflow);
 const columns = findColumns(wf, ['web', 'design']);
 
-/** The page owns the open state of the help, as the pages do. */
-function Help() {
+/** The page owns the open state of "Keys and legend", as the pages do. */
+function KeysAndLegend() {
   const [open, setOpen] = useState(false);
   return <HelpDialog open={open} onOpenChange={setOpen} />;
 }
@@ -48,7 +48,7 @@ const meta = {
     defaultOrder: 'status, priority, type, title',
     error: undefined,
     views: <Views />,
-    help: <Help />
+    help: <KeysAndLegend />
   }
 } satisfies Meta<typeof Stateful>;
 export default meta;

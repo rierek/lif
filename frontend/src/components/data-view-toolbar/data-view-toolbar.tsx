@@ -291,7 +291,7 @@ export function DataViewToolbar<T>({
         </div>
         {extra}
         {slots.slice(0, -2).map(divided)}
-        {/* The last two wrap together: Help never stands alone on a line. */}
+        {/* The last two wrap together: "Keys and legend" never stands alone on a line. */}
         {slots.length > 0 && <div className="flex items-center gap-x-2 max-[28rem]:gap-x-1">{slots.slice(-2).map(divided)}</div>}
         {after}
       </div>

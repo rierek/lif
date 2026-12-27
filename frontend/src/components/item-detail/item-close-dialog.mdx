@@ -34,8 +34,6 @@ flowchart LR
   Form --> ItemCloseDialog
   FormField["FormField (Molecule)"]
   FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
-  Text["Text (Atom)"]
-  Text -->|"variant=meta, role=status"| ItemCloseDialog
   TextField["TextField (Atom)"]
   TextField -->|"caretAtEnd=true"| ItemCloseDialog
   ItemActionFlow["ItemActionFlow (Page)"]

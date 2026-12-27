@@ -403,9 +403,25 @@ class HiddenCount implements PluginValue {
   }
 }
 
+let topBox: HTMLElement | undefined
+
 /**
- * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, above the
- * foot under the box the field scrolls in. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
+ * Where the layout viewport starts in client rects, as a box fixed to its top reports it: 0 by the standard, less with the page
+ * panned on iOS Safari 26, which counts them from the top of what shows.
+ */
+function layoutTop(doc: Document) {
+  if (!topBox) {
+    topBox = doc.createElement("div")
+    topBox.setAttribute("aria-hidden", "true")
+    topBox.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none"
+  }
+  if (!topBox.isConnected) doc.documentElement.appendChild(topBox)
+  return topBox.getBoundingClientRect().top
+}
+
+/**
+ * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, within
+ * the box the field scrolls in: that box cuts off what reaches past it, under a head or a foot. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
  */
 function visibleSpace(view: EditorView) {
   const root = view.dom.ownerDocument.documentElement
@@ -414,11 +430,15 @@ function visibleSpace(view: EditorView) {
   const inset = parseFloat(root.style.getPropertyValue("--keyboard-inset"))
   // 0 is a keyboard too: a pan that takes the whole of it leaves nothing covered at the foot, but the top is off the screen.
   if (Number.isNaN(inset)) return space
-  space.top = window.visualViewport?.offsetTop ?? 0
-  space.bottom -= inset
+  // Both ends count from where the client rects do, so that they compare with those of the caret.
+  const top = layoutTop(view.dom.ownerDocument)
+  space.top = top + (window.visualViewport?.offsetTop ?? 0)
+  space.bottom += top - inset
   for (let box = view.dom.parentElement; box; box = box.parentElement) {
     if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
-    space.bottom = Math.min(space.bottom, box.getBoundingClientRect().bottom)
+    const cut = box.getBoundingClientRect()
+    space.top = Math.max(space.top, cut.top)
+    space.bottom = Math.min(space.bottom, cut.bottom)
     break
   }
   return space

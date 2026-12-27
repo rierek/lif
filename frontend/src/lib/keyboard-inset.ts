@@ -11,7 +11,14 @@ const KEYBOARD_MIN_PX = 120;
  */
 const ACCESSORY_PX = typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none') ? 56 : 0;
 
-let last = '0 0';
+/**
+ * With less height than this left above the keyboard (a phone held sideways), a sheet gives all of it to one scrolling box:
+ * `data-keyboard-short` on <html> (ui/drawer, ui/side-sheet). The accessory bar is then room to scroll past (`--keyboard-bar`),
+ * not room taken away.
+ */
+const SHORT_PX = 360;
+
+let last = '0 0 false';
 
 function follow(event?: Event) {
   const viewport = window.visualViewport!;
@@ -22,13 +29,17 @@ function follow(event?: Event) {
   const up = viewport.scale === 1 && covered > KEYBOARD_MIN_PX;
   const inset = up ? Math.round(covered - viewport.offsetTop) + ACCESSORY_PX : 0;
   const pan = up ? Math.round(viewport.offsetTop) : 0;
-  if (`${inset} ${pan}` === last) return;
-  last = `${inset} ${pan}`;
+  const short = up && viewport.height < SHORT_PX;
+  if (`${inset} ${pan} ${short}` === last) return;
+  last = `${inset} ${pan} ${short}`;
+  root.toggleAttribute('data-keyboard-short', short);
   if (!up) {
     root.style.removeProperty('--keyboard-inset');
+    root.style.removeProperty('--keyboard-bar');
     return void root.style.removeProperty('--keyboard-pan');
   }
   root.style.setProperty('--keyboard-inset', `${inset}px`);
+  root.style.setProperty('--keyboard-bar', `${ACCESSORY_PX}px`);
   root.style.setProperty('--keyboard-pan', `${pan}px`);
   // A pan of the person only moves the edge: the view stays where they put it.
   if (event?.type === 'scroll') return;

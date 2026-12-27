@@ -457,6 +457,17 @@ func deviceName(name, userAgent string) string {
 	return name
 }
 
+// touchDevice tells a phone or a tablet by the User-Agent header. The page runs
+// no script that could ask for the pointer. An iPad that asks as a Mac is not told.
+func touchDevice(userAgent string) bool {
+	for _, mark := range []string{"iPhone", "iPad", "Android", "Mobile"} {
+		if strings.Contains(userAgent, mark) {
+			return true
+		}
+	}
+	return false
+}
+
 // browserName names the kind of device from the User-Agent header.
 func browserName(userAgent string) string {
 	for _, kind := range []struct{ mark, name string }{
@@ -493,6 +504,7 @@ type signInPage struct {
 
 	CodeWrong bool // the error is about the code field
 	TextKept  bool // the tab that asked holds unsaved text (see textKeptFlag)
+	Touch     bool // a phone or a tablet: no field takes the focus, or its keyboard would cover the button
 }
 
 // textKeptFlag is the word in the query of the page asked for by which the app
@@ -525,6 +537,7 @@ func serveSignInPage(c *gin.Context, status int, page signInPage) {
 		page.Next = ""
 	}
 	page.CodeWrong = status == http.StatusUnauthorized
+	page.Touch = touchDevice(r.UserAgent())
 	if u, err := url.Parse(page.Next); err == nil {
 		page.TextKept = u.Query().Has(textKeptFlag)
 	}

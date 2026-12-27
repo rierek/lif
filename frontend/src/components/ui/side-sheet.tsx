@@ -43,9 +43,10 @@ export interface SideSheetProps {
 const DOCKED = 'h-(--dock-h) max-h-(--dock-h) data-expanded:[--drawer-px:max(1rem,calc((100cqw-76rem)/2))]';
 // On a phone the sheet rises from the bottom edge to just under the top bar, so the list stays in view above it.
 // The height is of the room the viewport leaves: inside the safe areas and above the page notices.
-const PHONE = 'h-[calc(100%-3rem)]';
+const PHONE = 'h-[calc(100%-3rem)] in-data-keyboard-short:h-full';
 // With `fill` the panel and the box around its content are columns, so the last part of the content can take the height left.
-const FILL = 'flex flex-col *:flex *:min-h-0 *:flex-1 *:flex-col';
+// Not in a short window under the keyboard: there the head, the content and its foot scroll as one.
+const FILL = 'flex flex-col *:flex *:min-h-0 *:flex-1 *:flex-col in-data-keyboard-short:block in-data-keyboard-short:*:block';
 // The heading takes the focus by script; it shows the ring only for keyboard focus.
 const HEADING = 'not-focus-visible:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring';
 
@@ -76,9 +77,9 @@ export function SideSheet({ open, docked, dock, expanded, onExpandedChange, onCl
       {/* Modal or over the whole width it covers the list: keys do not reach behind it (`covered`). */}
       <DrawerContent data-sheet-covers={!docked || expanded ? '' : undefined} container={dock ?? undefined} className={cn(dock ? DOCKED : PHONE, fill && FILL)} initialFocus={autoFocus ? heading : false} finalFocus={false}>
         {/* The head is this sheet's own markup, not the FEK DrawerHeader: the DOM order is the visual order (the lead with its copy button, Expand,
-            Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls. */}
+            Close, the heading, the meta), so Tab goes the way the eye does. It stays at the top while the content scrolls, but not in a short window under the keyboard. */}
         <div
-          className={`sticky z-10 mb-4 border-b border-border bg-drawer py-3 ${
+          className={`sticky z-10 mb-4 border-b border-border bg-drawer py-3 in-data-keyboard-short:static ${
             dock ? '-top-4 -mx-(--drawer-px,1rem) -mt-4 px-(--drawer-px,1rem)' : '-top-6 -mx-(--drawer-px,1.5rem) -mt-6 px-(--drawer-px,1.5rem)'
           }`}
         >

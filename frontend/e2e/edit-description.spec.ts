@@ -34,6 +34,13 @@ function writesOf(page: Page) {
   return sent;
 }
 
+/** Whether the middle of the element is the element: nothing lies over it and no box cuts it off. */
+async function inSight(at: Locator) {
+  // The box as Playwright measures it, not as the page does: `onScreenKeyboard` may shift what the page reads.
+  const { x, y, width, height } = (await at.boundingBox())!;
+  return at.evaluate((el, [left, top]) => el.contains(document.elementFromPoint(left, top)), [x + width / 2, y + height / 2] as const);
+}
+
 async function openItem(lif: Lif, app: App, title: string, opts: Parameters<Lif['create']>[1] = {}) {
   const id = await lif.create(title, opts);
   await app.goto(`/items?item=${id}`);
@@ -398,6 +405,8 @@ test('with the keyboard up the slash list stays above it, and Enter picks no ent
   const edges = () => page.locator('.cm-tooltip-autocomplete').evaluate((list) => [list.getBoundingClientRect().top, list.getBoundingClientRect().bottom]);
   await expect.poll(async () => (await edges())[1]).toBeLessThanOrEqual(seen.bottom);
   expect((await edges())[0]).toBeGreaterThanOrEqual(seen.top);
+  // The picked entry is the one in sight: the list does not reach under the head of the sheet, where Enter would pick unseen.
+  await expect.poll(() => inSight(picked)).toBe(true);
   // The person scrolls the form until the caret, and with it the list, is out of sight.
   await editor(app).evaluate((text) => {
     let box = text.closest('.cm-editor')!.parentElement!;
@@ -422,4 +431,54 @@ test('a pan that takes the whole keyboard inset still keeps the slash list out o
   await page.keyboard.type('/');
   await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toBeVisible();
   await expect.poll(async () => (await page.locator('.cm-tooltip-autocomplete').boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+});
+
+for (const rects of ['layout', 'visible'] as const) {
+  test(`pushed all the way up, with client rects counted from the ${rects} top, the slash list shows`, async ({ page, lif, app }) => {
+    const keyboard = await onScreenKeyboard(page);
+    await page.setViewportSize(SIZES.phone);
+    await openItem(lif, app, 'Pushed up', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+    await openForm(app);
+    await typeAtEnd(page, app, '\n');
+    const seen = await keyboard(400, { pan: 400, rects });
+    await page.keyboard.type('/');
+    const picked = page.locator('.cm-tooltip-autocomplete li[aria-selected]');
+    await expect(picked).toBeVisible();
+    // Parked off the screen, the list counts as visible too: where it stands tells.
+    await expect.poll(async () => (await picked.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+    await expect.poll(() => inSight(picked)).toBe(true);
+  });
+}
+
+for (const [pointer, hasTouch] of [['a finger', true], ['a mouse', false]] as const) {
+  test.describe(`a wide window under ${pointer}`, () => {
+    test.use({ viewport: { width: SIZES.phone.height, height: SIZES.phone.width }, hasTouch });
+
+    test(`the line under the description ${hasTouch ? 'leaves out' : 'gives'} the advice for a hardware keyboard`, async ({ page, lif, app }) => {
+      await openItem(lif, app, 'Hinted', { body: 'text' });
+      await openForm(app);
+      await expect(app.edit.form().getByText('Markdown', { exact: false }).last()).toBeVisible();
+      await expect(app.edit.form().getByText('press Escape')).toBeVisible({ visible: !hasTouch });
+    });
+  });
+}
+
+test('on a phone held sideways, with the keyboard up, the sheet keeps to what can be seen and its head scrolls with the form', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize({ width: 740, height: 390 });
+  await openItem(lif, app, 'Held sideways');
+  await openForm(app);
+  const seen = await keyboard(220, { pan: 135 });
+  const sheet = page.getByRole('dialog').first();
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  // Every part comes into the little room there is: the last button of the foot, and the head again.
+  for (const part of [sheet.getByRole('button', { name: 'Save', exact: true }), sheet.getByRole('button', { name: 'Close', exact: true })]) {
+    await part.scrollIntoViewIfNeeded();
+    const at = (await part.boundingBox())!;
+    expect(at.y).toBeGreaterThanOrEqual(seen.top);
+    expect(at.y + at.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  }
+  expect(await sheet.evaluate((panel) => panel.scrollHeight > panel.clientHeight && getComputedStyle(panel.querySelector('[data-sheet-title]')!.parentElement!).position)).toBe('static');
 });

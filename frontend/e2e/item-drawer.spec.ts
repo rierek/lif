@@ -15,6 +15,25 @@ async function seed(lif: { create: (title: string, opts?: { status?: string; typ
 }
 
 test.describe('item drawer', () => {
+  test('a finger that jitters as it taps keeps its tap: the drawer claims no move before it is a drag', async ({ page, app, lif }, testInfo) => {
+    test.skip(testInfo.project.name !== 'phone', 'a finger');
+    const id = await lif.create('Jitter');
+    await app.goto(`/items?item=${id}`);
+    // iOS Safari sends no click once a move of the touch was cancelled, so what counts is who cancels which move.
+    const cancelled = await page.getByRole('dialog').getByRole('button', { name: 'Close' }).evaluate((button) => {
+      const { x, y } = button.getBoundingClientRect();
+      const send = (type: string, down: number) => {
+        const touch = new Touch({ identifier: 1, target: button, clientX: x + 8, clientY: y + 8 + down });
+        return !button.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [touch], changedTouches: [touch] }));
+      };
+      send('touchstart', 0);
+      const moves = { jitter: send('touchmove', 2), drag: send('touchmove', 40) };
+      send('touchend', 40);
+      return moves;
+    });
+    expect(cancelled).toEqual({ jitter: false, drag: true });
+  });
+
   test('at 320 px nothing in the drawer scrolls sideways, also with a long file name', async ({ page, app, lif }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     const id = await lif.create('Onetitlewordsolongthatthefilenameoffersnoplacetobreakit', { status: 'todo' });

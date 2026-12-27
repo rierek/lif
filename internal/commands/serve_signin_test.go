@@ -670,6 +670,22 @@ func TestSignInPageTellsOfKeptText(t *testing.T) {
 	}
 }
 
+// A field that takes the focus by itself opens the keyboard of a phone over
+// the button.
+func TestSignInPageFocusesNothingOnAPhone(t *testing.T) {
+	p := startTokenServer(t)
+	for agent, focuses := range map[string]bool{
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15":            true,
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) Mobile/15E148":       false,
+		"Mozilla/5.0 (Linux; Android 15; Pixel 9) Chrome/140.0 Mobile Safari/537.36": false,
+	} {
+		_, body := p.rawRequest(t, "GET", "/signin", map[string]string{"User-Agent": agent})
+		if !strings.Contains(body, "Sign in to this server") || strings.Contains(body, " autofocus") != focuses {
+			t.Errorf("%s: autofocus = %v, want %v", agent, !focuses, focuses)
+		}
+	}
+}
+
 func TestDeviceName(t *testing.T) {
 	const iPhone = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)"
 	for _, tt := range [][3]string{

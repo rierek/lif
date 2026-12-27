@@ -517,7 +517,8 @@ test('text in Complete and Scrap comes back after a reload, closing asks first, 
   await expect(complete.getByLabel('Summary')).toHaveValue('half of a summary');
   await expect(complete.getByLabel('Commit')).toHaveValue('HEAD');
   // As the edit form: it says so, and the caret stands behind the text that is back.
-  await expect(complete.getByText(RESTORED)).toBeVisible();
+  // In the foot, where it shows with the keyboard up too.
+  await expect(complete.locator('footer').getByRole('status')).toHaveText(RESTORED);
   await expect(complete.getByLabel('Summary')).toBeFocused();
   expect(await complete.getByLabel('Summary').evaluate((box: HTMLTextAreaElement) => [box.selectionStart, box.selectionEnd])).toEqual([17, 17]);
 

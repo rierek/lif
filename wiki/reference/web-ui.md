@@ -37,10 +37,12 @@ Press a row to open the item. To make a saved view your home page, see [Saved vi
 | **Board** | One column per status. | `/items?view=board` |
 | **Waves** | The children of one item in the order their dependencies allow. | `/items?view=waves&scope=<id>` |
 
+**Waves** appears in the button only while the list shows the items of one item.
+
 - **Find.** Use search, **Filter** (status, type, priority, tags, blocked, blocking, scope) and **Sort**. **Clear all** removes the search and every filter.
 - **Ready** shows only the work that can start now, by the rule of `lif list --ready`.
 - **Columns.** In List and Board, the view button chooses the columns. The menu of a column head moves it left or right.
-- **Order.** Use **Move** in the menu of an item to change its place among its siblings. **Move to parent…** puts it under another item.
+- **Order.** Open the item and use **Move** in its `⋯` menu to change its place among its siblings. **Move to parent…** in the same menu puts it under another item.
 
 **Roadmap.** Unfold a line to see its work. The view button offers **Hide done**, **Fold completed runs**, **Progress**, **Expand all** and **Collapse all**.
 
@@ -73,14 +75,14 @@ A press on a row opens the item in a panel beside the list. A link to a parent, 
 
 - **Edit:** press the pencil or `e`. **Save** writes the form. `Ctrl S` (`⌘S`) saves and keeps the form open.
 - **Description:** type `[[` to link an item and `/` to insert a block. In the read view you can tick task boxes directly.
-- **Extra fields:** the form sets, adds and removes your own front matter keys. Lists and maps are read-only.
+- **Extra keys:** the form sets, adds (**Add key**) and removes your own front matter keys. Lists and maps are read-only.
 - **Complete** asks for an optional summary and commit. **Scrap** asks for a reason.
 - **New item:** press **New item** or `n`. `c` makes a child of the open item. **Create another** keeps the form open. **More** sets the ID prefix.
 - **Copy:** the menu of an item copies it for an agent or a chat, as the TUI does with `y`.
 
 If a file changed on disk while you edit, the form says so. You choose **Reload**, **Show differences** or **Keep mine**. Lif writes nothing over a change that you have not seen. Pictures and media from other hosts load only after you click them.
 
-The menu of a row (`⋯`, right click or `Shift F10`) holds the same actions.
+The menu of a row (`⋯`, right click or `Shift F10`) holds most of these actions.
 
 ## Change several items at once
 
@@ -120,7 +122,7 @@ A capital letter means `Shift`. `?` shows this list in the app.
 | List | `Space` check, `Shift Space` check a range, `Ctrl A` check all, `←` `→` fold a section, `Home` `End`, `Esc` |
 | Roadmap | `←` `→` fold, `Enter` open, `PageUp` `PageDown` ten rows |
 | Board | `Shift ←` `Shift →` move the card, `Enter` open or fold a lane |
-| Waves | `o` waves of the card, `Backspace` waves of the parent, `b` draw, `[` `]` next arrow, `Delete` remove, `f` fit, `c` critical path |
+| Waves | `o` waves of the card, `Backspace` waves of the parent, `b` draw, `[` `]` previous and next arrow, `Delete` remove, `f` fit, `c` critical path |
 | Edit form | `Ctrl S` save and stay |
 | Description | `[[` link, `/` insert, `Ctrl B` bold, `Ctrl I` italic, `Ctrl L` task line, `Ctrl Shift C` inline code, `Alt Shift C` code block, `Tab` `Shift Tab` indent a list line |
 | Saved view | `F2` rename, `Alt ↑` `Alt ↓` move, `Delete` delete |
@@ -131,7 +133,7 @@ On a Mac, use `⌘` for `Ctrl`.
 
 On a phone the five places are tabs at the bottom. An item opens as a sheet over the list. The **Views** button holds your saved views, the Board shows one column at a time, and changes need no drag: use the menu `⋯`.
 
-To install the app on an iPhone, open lif in Safari, tap **Share**, then **Add to Home Screen**. The installed app may ask for a pairing code of its own. It needs the server: there is no offline copy. Pair the phone first; see [Remote access](../remote-access/#phones-and-other-devices).
+To install the app on an iPhone, open lif in Safari, tap **Share**, then **Add to Home Screen**. The installed app may ask for a pairing code of its own. The app needs the server: there is no offline copy. Pair the phone first; see [Remote access](../remote-access/#phones-and-other-devices).
 
 ## Related pages
 

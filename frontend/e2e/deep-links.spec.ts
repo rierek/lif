@@ -53,6 +53,21 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
     expect(bad).toEqual([]);
   });
 
+  test('the browser keeps the hashed files and asks again for the page', async ({ page, app }) => {
+    const caching = new Map<string, string | undefined>();
+    page.on('response', (res) => caching.set(new URL(res.url()).pathname, res.headers()['cache-control']));
+    await app.goto('/items');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const assets = [...caching].filter(([path]) => path.startsWith(`${PREFIX}/assets/`));
+    expect(assets.length).toBeGreaterThan(0);
+    for (const [path, value] of assets) expect(value, path).toBe('public, max-age=31536000, immutable');
+    expect(caching.get(`${PREFIX}/items`)).toBe('no-cache');
+
+    const gone = await page.request.get(app.url('/assets/index-00000000.js'));
+    expect([gone.status(), gone.headers()['cache-control']]).toEqual([404, 'no-store']);
+  });
+
   test('selecting a row opens the drawer under the prefix', async ({ page, lif, app }) => {
     const id = await lif.create('Row Title', { status: 'todo', type: 'task' });
     await app.goto('/items');

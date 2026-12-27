@@ -88,6 +88,26 @@ const maxRouteDepth = 8
 // index.html of the build must hold.
 var headTag = []byte("<head>")
 
+// hashedAsset matches the files that the build names after their content
+// (assets/index-DyTs3iML.js): other content gets another name.
+var hashedAsset = regexp.MustCompile(`^assets/.+-[A-Za-z0-9_-]{8}\.\w+$`)
+
+// fileCaching is the Cache-Control value of the build's file p: a hashed one
+// never changes, any other may with the next build.
+func fileCaching(p string) string {
+	if hashedAsset.MatchString(p) {
+		return "public, max-age=31536000, immutable"
+	}
+	return "no-cache"
+}
+
+// notFound answers 404 and forbids to keep the answer: after an update the
+// same name may exist, and a stored 404 would hide it.
+func notFound(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	http.NotFound(w, r)
+}
+
 // handlerFor serves the single-page app of fsys: a file of the build under its
 // own path, and index.html for every route, which the client router resolves.
 //
@@ -116,7 +136,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		// .env, an editor swap file) is not for the browser.
 		for _, segment := range strings.Split(p, "/") {
 			if strings.HasPrefix(segment, ".") {
-				http.NotFound(w, r)
+				notFound(w, r)
 				return
 			}
 		}
@@ -133,6 +153,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		// A file of the build. A directory is no route and is never listed.
 		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
 			w.Header().Set("X-Content-Type-Options", "nosniff")
+			w.Header().Set("Cache-Control", fileCaching(p))
 			if strings.HasSuffix(p, ".webmanifest") { // not in the type table of every system
 				w.Header().Set("Content-Type", "application/manifest+json")
 			}
@@ -142,7 +163,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 
 		// Actual missing file (e.g., missing .js, .css)
 		if strings.Contains(p, ".") {
-			http.NotFound(w, r)
+			notFound(w, r)
 			return
 		}
 
@@ -150,7 +171,7 @@ func handlerFor(fsys fs.FS) (http.Handler, error) {
 		// so a %2F in a segment is no level.
 		depth := strings.Count(strings.TrimPrefix(r.URL.EscapedPath(), "/"), "/")
 		if depth > maxRouteDepth {
-			http.NotFound(w, r)
+			notFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Security-Policy", policy)

@@ -331,6 +331,52 @@ func TestDistFS(t *testing.T) {
 	})
 }
 
+// The browser keeps a file that is named after its content and asks again for
+// everything else. An answer without the file is never kept: after an update a
+// tab may ask for a file that is gone, or that the next build brings back.
+func TestCaching(t *testing.T) {
+	const forever = "public, max-age=31536000, immutable"
+	fsys := viteBuild()
+	for _, name := range []string{"assets/index-DyTs3iML.js", "assets/_basePickBy-B-_Q3x1a.js", "assets/geist-latin-BgDaEnEv.woff2", "assets/plain.js", "icons/icon-DyTs3iML.png", "licences.txt"} {
+		fsys[name] = &fstest.MapFile{Data: []byte("x")}
+	}
+	dir := t.TempDir()
+	if err := os.CopyFS(dir, fsys); err != nil {
+		t.Fatal(err)
+	}
+	fromDir, err := HandlerForDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		path   string
+		status int
+		want   string
+	}{
+		{"/", 200, "no-cache"},
+		{"/items/abc", 200, "no-cache"},
+		{"/assets/index-DyTs3iML.js", 200, forever},
+		{"/assets/_basePickBy-B-_Q3x1a.js", 200, forever},
+		{"/assets/geist-latin-BgDaEnEv.woff2", 200, forever},
+		{"/assets/plain.js", 200, "no-cache"},
+		{"/icons/icon-DyTs3iML.png", 200, "no-cache"},
+		{"/licences.txt", 200, "no-cache"},
+		{"/assets/index-00000000.js", 404, "no-store"},
+		{"/assets/index-DyTs3iML.js/", 404, "no-store"},
+		{"/assets/index-DyTs3iML", 200, "no-cache"}, // a route: the page
+		{"/.env", 404, "no-store"},
+	}
+	for name, h := range map[string]http.Handler{"embedded": mustHandler(t, fsys), "--ui-dir": fromDir} {
+		for _, tt := range cases {
+			rec := get(h, tt.path)
+			if got := rec.Header().Get("Cache-Control"); rec.Code != tt.status || got != tt.want {
+				t.Errorf("%s %s: status %d, Cache-Control %q; want %d, %q", name, tt.path, rec.Code, got, tt.status, tt.want)
+			}
+		}
+	}
+}
+
 // linked matches the files that the page names: scripts, style sheets, icons.
 var linked = regexp.MustCompile(`(?:src|href)="([^"]+)"`)
 
@@ -396,6 +442,9 @@ func TestEmbeddedBuild(t *testing.T) {
 		rec := get(h, "/"+name)
 		if rec.Code != http.StatusOK || rec.Body.String() != string(data) {
 			t.Errorf("/%s: status %d, %d bytes; want the file with %d", name, rec.Code, rec.Body.Len(), len(data))
+		}
+		if strings.HasPrefix(name, "assets/") && !hashedAsset.MatchString(name) {
+			t.Errorf("%s has no hash in its name, so browsers do not keep it", name)
 		}
 	}
 	rec := get(h, "/licences.txt")

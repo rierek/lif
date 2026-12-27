@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { DiscardChangesDialog } from '@/components/ui/discard-changes-dialog';
 import { Form } from '@/components/ui/form';
 import { FormField } from '@/components/ui/form-field';
-import { Text } from '@/components/ui/text';
 import { TextField } from '@/components/ui/text-field';
 import { RESTORED } from '@/components/item-edit/form-state';
 import { type CloseCopy, closeId, readCopy, useFormCopy } from '@/lib/form-copy';
@@ -111,6 +110,7 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
       title={title}
       description={row?.title}
       size="sm"
+      status={back && dirty ? RESTORED : undefined}
       initialFocus={back ? () => document.getElementById(formId)?.querySelector<HTMLElement>('[data-restored]') : cancel}
       footer={
         <>
@@ -140,11 +140,6 @@ export function ItemCloseDialog({ id, kind, onClose, onDone }: ItemCloseDialogPr
         )}
         {(already || conflict || error) && (
           <Alert data-testid="close-alert">{already ? `This item is already ${row.status}.` : conflict ? 'This item changed on disk since you opened it.' : error}</Alert>
-        )}
-        {back && dirty && (
-          <Text variant="meta" role="status">
-            {RESTORED}
-          </Text>
         )}
       </Form>
     </Dialog>

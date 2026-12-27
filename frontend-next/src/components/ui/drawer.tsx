@@ -3,6 +3,7 @@ import { cva } from "class-variance-authority"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
 import "@/lib/keyboard-inset"
+import "@/lib/tap-slop"
 import { cn } from "@/lib/utils"
 
 type Side = "right" | "left" | "top" | "bottom"
@@ -33,7 +34,7 @@ const DockedContext = createContext(false)
 
 // z-40: above a sticky header of the app (z-30), below a dialog that opens from inside a drawer (z-45) and the menus
 // and tooltips that open from inside either (z-50).
-const viewportVariants = cva("fixed inset-0 z-40 flex pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))] pl-[env(safe-area-inset-left)]", {
+const viewportVariants = cva("fixed inset-0 z-40 flex pt-[max(env(safe-area-inset-top),var(--keyboard-pan,0px))] pr-[env(safe-area-inset-right)] pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))] pl-[env(safe-area-inset-left)] in-data-keyboard-short:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px),calc(var(--keyboard-inset,0px)-var(--keyboard-bar,0px)))]", {
   variants: {
     side: {
       right: "items-stretch justify-end",
@@ -49,6 +50,8 @@ const popupVariants = cva(
   [
     "box-border overflow-y-auto overscroll-contain bg-drawer p-6 text-text outline-none",
     "transition-transform duration-300 ease-out",
+    // A short window under the keyboard: the accessory bar may lie over the foot of the panel, so the end scrolls past it.
+    "in-data-keyboard-short:pb-[calc(1.5rem+var(--keyboard-bar,0px))] in-data-keyboard-short:scroll-pb-(--keyboard-bar)",
     "data-ending-style:duration-200",
   ],
   {
@@ -59,7 +62,7 @@ const popupVariants = cva(
         left: "h-full w-80 max-w-[calc(100vw-3rem)] border-r border-border [transform:translateX(var(--drawer-swipe-movement-x))] data-ending-style:-translate-x-full data-starting-style:-translate-x-full",
         top: "max-h-[calc(100dvh-3rem)] w-full border-b border-border [transform:translateY(var(--drawer-swipe-movement-y))] data-ending-style:-translate-y-full data-starting-style:-translate-y-full",
         bottom:
-          "max-h-[calc(100dvh-3rem)] w-full border-t border-border [transform:translateY(var(--drawer-swipe-movement-y))] data-ending-style:translate-y-full data-starting-style:translate-y-full",
+          "max-h-[calc(100dvh-3rem)] in-data-keyboard-short:max-h-full w-full border-t border-border [transform:translateY(var(--drawer-swipe-movement-y))] data-ending-style:translate-y-full data-starting-style:translate-y-full",
       },
     },
     defaultVariants: { side: "right" },
@@ -191,6 +194,7 @@ function DrawerContent({ className, children, container, width, ...props }: Draw
         <DrawerPrimitive.Viewport className={cn("sticky top-4", expanded && EXPANDED_INSET)} style={{ width: expanded ? "100%" : width, maxWidth: "100%" }}>
           <DrawerPrimitive.Popup
             data-expanded={expanded || undefined}
+            data-tap-slop=""
             className={cn(
               "box-border max-h-[calc(100dvh-2rem)] overflow-y-auto overscroll-contain rounded-md border border-border bg-drawer p-4 text-text outline-none",
               expanded && EXPANDED_DOCKED,
@@ -212,6 +216,7 @@ function DrawerContent({ className, children, container, width, ...props }: Draw
       <DrawerPrimitive.Viewport className={cn(viewportVariants({ side }), expanded && EXPANDED_INSET)}>
         <DrawerPrimitive.Popup
           data-expanded={expanded || undefined}
+          data-tap-slop=""
           className={cn(popupVariants({ side }), expanded && EXPANDED_EDGE, className)}
           {...props}
         >

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -333,6 +334,22 @@ func TestDistFS(t *testing.T) {
 // linked matches the files that the page names: scripts, style sheets, icons.
 var linked = regexp.MustCompile(`(?:src|href)="([^"]+)"`)
 
+// files lists the files of fsys, sorted.
+func files(t *testing.T, fsys fs.FS) []string {
+	t.Helper()
+	var names []string
+	err := fs.WalkDir(fsys, ".", func(name string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() {
+			names = append(names, name)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return names
+}
+
 // The build this binary embeds is whole. CI embeds one before it runs the
 // tests; a plain checkout has none.
 func TestEmbeddedBuild(t *testing.T) {
@@ -348,14 +365,37 @@ func TestEmbeddedBuild(t *testing.T) {
 		if n := strings.Count(body, "<base "); n != 1 {
 			t.Errorf("%s: %d <base> tags, want 1", path, n)
 		}
-		files := linked.FindAllStringSubmatch(body, -1)
 		if !strings.Contains(body, `<script type="module"`) {
 			t.Errorf("%s names no module script: %s", path, body)
 		}
-		for _, m := range files {
+		for _, m := range linked.FindAllStringSubmatch(body, -1) {
 			if file := resolve(t, path, body, m[1]); get(h, file).Code != http.StatusOK {
 				t.Errorf("%s names %s, which the build lacks; an old build is embedded? Run just build", path, file)
 			}
+		}
+	}
+	// go:embed leaves files out by their names, without an error: compare with
+	// the folder, and ask the server for each file.
+	embedded, err := DistFS()
+	if err != nil {
+		t.Fatal(err)
+	}
+	onDisk := os.DirFS("dist")
+	want, got := files(t, onDisk), files(t, embedded)
+	if !slices.Equal(want, got) { // the loop below names each missing one
+		t.Errorf("the binary holds %d files, dist/ %d", len(got), len(want))
+	}
+	for _, name := range want {
+		if name == ".gitkeep" || name == "index.html" { // no file of the build; the page, checked above
+			continue
+		}
+		data, err := fs.ReadFile(onDisk, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := get(h, "/"+name)
+		if rec.Code != http.StatusOK || rec.Body.String() != string(data) {
+			t.Errorf("/%s: status %d, %d bytes; want the file with %d", name, rec.Code, rec.Body.Len(), len(data))
 		}
 	}
 	rec := get(h, "/licences.txt")

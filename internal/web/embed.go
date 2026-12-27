@@ -15,7 +15,10 @@ import (
 	"strings"
 )
 
-//go:embed dist/*
+// all: takes the files whose names start with "_" or "." too; without it a
+// chunk with such a name would be missing in the binary alone.
+//
+//go:embed all:dist
 var distFS embed.FS
 
 // notBuiltPage is what a binary without a web UI build answers on every

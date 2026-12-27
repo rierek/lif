@@ -93,10 +93,11 @@ var headTag = []byte("<head>")
 var hashedAsset = regexp.MustCompile(`^assets/.+-[A-Za-z0-9_-]{8}\.\w+$`)
 
 // fileCaching is the Cache-Control value of the build's file p: a hashed one
-// never changes, any other may with the next build.
+// never changes, any other may with the next build. Private, because an answer
+// may renew the session cookie, which a shared cache must not hand on.
 func fileCaching(p string) string {
 	if hashedAsset.MatchString(p) {
-		return "public, max-age=31536000, immutable"
+		return "private, max-age=31536000, immutable"
 	}
 	return "no-cache"
 }

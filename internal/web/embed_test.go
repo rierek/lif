@@ -335,7 +335,7 @@ func TestDistFS(t *testing.T) {
 // everything else. An answer without the file is never kept: after an update a
 // tab may ask for a file that is gone, or that the next build brings back.
 func TestCaching(t *testing.T) {
-	const forever = "public, max-age=31536000, immutable"
+	const forever = "private, max-age=31536000, immutable"
 	fsys := viteBuild()
 	for _, name := range []string{"assets/index-DyTs3iML.js", "assets/_basePickBy-B-_Q3x1a.js", "assets/geist-latin-BgDaEnEv.woff2", "assets/plain.js", "icons/icon-DyTs3iML.png", "licences.txt"} {
 		fsys[name] = &fstest.MapFile{Data: []byte("x")}

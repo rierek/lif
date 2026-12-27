@@ -61,7 +61,7 @@ test.describe('deep links behind a stripping proxy under /lif', () => {
 
     const assets = [...caching].filter(([path]) => path.startsWith(`${PREFIX}/assets/`));
     expect(assets.length).toBeGreaterThan(0);
-    for (const [path, value] of assets) expect(value, path).toBe('public, max-age=31536000, immutable');
+    for (const [path, value] of assets) expect(value, path).toBe('private, max-age=31536000, immutable');
     expect(caching.get(`${PREFIX}/items`)).toBe('no-cache');
 
     const gone = await page.request.get(app.url('/assets/index-00000000.js'));

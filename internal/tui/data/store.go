@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"github.com/rierek/lif/pkg/itemcore"
 	"github.com/rierek/lif/pkg/itemgraph"
 	"github.com/rierek/lif/pkg/itemgraph/model"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // ErrConflict is wrapped by every mutation when the caller's ETag no longer
@@ -133,7 +133,7 @@ func (s *Store) Raw(id string) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("item %s: %w", id, err)
 	}
-	b, err := os.ReadFile(filepath.Join(s.Core.Root(), it.Path))
+	b, err := safepath.ReadRegular(filepath.Join(s.Core.Root(), it.Path), itemcore.MaxFile)
 	if err != nil {
 		return "", err
 	}

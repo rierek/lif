@@ -342,6 +342,10 @@ func (r *CoreResolver) DeleteItem(ctx context.Context, id string) (bool, error) 
 		return false, itemcore.ErrNotFound
 	}
 
+	if err := r.Core.CheckDelete(id); err != nil {
+		return false, err
+	}
+
 	// Remove incoming links first
 	if _, err := r.Core.RemoveLinksTo(id); err != nil {
 		return false, err

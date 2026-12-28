@@ -2,7 +2,6 @@ package gitutil
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -37,7 +36,7 @@ func MainCheckoutRoot(dir string) (string, bool) {
 	if err != nil || !samePath(strings.TrimSpace(string(back)), filepath.Join(top, ".git")) {
 		return "", false
 	}
-	out, err := exec.Command("git", "-C", dir, "worktree", "list", "--porcelain").Output()
+	out, err := Command(dir, "worktree", "list", "--porcelain").Output()
 	if err != nil {
 		return "", false
 	}

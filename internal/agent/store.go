@@ -23,6 +23,17 @@ var allowedImageTypes = map[string]string{
 	"image/webp": ".webp",
 }
 
+// imageType is the media type of a stored image by its file name, "" for any
+// other file: a pull can bring files into the folder of the images.
+func imageType(name string) string {
+	for mediaType, ext := range allowedImageTypes {
+		if filepath.Ext(name) == ext {
+			return mediaType
+		}
+	}
+	return ""
+}
+
 // store handles JSONL persistence for agent conversations.
 // Each item gets a file at <itemsDir>/.conversations/<itemID>.jsonl.
 type store struct {
@@ -94,7 +105,9 @@ func (s *store) load(itemID string) ([]Message, string, error) {
 			}
 			messages = append(messages, msg)
 		case "meta":
-			if e.SessionID != "" {
+			// A pull can bring the file, and claude reads a value that starts with
+			// "--" as an option.
+			if uuid.Validate(e.SessionID) == nil {
 				sessionID = e.SessionID
 			}
 		}
@@ -167,7 +180,20 @@ func (s *store) path(itemID string) (string, error) {
 	if err := safepath.ValidateItemID(itemID); err != nil {
 		return "", fmt.Errorf("invalid item ID for conversation path: %w", err)
 	}
-	return safepath.SafeJoin(s.dir, itemID+".jsonl")
+	path, err := safepath.SafeJoin(s.dir, itemID+".jsonl")
+	if err != nil {
+		return "", err
+	}
+	return path, s.noLinkOut(path)
+}
+
+// noLinkOut refuses a path of the store that a link leads out of it: the folder
+// is in the repository, so a pull can bring one.
+func (s *store) noLinkOut(path string) error {
+	if info, err := os.Lstat(s.dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("%q in the store folder is a link", filepath.Base(s.dir))
+	}
+	return safepath.NoLinkOut(s.dir, path)
 }
 
 // attachmentDir returns the directory for an item's image attachments, creating it if needed.
@@ -177,6 +203,9 @@ func (s *store) attachmentDir(itemID string) (string, error) {
 	}
 	dir, err := safepath.SafeJoin(s.dir, filepath.Join("attachments", itemID))
 	if err != nil {
+		return "", err
+	}
+	if err := s.noLinkOut(dir); err != nil {
 		return "", err
 	}
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -220,8 +249,11 @@ func (s *store) attachmentPath(itemID, imageID string) (string, error) {
 	if strings.ContainsAny(imageID, "/\\") || strings.Contains(imageID, "..") || imageID == "" {
 		return "", fmt.Errorf("invalid image ID %q", imageID)
 	}
-	dir := filepath.Join(s.dir, "attachments", itemID)
-	return safepath.SafeJoin(dir, imageID)
+	path, err := safepath.SafeJoin(filepath.Join(s.dir, "attachments", itemID), imageID)
+	if err != nil {
+		return "", err
+	}
+	return path, s.noLinkOut(path)
 }
 
 // clearAttachments removes all stored images for an item.
@@ -230,6 +262,9 @@ func (s *store) clearAttachments(itemID string) error {
 		return fmt.Errorf("invalid item ID for attachment cleanup: %w", err)
 	}
 	dir := filepath.Join(s.dir, "attachments", itemID)
+	if err := s.noLinkOut(dir); err != nil {
+		return err
+	}
 	err := os.RemoveAll(dir)
 	if err != nil && !os.IsNotExist(err) {
 		return err
@@ -243,6 +278,9 @@ func (s *store) pruneAttachments(itemID string, keepIDs []string) error {
 		return fmt.Errorf("invalid item ID for attachment prune: %w", err)
 	}
 	dir := filepath.Join(s.dir, "attachments", itemID)
+	if err := s.noLinkOut(dir); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(dir)
 	if os.IsNotExist(err) {
 		return nil

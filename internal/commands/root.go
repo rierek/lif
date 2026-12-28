@@ -110,6 +110,9 @@ a full view of your project.`,
 			resolution = res
 
 			core = itemcore.New(root, cfg)
+			if cmd == serveCmd {
+				core.SetServed()
+			}
 			if err := core.Load(); err != nil {
 				return fmt.Errorf("loading items: %w", err)
 			}

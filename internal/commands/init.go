@@ -99,7 +99,8 @@ default config; the items are not touched.`,
 
 			// Create default config file with directory name as prefix
 			// Config is saved at project root (not inside the store directory)
-			defaultCfg := config.DefaultWithPrefix(dirName + "-")
+			// An ID is part of a file name, and a folder name can hold a backslash.
+			defaultCfg := config.DefaultWithPrefix(strings.NewReplacer("/", "-", `\`, "-").Replace(dirName) + "-")
 			defaultCfg.Project.Name = dirName
 			defaultCfg.Items.Path = storeDirName
 			if initProfile != "" {

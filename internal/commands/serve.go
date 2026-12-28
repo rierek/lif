@@ -91,10 +91,9 @@ HTTPS.`,
 			port = cfg.GetServerPort()
 		}
 
-		// Determine CORS origins: CLI flag > config > default
-		origins := corsOrigins
-		if !cmd.Flags().Changed("cors-origin") {
-			origins = cfg.GetCORSOrigins()
+		// Everybody who can push to the repository writes its config.
+		if len(cfg.GetCORSOrigins()) > 0 {
+			fmt.Println("[lif] WARNING: server.cors_origins in the config file is ignored: only the person who starts lif-serve decides which other websites may use it. To let one in that you trust: lif-serve --cors-origin https://<its address>")
 		}
 
 		var publicURL *url.URL
@@ -105,7 +104,7 @@ HTTPS.`,
 			}
 		}
 
-		return runServer(serveHost, port, origins, serveOptions{
+		return runServer(serveHost, port, corsOrigins, serveOptions{
 			allowRemoteTerminal: allowRemoteTerminal,
 			allowRemoteAgent:    allowRemoteAgent,
 			filesOnly:           !cfg.IsAgentEnabled(),
@@ -297,15 +296,18 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
 			itemID := c.Param("beanId")
 			filename := c.Param("filename")
-			path, err := h.agents.AttachmentPath(itemID, filename)
+			path, mediaType, err := h.agents.AttachmentPath(itemID, filename)
 			if err != nil {
 				c.Status(http.StatusBadRequest)
 				return
 			}
-			if _, err := os.Stat(path); err != nil {
+			// Any other file, HTML above all, would be a page of this server, which
+			// may change items and open the terminal.
+			if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || mediaType == "" {
 				c.Status(http.StatusNotFound)
 				return
 			}
+			c.Header("Content-Type", mediaType)
 			c.Header("Content-Disposition", "inline")
 			c.Header("X-Content-Type-Options", "nosniff")
 			c.File(path)

@@ -28,6 +28,26 @@ func ValidatePrefix(prefix string) error {
 	return nil
 }
 
+// ValidateID refuses an ID that is no plain name. The files of an item are
+// <id>--<slug>.md and attachments/<id>, so a path separator or an ID of dots
+// leads to another folder. Windows drops dots and spaces at the end of a name.
+func ValidateID(id string) error {
+	if strings.Trim(id, ". ") == "" || strings.ContainsAny(id, `/\`) {
+		return fmt.Errorf("invalid item ID %q: must not contain / or \\ or consist of dots", id)
+	}
+	return nil
+}
+
+// ValidateIDStart is ValidateID for a prefix, whatever follows it. It accepts
+// more than ValidatePrefix, because the primary prefix of a project was never
+// limited to that pattern.
+func ValidateIDStart(prefix string) error {
+	if ValidateID(prefix+"0") != nil {
+		return fmt.Errorf("invalid prefix %q: must not contain / or \\", prefix)
+	}
+	return nil
+}
+
 // blockedIDWords contains offensive words that could appear in generated IDs
 // using the [a-z0-9] alphabet. Only includes words 3-4 chars long since
 // default IDs are 4 characters.

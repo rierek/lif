@@ -25,31 +25,42 @@ var errNotServed = errors.New("lif-serve leaves out")
 func (c *Core) SetServed() { c.served = true }
 
 // checkFile refuses the item file at path, below the store folder root, when it
-// must not be read or written. A server also follows no link out of the store. A
-// path with nothing there yet is fine.
+// must not be read or written. A path with nothing there yet is fine.
 func (c *Core) checkFile(root, path string) error {
+	if err := c.checkLinks(root, path); err != nil {
+		return err
+	}
 	if !c.served {
 		if err := checkRegular(path, maxFile); err != nil {
 			return fmt.Errorf("%q: %w", filepath.Base(path), err)
 		}
 		return nil
 	}
+	return leftOut(path, checkRegular(path, maxServedFile))
+}
+
+// checkLinks refuses a path that a link leads out of the store folder root, for
+// a server only.
+func (c *Core) checkLinks(root, path string) error {
+	if !c.served {
+		return nil
+	}
 	// The owner may have made the store folder a link. That of a worktree comes
 	// from a branch.
-	var err error
 	if root != c.root {
-		err = safepath.NoLinkOut(filepath.Dir(root), root)
+		if err := safepath.NoLinkOut(filepath.Dir(root), root); err != nil {
+			return leftOut(path, err)
+		}
 	}
+	return leftOut(path, safepath.NoLinkOut(root, path))
+}
+
+// leftOut names the file that a server leaves out for err, nil without one.
+func leftOut(path string, err error) error {
 	if err == nil {
-		err = safepath.NoLinkOut(root, path)
+		return nil
 	}
-	if err == nil {
-		err = checkRegular(path, maxServedFile)
-	}
-	if err != nil {
-		return fmt.Errorf("%w %q: %w", errNotServed, filepath.Base(path), err)
-	}
-	return nil
+	return fmt.Errorf("%w %q: %w", errNotServed, filepath.Base(path), err)
 }
 
 func checkRegular(path string, max int64) error {
@@ -66,10 +77,11 @@ func checkRegular(path string, max int64) error {
 
 // moveFile renames the item file from to to, both below the store folder.
 func (c *Core) moveFile(from, to string) error {
-	for _, path := range []string{from, to} {
-		if err := c.checkFile(c.root, path); err != nil {
-			return err
-		}
+	if err := c.checkFile(c.root, from); err != nil {
+		return err
+	}
+	if err := c.checkLinks(c.root, to); err != nil {
+		return err
 	}
 	return os.Rename(from, to)
 }

@@ -175,7 +175,7 @@ func (m *Manager) fetchBaseRef() {
 	ctx, cancel := context.WithTimeout(context.Background(), m.fetchTimeout)
 	defer cancel()
 
-	cmd := gitutil.CommandContext(ctx, m.repoRoot, "fetch", remote, ref)
+	cmd := gitutil.CommandContext(ctx, m.repoRoot, "fetch", "--", remote, ref)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			log.Printf("[worktree] warning: git fetch %s %s timed out after %s", remote, ref, m.fetchTimeout)

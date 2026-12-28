@@ -34,6 +34,9 @@ func InFolder(cmd *exec.Cmd, dir string) *exec.Cmd {
 	return cmd
 }
 
+// CheckFolder is the reason why lif runs no git in dir, or nil.
+func CheckFolder(dir string) error { return InFolder(&exec.Cmd{}, dir).Err }
+
 // bareLooking is the folder that git would try as a bare repository on its way
 // up from dir, "" when it comes to a .git first. No pull brings a .git.
 func bareLooking(dir string) string {

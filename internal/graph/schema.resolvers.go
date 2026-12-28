@@ -739,6 +739,9 @@ func (r *queryResolver) BranchStatus(ctx context.Context, path *string) (*model.
 		dir = *path
 	}
 
+	if err := gitutil.CheckFolder(dir); err != nil {
+		return nil, err
+	}
 	var baseRef string
 	if r.WorktreeMgr != nil {
 		baseRef = r.WorktreeMgr.BaseRef()

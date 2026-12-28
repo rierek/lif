@@ -343,6 +343,9 @@ func FileDiff(dir, filePath string, staged bool) (string, error) {
 // If staged is true, the file is unstaged first. Untracked files are removed;
 // tracked files are restored to their committed state.
 func DiscardFileChange(dir, filePath string, staged bool) error {
+	if err := CheckFolder(dir); err != nil {
+		return err
+	}
 	if staged {
 		// Unstage the file first
 		cmd := Command(dir, "reset", "HEAD", "--", filePath)

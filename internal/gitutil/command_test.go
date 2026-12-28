@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -71,6 +72,9 @@ func TestNoGitInAFolderThatLooksLikeABareRepository(t *testing.T) {
 	for _, d := range []string{dir, below} {
 		if err := Command(d, "--version").Run(); err == nil {
 			t.Errorf("git ran in %s", d)
+		}
+		if err := DiscardFileChange(d, "a", true); err == nil || !strings.Contains(err.Error(), "looks like a bare Git repository") {
+			t.Errorf("DiscardFileChange = %v, want the reason", err)
 		}
 	}
 	// The top of a repository is what git finds first.

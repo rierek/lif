@@ -8,15 +8,12 @@ import (
 	"path/filepath"
 )
 
-// NoLinkOut refuses path, below the folder root, when root is a link or a link
-// on the way from root to path leads out of root. So does a link with an
-// absolute target. A path with nothing there yet is fine.
+// NoLinkOut refuses path, below the folder root, when a link on the way from
+// root to path leads out of root. So does a link with an absolute target. The
+// root itself may be a link. A path with nothing there yet is fine.
 //
 // The check comes before the use: who changes the folder in between gets past it.
 func NoLinkOut(root, path string) error {
-	if info, err := os.Lstat(root); err == nil && info.Mode()&fs.ModeSymlink != 0 {
-		return fmt.Errorf("%q is a link", filepath.Base(root))
-	}
 	rel, err := filepath.Rel(root, path)
 	if err != nil {
 		return err

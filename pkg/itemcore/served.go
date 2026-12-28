@@ -26,7 +26,16 @@ func (c *Core) checkServed(root, path string) error {
 	if !c.served {
 		return nil
 	}
-	if err := safepath.NoLinkOut(root, path); err != nil {
+	// The owner may have made the store folder a link. That of a worktree comes
+	// from a branch.
+	var err error
+	if root != c.root {
+		err = safepath.NoLinkOut(filepath.Dir(root), root)
+	}
+	if err == nil {
+		err = safepath.NoLinkOut(root, path)
+	}
+	if err != nil {
 		return fmt.Errorf("%w %q: %w", errNotServed, filepath.Base(path), err)
 	}
 	info, err := os.Stat(path)

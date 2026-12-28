@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/item"
 )
 
 func writeServedFile(t *testing.T, path, content string) {
@@ -170,5 +171,29 @@ func TestServerFollowsNoLinkedStoreOfAWorktree(t *testing.T) {
 	}
 	if err := c.saveToWorktree(b, wt); err == nil {
 		t.Error("the server wrote into the folder outside")
+	}
+}
+
+// The owner can keep the store elsewhere, behind a link that he made.
+func TestServerWorksInALinkedStoreFolder(t *testing.T) {
+	top := t.TempDir()
+	stores, project := filepath.Join(top, "stores"), filepath.Join(top, "project")
+	writeServedFile(t, filepath.Join(stores, "p", ".lif", "x-a--a.md"), "---\ntitle: T\nstatus: todo\n---\n")
+	if err := os.Mkdir(project, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link(t, filepath.Join(stores, "p", ".lif"), filepath.Join(project, ".lif"))
+	c, _ := loadServed(t, filepath.Join(project, ".lif"))
+	b := &item.Item{ID: "x-b", Title: "New", Status: "todo"}
+	if err := c.Create(b); err != nil {
+		t.Errorf("no new item in a linked store folder: %v", err)
+	}
+
+	link(t, stores, filepath.Join(top, "below"))
+	c, _ = loadServed(t, filepath.Join(top, "below", "p", ".lif"))
+	if b, err := c.Get("x-a"); err != nil {
+		t.Errorf("no item in a store below a link: %v", err)
+	} else if err := c.Update(b, nil); err != nil {
+		t.Errorf("no write in a store below a link: %v", err)
 	}
 }

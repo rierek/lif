@@ -53,7 +53,7 @@ func TestStoreRoundTrip(t *testing.T) {
 	if err := s.appendMessage(itemID, Message{Role: RoleAssistant, Content: "Hi there!"}); err != nil {
 		t.Fatalf("append assistant: %v", err)
 	}
-	if err := s.saveSessionID(itemID, "session-123"); err != nil {
+	if err := s.saveSessionID(itemID, "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatalf("save session id: %v", err)
 	}
 
@@ -71,8 +71,8 @@ func TestStoreRoundTrip(t *testing.T) {
 	if msgs[1].Role != RoleAssistant || msgs[1].Content != "Hi there!" {
 		t.Errorf("msg[1] = %+v, want assistant/Hi there!", msgs[1])
 	}
-	if sessionID != "session-123" {
-		t.Errorf("sessionID = %q, want %q", sessionID, "session-123")
+	if sessionID != "11111111-1111-4111-8111-111111111111" {
+		t.Errorf("sessionID = %q, want %q", sessionID, "11111111-1111-4111-8111-111111111111")
 	}
 }
 
@@ -86,12 +86,12 @@ func TestStoreSessionIDUpdates(t *testing.T) {
 	itemID := "bean-xyz"
 
 	// Save two different session IDs — last one wins on load
-	s.saveSessionID(itemID, "old-session")
-	s.saveSessionID(itemID, "new-session")
+	s.saveSessionID(itemID, "33333333-3333-4333-8333-333333333333")
+	s.saveSessionID(itemID, "22222222-2222-4222-8222-222222222222")
 
 	_, sessionID, _ := s.load(itemID)
-	if sessionID != "new-session" {
-		t.Errorf("sessionID = %q, want %q", sessionID, "new-session")
+	if sessionID != "22222222-2222-4222-8222-222222222222" {
+		t.Errorf("sessionID = %q, want %q", sessionID, "22222222-2222-4222-8222-222222222222")
 	}
 }
 
@@ -400,7 +400,7 @@ func TestManagerPersistence(t *testing.T) {
 	// Persist a message through the store
 	m.store.appendMessage("bean-1", Message{Role: RoleUser, Content: "test"})
 	m.store.appendMessage("bean-1", Message{Role: RoleAssistant, Content: "response"})
-	m.store.saveSessionID("bean-1", "sess-abc")
+	m.store.saveSessionID("bean-1", "44444444-4444-4444-8444-444444444444")
 
 	// Create a new manager (simulating restart) — should load from disk
 	m2 := NewManager(dir, nil)
@@ -411,8 +411,8 @@ func TestManagerPersistence(t *testing.T) {
 	if len(s.Messages) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(s.Messages))
 	}
-	if s.SessionID != "sess-abc" {
-		t.Errorf("sessionID = %q, want %q", s.SessionID, "sess-abc")
+	if s.SessionID != "44444444-4444-4444-8444-444444444444" {
+		t.Errorf("sessionID = %q, want %q", s.SessionID, "44444444-4444-4444-8444-444444444444")
 	}
 }
 
@@ -458,5 +458,23 @@ func TestStoreFollowsNoLinkOut(t *testing.T) {
 	}
 	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
 		t.Errorf("%d files outside, want 1", len(entries))
+	}
+}
+
+func TestStoreFollowsNoLinkedConversationsFolder(t *testing.T) {
+	top := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "x-a.jsonl"), []byte(`{"type":"message","role":"user","content":"private"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(top, ".conversations")); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	s, err := newStore(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if messages, _, err := s.load("x-a"); err == nil || len(messages) != 0 {
+		t.Errorf("load = %v, %v, want an error", messages, err)
 	}
 }

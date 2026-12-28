@@ -188,7 +188,7 @@ func (s *store) path(itemID string) (string, error) {
 // noLinkOut refuses a path of the store that a link leads out of it: the folder
 // is in the repository, so a pull can bring one.
 func (s *store) noLinkOut(path string) error {
-	return safepath.NoLinkOut(s.dir, path)
+	return safepath.NoLinkOut(filepath.Dir(s.dir), path)
 }
 
 // attachmentDir returns the directory for an item's image attachments, creating it if needed.

@@ -392,14 +392,9 @@ type ProjectConfig struct {
 type ServerConfig struct {
 	// Port is the port to listen on (default: 8080)
 	Port int `yaml:"port,omitempty"`
-	// CORSOrigins is the list of allowed origins for CORS and WebSocket.
-	// Supports exact origins and port wildcards (e.g. "http://localhost:*").
-	// Use "*" to send the CORS header for every origin so any page can read
-	// the answers; it allows nothing else: changes and the terminal need a
-	// listed origin, and the host check stays on.
-	// Default: none; the server's own origin (its listen address) is always allowed.
-	// A port wildcard such as "http://localhost:*" lets a page on any local
-	// port change items (running project hooks) and use the terminal.
+	// CORSOrigins has no effect. Everybody who can push to the repository writes
+	// this file, so lif-serve takes origins only from --cors-origin, and says at
+	// the start that it ignores the key. It is here so that a write keeps it.
 	CORSOrigins []string `yaml:"cors_origins,omitempty"`
 }
 
@@ -1287,7 +1282,7 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	}
 	if len(c.Server.CORSOrigins) > 0 {
 		key := strNode("cors_origins")
-		key.HeadComment = "Allowed origins for CORS and WebSocket (default: see `lif-serve --help`)"
+		key.HeadComment = "No effect: pass origins with `lif-serve --cors-origin`"
 		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
 		for _, origin := range c.Server.CORSOrigins {
 			seq.Content = append(seq.Content, strNode(origin))
@@ -2100,8 +2095,8 @@ func (c *Config) GetServerPort() int {
 	return c.Server.Port
 }
 
-// GetCORSOrigins returns the configured CORS origins; none if not set. The
-// server's own origin needs no entry (see lif-serve).
+// GetCORSOrigins returns the CORS origins of the config, which lif-serve ignores;
+// none if not set.
 func (c *Config) GetCORSOrigins() []string {
 	if c != nil {
 		return c.Server.CORSOrigins

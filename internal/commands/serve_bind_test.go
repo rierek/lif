@@ -735,6 +735,22 @@ func TestServeDefaultOriginIsItsOwnOnly(t *testing.T) {
 		check(t, p, "http://evil.example", false)
 	})
 
+	// Whoever may push to the repository writes the config.
+	t.Run("origins of the config", func(t *testing.T) {
+		p := startServeProcessWith(t, func(project, _ string) {
+			writeFixtureFile(t, filepath.Join(project, ".lif.yml"), "agent:\n  enabled: true\nserver:\n  cors_origins: [\"http://evil.example\", \"http://localhost:*\", \"*\"]\n")
+		})
+		check(t, p, "http://evil.example", false)
+		check(t, p, "http://localhost:9999", false)
+		check(t, p, fmt.Sprintf("http://127.0.0.1:%d", p.port), true)
+		if _, _, header := p.do(t, "GET", "/playground", "", "http://evil.example", ""); header.Get("Access-Control-Allow-Origin") != "" {
+			t.Errorf("a page of another website may read the answers: %v", header)
+		}
+		if n := strings.Count(p.log, "cors_origins"); n != 1 || !strings.Contains(p.log, "is ignored") || !strings.Contains(p.log, "lif-serve --cors-origin") {
+			t.Errorf("the log names the key %d times, want once with the flag:\n%s", n, p.log)
+		}
+	})
+
 	t.Run("explicit origin", func(t *testing.T) {
 		p := startServeProcess(t, "--cors-origin", "http://localhost:9999")
 		check(t, p, "http://localhost:9999", true)

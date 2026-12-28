@@ -68,3 +68,107 @@ func TestServerLeavesOutAHugeItemFile(t *testing.T) {
 		t.Errorf("the command line reads it: %v", err)
 	}
 }
+
+func link(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(target, name); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+}
+
+// A pull can bring links, and an item file can be one.
+func TestServerFollowsNoLinkOutOfTheStore(t *testing.T) {
+	const text = "---\ntitle: Private\nstatus: todo\n---\n"
+	top := t.TempDir()
+	root, outside := filepath.Join(top, "project", ".lif"), filepath.Join(top, "outside")
+	secret := filepath.Join(outside, "x-s--s.md")
+	writeServedFile(t, secret, text)
+	writeServedFile(t, filepath.Join(outside, "x-a", "kept"), "kept")
+	for _, name := range []string{"x-a--a.md", "x-b--b.md", "x-in--in.md"} {
+		writeServedFile(t, filepath.Join(root, name), "---\ntitle: T\nstatus: todo\n---\n")
+	}
+	link(t, "../../outside/x-s--s.md", filepath.Join(root, "x-c--c.md"))
+	link(t, secret, filepath.Join(root, "x-d--d.md"))
+	link(t, "x-in--in.md", filepath.Join(root, "x-e--e.md"))
+	link(t, outside, filepath.Join(root, ArchiveDir))
+	link(t, outside, filepath.Join(root, AttachmentsDir))
+
+	c, warnings := loadServed(t, root)
+	for id, want := range map[string]bool{"x-a": true, "x-c": false, "x-d": false, "x-e": true} {
+		if _, err := c.Get(id); (err == nil) != want {
+			t.Errorf("Get(%s) = %v, want found = %v", id, err, want)
+		}
+		if name := id + "--" + id[2:] + ".md"; strings.Contains(warnings.String(), name) == want {
+			t.Errorf("%s: warnings = %q", name, warnings)
+		}
+	}
+	if err := c.Archive("x-a"); err == nil {
+		t.Error("Archive moved an item out of the store")
+	}
+	if err := c.Delete("x-a"); err == nil {
+		t.Error("Delete removed attachments out of the store")
+	}
+
+	// A file can become a link while the server runs.
+	b, err := c.Get("x-b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "x-b--b.md")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	link(t, secret, file)
+	b.Title = "New"
+	if err := c.Update(b, nil); err == nil {
+		t.Error("Update wrote through a link out of the store")
+	}
+	if err := c.saveToDisk(b); err == nil {
+		t.Error("saveToDisk wrote through a link out of the store")
+	}
+	if got, err := os.ReadFile(secret); err != nil || string(got) != text {
+		t.Errorf("the file outside is now %q, %v", got, err)
+	}
+	if entries, err := os.ReadDir(outside); err != nil || len(entries) != 2 {
+		t.Errorf("the folder outside holds %d entries, %v, want 2", len(entries), err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "x-a", "kept")); err != nil {
+		t.Error(err)
+	}
+
+	// The command line is started by the person himself, and goes on as before.
+	cli := New(root, config.Default())
+	if err := cli.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := cli.Get("x-c"); err != nil || got.Title != "Private" {
+		t.Errorf("the command line does not read x-c: %v", err)
+	}
+}
+
+// The store folder of a worktree comes from its branch.
+func TestServerFollowsNoLinkedStoreOfAWorktree(t *testing.T) {
+	top := t.TempDir()
+	root, wt, outside := filepath.Join(top, "project", ".lif"), filepath.Join(top, "wt"), filepath.Join(top, "outside")
+	writeServedFile(t, filepath.Join(root, "x-a--a.md"), "---\ntitle: T\nstatus: todo\n---\n")
+	writeServedFile(t, filepath.Join(outside, "x-s--s.md"), "---\ntitle: Private\nstatus: todo\n---\n")
+	if err := os.Mkdir(wt, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link(t, outside, filepath.Join(wt, ".lif"))
+	c, _ := loadServed(t, root)
+	if err := c.WatchWorktreeItems(wt); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.UnwatchWorktreeItems(wt) })
+	if _, err := c.Get("x-s"); err == nil {
+		t.Error("the server shows an item of the folder outside")
+	}
+	b, err := c.Get("x-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.saveToWorktree(b, wt); err == nil {
+		t.Error("the server wrote into the folder outside")
+	}
+}

@@ -415,3 +415,48 @@ func TestManagerPersistence(t *testing.T) {
 		t.Errorf("sessionID = %q, want %q", s.SessionID, "sess-abc")
 	}
 }
+
+// The folder of the conversations is in the repository, so a pull can bring
+// links there.
+func TestStoreFollowsNoLinkOut(t *testing.T) {
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.jsonl")
+	const line = `{"type":"message","role":"user","content":"private"}` + "\n"
+	if err := os.WriteFile(secret, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(s.dir, "attachments"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range map[string]string{"x-a.jsonl": secret, "attachments/x-a": outside} {
+		if err := os.Symlink(target, filepath.Join(s.dir, name)); err != nil {
+			t.Skipf("no links here: %v", err)
+		}
+	}
+
+	if messages, _, err := s.load("x-a"); err == nil || len(messages) != 0 {
+		t.Errorf("load = %v, %v, want an error", messages, err)
+	}
+	if err := s.saveSessionID("x-a", "s"); err == nil {
+		t.Error("saveSessionID wrote through the link")
+	}
+	if _, err := s.attachmentPath("x-a", "secret.jsonl"); err == nil {
+		t.Error("attachmentPath leads outside")
+	}
+	if _, err := s.saveImage("x-a", "image/png", []byte("x")); err == nil {
+		t.Error("saveImage wrote outside")
+	}
+	if err := s.pruneAttachments("x-a", nil); err == nil {
+		t.Error("pruneAttachments looked outside")
+	}
+	if got, err := os.ReadFile(secret); err != nil || string(got) != line {
+		t.Errorf("the file outside is now %q, %v", got, err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+		t.Errorf("%d files outside, want 1", len(entries))
+	}
+}

@@ -1523,6 +1523,10 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		b.Path = filename
 	}
 
+	if err := c.checkServed(c.root, path); err != nil {
+		return err
+	}
+
 	// Ensure parent directory exists
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -1555,6 +1559,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	}
 
 	path := worktreeFile(itemsDir, b.ID, b.Slug)
+	if err := c.checkServed(itemsDir, path); err != nil {
+		return err
+	}
 
 	content, err := b.Render()
 	if err != nil {
@@ -1582,6 +1589,11 @@ func (c *Core) Delete(id string) error {
 
 	// Remove from disk
 	path := filepath.Join(c.root, c.mainPathLocked(c.items[targetID]))
+	for _, p := range []string{path, filepath.Join(c.root, AttachmentsDir)} {
+		if err := c.checkServed(c.root, p); err != nil {
+			return err
+		}
+	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}
@@ -1641,7 +1653,7 @@ func (c *Core) Archive(id string) error {
 	newRelPath := ArchiveDir + "/" + filepath.Base(mainPath)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		c.mu.Unlock()
 		return fmt.Errorf("moving item to archive: %w", err)
 	}
@@ -1686,7 +1698,7 @@ func (c *Core) Unarchive(id string) error {
 	newRelPath := filepath.Base(targetItem.Path)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		return fmt.Errorf("moving item from archive: %w", err)
 	}
 
@@ -1750,7 +1762,7 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 	newRelPath := filepath.Base(b.Path)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		return nil, fmt.Errorf("moving item from archive: %w", err)
 	}
 

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // maxServedFile bounds an item file for a server, which keeps every item in
@@ -24,9 +26,22 @@ func (c *Core) checkServed(root, path string) error {
 	if !c.served {
 		return nil
 	}
+	if err := safepath.NoLinkOut(root, path); err != nil {
+		return fmt.Errorf("%w %q: %w", errNotServed, filepath.Base(path), err)
+	}
 	info, err := os.Stat(path)
 	if err == nil && !info.IsDir() && info.Size() > maxServedFile {
 		return fmt.Errorf("%w %q: it is larger than 10 MiB", errNotServed, filepath.Base(path))
 	}
 	return nil
+}
+
+// moveFile renames the item file from to to, both below the store folder.
+func (c *Core) moveFile(from, to string) error {
+	for _, path := range []string{from, to} {
+		if err := c.checkServed(c.root, path); err != nil {
+			return err
+		}
+	}
+	return os.Rename(from, to)
 }

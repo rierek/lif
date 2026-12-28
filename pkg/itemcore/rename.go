@@ -121,7 +121,7 @@ func (c *Core) applyRenameSlug(plan *RenamePlan) error {
 	if oldAbs == newAbs {
 		return nil
 	}
-	if err := fsretry.Do(func() error { return os.Rename(oldAbs, newAbs) }); err != nil {
+	if err := fsretry.Do(func() error { return c.moveFile(oldAbs, newAbs) }); err != nil {
 		return fmt.Errorf("renaming slug file: %w", err)
 	}
 	// A slug rename touches no link field, so the incoming index stays valid.

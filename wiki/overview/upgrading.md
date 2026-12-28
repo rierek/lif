@@ -35,6 +35,7 @@ Everybody who can push to a repository writes its config file. With `server.cors
 | --- | --- | --- |
 | an item file could have TOML or JSON front matter | only YAML is read; another format is an error that names the file | Put YAML between two lines of three hyphens. |
 | `lif-serve` followed an item file that is a link | it leaves out links that lead out of the store folder and links with an absolute path | Copy the file into the store, or use a relative link within it. |
+| `prefix` in `.lif.yml` could contain `/` or `\` | every command stops with an error that names the file and the key | Take the character out of `prefix`. |
 | `lif-serve` read item files of any size | it leaves out files larger than 10 MiB | Move long text into an attachment. |
 
 ### CLI, tasks and filters (0.23)

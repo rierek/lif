@@ -63,7 +63,7 @@ server:
 | `project` | `name` | empty (`lif init` writes the directory name) |
 | `lif` | `path` | empty = `.lif` |
 | | `anchor` | empty; only `repo-root` |
-| | `prefix` | empty (`lif init` writes `<directory>-`) |
+| | `prefix` | empty (`lif init` writes `<directory>-`). It must not contain `/` or `\`: since 0.23.1 every command stops with an error that names the file |
 | | `extra_prefixes` | unset (list of strings) |
 | | `id_length` | 4 |
 | | `default_status` | `todo` |

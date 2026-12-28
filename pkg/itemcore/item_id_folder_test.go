@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/item"
 )
 
 // The ID of an item is what its file name says, and a pull can bring any name.
@@ -71,5 +72,38 @@ func TestRenameRefusesAnIDThatIsAPath(t *testing.T) {
 	}
 	if plan := c.PlanRebrandWithRefusals("../../x-"); len(plan.Changes) != 0 || len(plan.Refusals) == 0 {
 		t.Errorf("a plan for a prefix that is a path: %+v", plan)
+	}
+}
+
+func TestCreateAndRenameStayInTheStore(t *testing.T) {
+	top := t.TempDir()
+	root := filepath.Join(top, "project", ".lif")
+	writeServedFile(t, filepath.Join(root, "x-a--a.md"), "---\ntitle: T\nstatus: todo\n---\n")
+	c := New(root, config.DefaultWithPrefix("../../x-"))
+	if err := c.Load(); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Create(&item.Item{Title: "T", Status: "todo"}); err == nil {
+		t.Error("an item with a prefix that is a path")
+	}
+	for _, id := range []string{"..", "../y", `x\y`} {
+		if err := c.Create(&item.Item{ID: id, Title: "T", Status: "todo"}); err == nil {
+			t.Errorf("an item %q", id)
+		}
+	}
+	for _, slug := range []string{"../../y", `..\y`} {
+		if _, err := c.PlanRenameSlug("x-a", &slug, false); err == nil {
+			t.Errorf("a plan for the slug %q", slug)
+		}
+	}
+	var files []string
+	_ = filepath.WalkDir(top, func(path string, d os.DirEntry, _ error) error {
+		if !d.IsDir() {
+			files = append(files, d.Name())
+		}
+		return nil
+	})
+	if len(files) != 1 || len(c.All()) != 1 {
+		t.Errorf("files %v and %d items, want x-a--a.md only", files, len(c.All()))
 	}
 }

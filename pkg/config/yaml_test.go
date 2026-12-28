@@ -31,3 +31,23 @@ func TestLoadRefusesWhatTakesTheDecoderForever(t *testing.T) {
 		}
 	}
 }
+
+// A pulled config can name any prefix, and the prefix is part of a file name.
+func TestLoadRefusesAPrefixThatIsAPath(t *testing.T) {
+	for prefix, ok := range map[string]bool{
+		"../../x-": false, "a/b-": false, `..\x-`: false, "/": false,
+		"": true, "x-": true, "my.app-": true, "1 x_": true, "x--": true,
+	} {
+		path := filepath.Join(t.TempDir(), ConfigFileName)
+		if err := os.WriteFile(path, []byte("lif:\n  prefix: '"+prefix+"'\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		_, err := Load(path)
+		if ok && err != nil {
+			t.Errorf("%q: %v", prefix, err)
+		}
+		if !ok && (err == nil || !strings.Contains(err.Error(), path+": lif.prefix: ") || !strings.Contains(err.Error(), fmt.Sprintf("%q", prefix))) {
+			t.Errorf("%q: %v, want an error that names the file, the key and the value", prefix, err)
+		}
+	}
+}

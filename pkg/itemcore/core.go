@@ -46,8 +46,7 @@ const AttachmentsDir = "attachments"
 // folder. It is "" for an ID that names no folder of its own: a file named
 // ..--x.md holds the item "..", and attachments/.. is the store itself.
 func attachmentsOf(id string) string {
-	// Windows drops dots and spaces at the end of a name.
-	if strings.Trim(id, ". ") == "" || strings.ContainsAny(id, `/\`) {
+	if item.ValidateID(id) != nil {
 		return ""
 	}
 	return filepath.Join(AttachmentsDir, id)
@@ -1106,6 +1105,9 @@ func (c *Core) Create(b *item.Item, opts ...UpdateOption) error {
 			return err
 		}
 		b.ID = id
+	}
+	if err := item.ValidateID(b.ID); err != nil {
+		return &ValidationError{Err: err}
 	}
 
 	// Set timestamps

@@ -79,6 +79,9 @@ func (c *Core) PlanRenameSlug(id string, newSlug *string, reslug bool) (*RenameP
 		slug = item.Slugify(b.Title)
 	case newSlug != nil:
 		slug = *newSlug
+		if strings.ContainsAny(slug, `/\`) {
+			return nil, fmt.Errorf("invalid slug %q: must not contain / or \\", slug)
+		}
 	default:
 		return nil, fmt.Errorf("no slug source given")
 	}
@@ -161,8 +164,6 @@ func rewriteRefs(b *item.Item, m map[string]string) int {
 	return changed
 }
 
-const notAnID = "%q is no item ID: it must not hold a path separator or consist of dots"
-
 // PlanRenameID computes a dry-run plan to rename a single item's ID,
 // cascading the change into every referencing item's Parent/Blocking/
 // BlockedBy fields. Refuses (no mutation) if newID collides with an existing
@@ -173,8 +174,8 @@ func (c *Core) PlanRenameID(oldID, newID string) (*RenamePlan, error) {
 	if oldID == newID {
 		return nil, fmt.Errorf("new ID equals old ID")
 	}
-	if attachmentsOf(newID) == "" {
-		return nil, fmt.Errorf(notAnID, newID)
+	if err := item.ValidateID(newID); err != nil {
+		return nil, err
 	}
 	b, ok := c.items[oldID]
 	if !ok {
@@ -419,6 +420,11 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		return plan
 	}
 
+	if err := item.ValidateIDStart(newPrefix); err != nil {
+		plan.Refusals = append(plan.Refusals, err.Error())
+		return plan
+	}
+
 	ids := make([]string, 0, len(c.items))
 	for id := range c.items {
 		ids = append(ids, id)
@@ -439,8 +445,8 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		if nid == id {
 			continue
 		}
-		if attachmentsOf(nid) == "" {
-			plan.Refusals = append(plan.Refusals, fmt.Sprintf(notAnID, nid))
+		if err := item.ValidateID(nid); err != nil {
+			plan.Refusals = append(plan.Refusals, err.Error())
 			continue
 		}
 		if _, clash := c.items[nid]; clash {

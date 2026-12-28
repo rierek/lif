@@ -813,7 +813,7 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 
-	if err := cfg.validateExtraPrefixes(); err != nil {
+	if err := cfg.validatePrefixes(); err != nil {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 
@@ -836,11 +836,14 @@ func Load(configPath string) (*Config, error) {
 	return &cfg, nil
 }
 
-// validateExtraPrefixes rejects an extra prefix that is malformed, repeats
-// the primary prefix or appears twice. One prefix extending another
+// validatePrefixes rejects a primary prefix that leads to another folder, and an
+// extra prefix that is malformed, repeats the primary prefix or appears twice. One prefix extending another
 // ("lif-" and "lif-kit-") is fine: an ID belongs to the longest match.
-func (c *Config) validateExtraPrefixes() error {
+func (c *Config) validatePrefixes() error {
 	k := c.SectionKey()
+	if err := item.ValidateIDStart(c.Items.Prefix); err != nil {
+		return fmt.Errorf("%s.prefix: %w", k, err)
+	}
 	seen := make(map[string]bool, len(c.Items.ExtraPrefixes))
 	for _, p := range c.Items.ExtraPrefixes {
 		if err := item.ValidatePrefix(p); err != nil {

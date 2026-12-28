@@ -10,6 +10,8 @@ import (
 	"io"
 	"os"
 	"time"
+
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // ErrTimeout is returned by Acquire when another process holds the lock for
@@ -22,6 +24,9 @@ var ErrReplaced = errors.New("the locked file was replaced")
 
 // pollInterval is the pause between two attempts on a held lock.
 const pollInterval = 10 * time.Millisecond
+
+// maxBytes is the most that ReadFile reads.
+const maxBytes = 100 << 20
 
 // Lock is a held file lock.
 type Lock struct {
@@ -77,7 +82,7 @@ func (l *Lock) ReadFile(path string) ([]byte, error) {
 	if _, err := l.f.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	data, err := io.ReadAll(l.f)
+	data, err := io.ReadAll(safepath.LimitReader(l.f, maxBytes))
 	if err != nil {
 		return nil, err
 	}

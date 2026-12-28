@@ -568,12 +568,15 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 
 			if len(shas) > 0 {
 				var exist map[string]bool
-				ok := false
+				ok, reason := false, "not a git repository"
 				if cwd, err := os.Getwd(); err == nil {
 					exist, ok = gitutil.CommitsExist(cwd, shas)
+					if err := gitutil.CheckFolder(cwd); err != nil {
+						reason = err.Error()
+					}
 				}
 				if !ok {
-					policyWarnings = append(policyWarnings, "commit verification skipped (not a git repository)")
+					policyWarnings = append(policyWarnings, "commit verification skipped ("+reason+")")
 				} else {
 					for _, ref := range refs {
 						if !exist[ref.sha] {

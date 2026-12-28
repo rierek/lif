@@ -21,6 +21,7 @@ import (
 	"github.com/rierek/lif/internal/search"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // worktreeItemsDir returns where this store lives inside the worktree at
@@ -41,6 +42,16 @@ const ArchiveDir = "archive"
 // .md it meets under any visible subdirectory, so a guard draft parked here
 // would otherwise be parsed into an item of its own (D24/R-31).
 const AttachmentsDir = "attachments"
+
+// attachmentsOf is the attachments folder of the item id, below the store
+// folder. It is "" for an ID that names no folder of its own: a file named
+// ..--x.md holds the item "..", and attachments/.. is the store itself.
+func attachmentsOf(id string) string {
+	if item.ValidateID(id) != nil {
+		return ""
+	}
+	return filepath.Join(AttachmentsDir, id)
+}
 
 var ErrNotFound = errors.New("item not found")
 
@@ -146,6 +157,7 @@ func Invalid(format string, args ...any) error {
 type Core struct {
 	root   string         // absolute path to .beans directory
 	config *config.Config // project configuration
+	served bool           // see SetServed
 
 	// In-memory state
 	mu            sync.RWMutex
@@ -484,6 +496,10 @@ func (c *Core) walkStoreLocked() error {
 			beforeLoadItemHook(path)
 		}
 		b, loadErr := c.loadItem(path)
+		if errors.Is(loadErr, errNotServed) {
+			c.logWarn("%v", loadErr)
+			return nil
+		}
 		if loadErr != nil {
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
@@ -533,6 +549,9 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 
 // loadItem reads and parses a single item file.
 func (c *Core) loadItem(path string) (*item.Item, error) {
+	if err := c.checkFile(c.root, path); err != nil {
+		return nil, err
+	}
 	var f *os.File
 	err := fsretry.Do(func() (err error) {
 		f, err = os.Open(path)
@@ -543,7 +562,7 @@ func (c *Core) loadItem(path string) (*item.Item, error) {
 	}
 	defer f.Close()
 
-	b, err := item.Parse(f)
+	b, err := item.Parse(safepath.LimitReader(f, c.maxBytes()))
 	if err != nil {
 		return nil, err
 	}
@@ -965,7 +984,7 @@ func (c *Core) statusOnDisk(relPath, worktreePath string) (status string, ok boo
 	} else {
 		path = filepath.Join(c.root, relPath)
 	}
-	data, err := os.ReadFile(path)
+	data, err := safepath.ReadRegular(path, MaxFile)
 	if err != nil {
 		return "", false
 	}
@@ -1088,6 +1107,9 @@ func (c *Core) Create(b *item.Item, opts ...UpdateOption) error {
 		}
 		b.ID = id
 	}
+	if err := item.ValidateID(b.ID); err != nil {
+		return &ValidationError{Err: err}
+	}
 
 	// Set timestamps
 	now := time.Now().UTC().Truncate(time.Second)
@@ -1208,6 +1230,11 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	case storedItem.Path != "" && !c.dirty[b.ID]:
 		file = filepath.Join(c.root, storedItem.Path)
 	}
+	if file != "" {
+		if err := c.checkFile(c.storeFolderLocked(b.ID), file); err != nil {
+			return err
+		}
+	}
 
 	// The in-process lock does not stop another lif process from writing
 	// between the etag check and the write below, so a write to the main store
@@ -1268,7 +1295,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 				return fmt.Errorf("reading item %s: %w", b.ID, err)
 			}
 			content, haveContent = data, true
-		} else if data, err := os.ReadFile(file); err == nil {
+		} else if data, err := safepath.ReadRegular(file, MaxFile); err == nil {
 			content, haveContent = data, true
 		}
 	}
@@ -1363,11 +1390,8 @@ func (c *Core) refreshLocked(stored *item.Item) {
 	if path == "" {
 		return
 	}
-	wt, root := c.worktreeLinks[stored.ID], c.root
-	if wt != "" {
-		root = c.worktreeItemsDir(wt)
-	}
-	b, err := c.loadItemFrom(path, root)
+	wt := c.worktreeLinks[stored.ID]
+	b, err := c.loadItemFrom(path, c.storeFolderLocked(stored.ID))
 	if err != nil || b.ID != stored.ID || b.ETag() == stored.ETag() && b.Path == stored.Path {
 		return
 	}
@@ -1397,6 +1421,14 @@ func (c *Core) backingFileLocked(stored *item.Item) string {
 	return filepath.Join(c.root, stored.Path)
 }
 
+// storeFolderLocked is the store folder that holds the file of backingFileLocked.
+func (c *Core) storeFolderLocked(id string) string {
+	if wt := c.worktreeLinks[id]; wt != "" {
+		return c.worktreeItemsDir(wt)
+	}
+	return c.root
+}
+
 // mainPathLocked is the path of the item's file in the main store. The Path of a
 // linked item is that of its worktree file, which can have another name.
 func (c *Core) mainPathLocked(stored *item.Item) string {
@@ -1419,7 +1451,7 @@ func worktreeFile(dir, id, slug string) string {
 func etagOfFile(path string) (string, error) {
 	var content []byte
 	err := fsretry.Do(func() (err error) {
-		content, err = os.ReadFile(path)
+		content, err = safepath.ReadRegular(path, MaxFile)
 		return err
 	})
 	if err != nil {
@@ -1443,6 +1475,9 @@ func (c *Core) WrittenElsewhere(b *item.Item) bool {
 	path := c.backingFileLocked(stored)
 	if path == "" {
 		return false
+	}
+	if c.checkFile(c.storeFolderLocked(b.ID), path) != nil {
+		return true
 	}
 	current, err := etagOfFile(path)
 	return err != nil || current != b.ETag() && current != c.written[b.ID]
@@ -1474,6 +1509,9 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {
+		if err := c.checkFile(c.storeFolderLocked(prev.ID), path); err != nil {
+			return err
+		}
 		var err error
 		// "" for a file that is gone
 		if current, err = etagOfFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -1497,6 +1535,10 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		filename := item.BuildFilename(b.ID, b.Slug)
 		path = filepath.Join(c.root, filename)
 		b.Path = filename
+	}
+
+	if err := c.checkFile(c.root, path); err != nil {
+		return err
 	}
 
 	// Ensure parent directory exists
@@ -1531,6 +1573,9 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	}
 
 	path := worktreeFile(itemsDir, b.ID, b.Slug)
+	if err := c.checkFile(itemsDir, path); err != nil {
+		return err
+	}
 
 	content, err := b.Render()
 	if err != nil {
@@ -1546,6 +1591,32 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
+// CheckDelete refuses what Delete refuses, for a caller that changes other items
+// first.
+func (c *Core) CheckDelete(id string) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	targetID, err := c.resolveIDLocked(id)
+	if err != nil {
+		return err
+	}
+	return c.checkDeleteLocked(targetID)
+}
+
+func (c *Core) checkDeleteLocked(id string) error {
+	path := filepath.Join(c.root, c.mainPathLocked(c.items[id]))
+	if err := c.checkFile(c.root, path); err != nil {
+		return err
+	}
+	// A pull can bring the link, and any folder behind it can have the name of
+	// an item.
+	if info, err := os.Lstat(filepath.Join(c.root, AttachmentsDir)); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return Invalid("item %s is not deleted: %s in the store folder is a link, and its attachments would be removed behind it. Replace the link by a folder", id, AttachmentsDir)
+	}
+	return nil
+}
+
 // Delete removes an item by ID. A short ID resolves under any allowed prefix
 // (lif.prefix or lif.extra_prefixes).
 func (c *Core) Delete(id string) error {
@@ -1558,6 +1629,9 @@ func (c *Core) Delete(id string) error {
 
 	// Remove from disk
 	path := filepath.Join(c.root, c.mainPathLocked(c.items[targetID]))
+	if err := c.checkDeleteLocked(targetID); err != nil {
+		return err
+	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}
@@ -1566,8 +1640,10 @@ func (c *Core) Delete(id string) error {
 	// every deletion a `lif check` orphan finding, and under the current
 	// sink that directory carries the container's design documents rather
 	// than a review JSON. Git holds the history for whoever needs it.
-	if err := os.RemoveAll(filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
-		return err
+	if dir := attachmentsOf(targetID); dir != "" {
+		if err := os.RemoveAll(filepath.Join(c.root, dir)); err != nil {
+			return err
+		}
 	}
 
 	// Remove from in-memory map
@@ -1617,7 +1693,7 @@ func (c *Core) Archive(id string) error {
 	newRelPath := ArchiveDir + "/" + filepath.Base(mainPath)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		c.mu.Unlock()
 		return fmt.Errorf("moving item to archive: %w", err)
 	}
@@ -1662,7 +1738,7 @@ func (c *Core) Unarchive(id string) error {
 	newRelPath := filepath.Base(targetItem.Path)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		return fmt.Errorf("moving item from archive: %w", err)
 	}
 
@@ -1726,7 +1802,7 @@ func (c *Core) LoadAndUnarchive(id string) (*item.Item, error) {
 	newRelPath := filepath.Base(b.Path)
 	newPath := filepath.Join(c.root, newRelPath)
 
-	if err := os.Rename(oldPath, newPath); err != nil {
+	if err := c.moveFile(oldPath, newPath); err != nil {
 		return nil, fmt.Errorf("moving item from archive: %w", err)
 	}
 

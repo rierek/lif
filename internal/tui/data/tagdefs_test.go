@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -192,5 +193,16 @@ func TestTagDefsLegacyFileIsUsedInPlace(t *testing.T) {
 	got, err = c.LoadTagDefs()
 	if err != nil || !reflect.DeepEqual(got, []string{"alpha", "beta"}) {
 		t.Fatalf("after save LoadTagDefs() = (%v, %v), want [alpha beta]", got, err)
+	}
+}
+
+// The decoder would use up the memory on it.
+func TestLoadTagDefsWithRepeatedKeysReturnsEmpty(t *testing.T) {
+	s := &Store{RepoDir: t.TempDir()}
+	if err := os.WriteFile(tagDefsPath(s.RepoDir), []byte("{"+strings.Repeat("a,", 100_000)+"}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if tags, err := s.LoadTagDefs(); err != nil || len(tags) != 0 {
+		t.Errorf("LoadTagDefs() = %d tags, %v, want none", len(tags), err)
 	}
 }

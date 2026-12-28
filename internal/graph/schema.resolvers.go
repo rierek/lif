@@ -739,6 +739,9 @@ func (r *queryResolver) BranchStatus(ctx context.Context, path *string) (*model.
 		dir = *path
 	}
 
+	if err := gitutil.CheckFolder(dir); err != nil {
+		return nil, err
+	}
 	var baseRef string
 	if r.WorktreeMgr != nil {
 		baseRef = r.WorktreeMgr.BaseRef()
@@ -949,9 +952,7 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 		maxResults = *limit
 	}
 
-	cmd := exec.CommandContext(ctx, "git", "ls-files")
-	cmd.Dir = dir
-	output, err := cmd.Output()
+	output, err := gitutil.CommandContext(ctx, dir, "ls-files").Output()
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files: %w", err)
 	}

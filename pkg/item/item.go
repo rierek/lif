@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -16,6 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/adrg/frontmatter"
+	yamlv2 "gopkg.in/yaml.v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -335,6 +337,32 @@ func normalizeMap(path string, m map[string]any) (any, error) {
 // whole file as body.
 var utf8BOM = []byte("\xEF\xBB\xBF")
 
+// maxFrontMatter bounds the front matter of an item file: the decoder takes a
+// few hundred times its size in memory.
+const maxFrontMatter = 1 << 20
+
+// parseFrontMatter decodes the YAML front matter of data into v and returns the
+// rest. The library knows TOML and JSON too, when it is not told which formats
+// to accept. Its TOML reader calls itself for each open bracket, and a stack
+// that is used up ends the process, so a pulled file with them ended a server.
+func parseFrontMatter(data []byte, v any) (body []byte, err error) {
+	other := func([]byte, any) error {
+		return errors.New("it is not YAML: put it between two lines of three hyphens")
+	}
+	unmarshal := func(data []byte, v any) error {
+		if len(data) > maxFrontMatter {
+			return errors.New("it is larger than 1 MiB")
+		}
+		return yamlv2.Unmarshal(data, v)
+	}
+	return frontmatter.Parse(bytes.NewReader(data), v,
+		frontmatter.NewFormat("---", "---", unmarshal), frontmatter.NewFormat("---yaml", "---", unmarshal),
+		// Recognised as before, so that a text that only starts like one stays a text.
+		frontmatter.NewFormat("+++", "+++", other), frontmatter.NewFormat("---toml", "---", other),
+		frontmatter.NewFormat(";;;", ";;;", other), frontmatter.NewFormat("---json", "---", other),
+		&frontmatter.Format{Start: "{", End: "}", Unmarshal: other, UnmarshalDelims: true, RequiresNewLine: true})
+}
+
 // Parse reads an item from a reader (markdown with YAML front matter). A
 // leading UTF-8 byte order mark is ignored; the etag still hashes the bytes
 // as they are on disk, because Core.Update hashes the file the same way.
@@ -346,13 +374,13 @@ func Parse(r io.Reader) (*Item, error) {
 	data := bytes.TrimPrefix(onDisk, utf8BOM)
 
 	var fm frontMatter
-	body, err := frontmatter.Parse(bytes.NewReader(data), &fm)
+	body, err := parseFrontMatter(data, &fm)
 	if err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 
 	raw := map[string]any{}
-	if _, err := frontmatter.Parse(bytes.NewReader(data), &raw); err != nil {
+	if _, err := parseFrontMatter(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 	var extra map[string]any

@@ -63,7 +63,7 @@ server:
 | `project` | `name` | empty (`lif init` writes the directory name) |
 | `lif` | `path` | empty = `.lif` |
 | | `anchor` | empty; only `repo-root` |
-| | `prefix` | empty (`lif init` writes `<directory>-`) |
+| | `prefix` | empty (`lif init` writes `<directory>-`). It must not contain `/` or `\`: since 0.23.1 every command stops with an error that names the file |
 | | `extra_prefixes` | unset (list of strings) |
 | | `id_length` | 4 |
 | | `default_status` | `todo` |
@@ -82,7 +82,7 @@ server:
 | | `default_mode` | `act` (or `plan`). `act` runs autonomously, `plan` is read-only. `yolo` is accepted as an alias for `act`; any other value falls back to `act`. |
 | | `default_effort` | empty = the tool's own default (`low`, `medium`, `high`, `max`) |
 | `server` | `port` | 8080 |
-| | `cors_origins` | none: only the server's own origin. Entries are added to it. `*` adds the CORS header for every origin and allows nothing else (pages can read, not change). A port wildcard such as `http://localhost:*` lets a page on any local port change items (project hooks) and open the terminal |
+| | `cors_origins` | No effect since 0.23.1: a file of the repository must not decide which websites may use the server. `lif-serve` says so at the start. Use [`--cors-origin`](../web-server/#network-and-cors) |
 | `display` | `theme` | `mocha` (`latte`, `frappe`, `macchiato`, `mocha`). Colors the CLI output and the TUI. In the web UI it picks the flavour of the dark scheme (`latte` leaves dark on `mocha`; the light scheme is always `latte`); see [Theme](../web-server/#theme). |
 | | `max_width` | 0 = 110; -1 removes the limit; `--max-width` overrides per command. The width never exceeds the terminal width and never falls below 80. |
 | `tasks` | `<name>` | none; see [Tasks](tasks/) |

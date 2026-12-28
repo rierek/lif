@@ -945,3 +945,11 @@ func TestApplyEditorFinishedVanishedTargetRecoversTempfile(t *testing.T) {
 		t.Fatalf("recovery tempfile content = %q, want the FULL raw edited text %q", content, raw)
 	}
 }
+
+// The front matter comes from the repository, and the decoder would use up the
+// memory on it.
+func TestParseRawBeanRefusesRepeatedKeys(t *testing.T) {
+	if _, _, err := parseRawBean("---\n{" + strings.Repeat("a,", 100_000) + "}\n---\n"); err == nil || len(err.Error()) > 500 {
+		t.Errorf("parseRawBean = %.300v, want a short error", err)
+	}
+}

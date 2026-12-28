@@ -53,7 +53,7 @@ func TestStoreRoundTrip(t *testing.T) {
 	if err := s.appendMessage(itemID, Message{Role: RoleAssistant, Content: "Hi there!"}); err != nil {
 		t.Fatalf("append assistant: %v", err)
 	}
-	if err := s.saveSessionID(itemID, "session-123"); err != nil {
+	if err := s.saveSessionID(itemID, "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatalf("save session id: %v", err)
 	}
 
@@ -71,8 +71,8 @@ func TestStoreRoundTrip(t *testing.T) {
 	if msgs[1].Role != RoleAssistant || msgs[1].Content != "Hi there!" {
 		t.Errorf("msg[1] = %+v, want assistant/Hi there!", msgs[1])
 	}
-	if sessionID != "session-123" {
-		t.Errorf("sessionID = %q, want %q", sessionID, "session-123")
+	if sessionID != "11111111-1111-4111-8111-111111111111" {
+		t.Errorf("sessionID = %q, want %q", sessionID, "11111111-1111-4111-8111-111111111111")
 	}
 }
 
@@ -86,12 +86,12 @@ func TestStoreSessionIDUpdates(t *testing.T) {
 	itemID := "bean-xyz"
 
 	// Save two different session IDs — last one wins on load
-	s.saveSessionID(itemID, "old-session")
-	s.saveSessionID(itemID, "new-session")
+	s.saveSessionID(itemID, "33333333-3333-4333-8333-333333333333")
+	s.saveSessionID(itemID, "22222222-2222-4222-8222-222222222222")
 
 	_, sessionID, _ := s.load(itemID)
-	if sessionID != "new-session" {
-		t.Errorf("sessionID = %q, want %q", sessionID, "new-session")
+	if sessionID != "22222222-2222-4222-8222-222222222222" {
+		t.Errorf("sessionID = %q, want %q", sessionID, "22222222-2222-4222-8222-222222222222")
 	}
 }
 
@@ -400,7 +400,7 @@ func TestManagerPersistence(t *testing.T) {
 	// Persist a message through the store
 	m.store.appendMessage("bean-1", Message{Role: RoleUser, Content: "test"})
 	m.store.appendMessage("bean-1", Message{Role: RoleAssistant, Content: "response"})
-	m.store.saveSessionID("bean-1", "sess-abc")
+	m.store.saveSessionID("bean-1", "44444444-4444-4444-8444-444444444444")
 
 	// Create a new manager (simulating restart) — should load from disk
 	m2 := NewManager(dir, nil)
@@ -411,7 +411,133 @@ func TestManagerPersistence(t *testing.T) {
 	if len(s.Messages) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(s.Messages))
 	}
-	if s.SessionID != "sess-abc" {
-		t.Errorf("sessionID = %q, want %q", s.SessionID, "sess-abc")
+	if s.SessionID != "44444444-4444-4444-8444-444444444444" {
+		t.Errorf("sessionID = %q, want %q", s.SessionID, "44444444-4444-4444-8444-444444444444")
+	}
+}
+
+func TestStoreTakesOnlyAnIDForTheSession(t *testing.T) {
+	const id = "0b0f8a3e-5c1d-4a52-9d0b-6a4f3c2e1d00"
+	for value, want := range map[string]string{id: id, "--version": "", "-c": "", "a title": "", "": ""} {
+		s, err := newStore(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.saveSessionID("x-a", value); err != nil {
+			t.Fatal(err)
+		}
+		if _, got, err := s.load("x-a"); err != nil || got != want {
+			t.Errorf("%q: session %q, %v, want %q", value, got, err, want)
+		}
+	}
+}
+
+// The folder of the conversations is in the repository, so a pull can bring
+// links there.
+func TestStoreFollowsNoLinkOut(t *testing.T) {
+	outside := t.TempDir()
+	secret := filepath.Join(outside, "secret.jsonl")
+	const line = `{"type":"message","role":"user","content":"private"}` + "\n"
+	if err := os.WriteFile(secret, []byte(line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s, err := newStore(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(s.dir, "attachments"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for name, target := range map[string]string{"x-a.jsonl": secret, "attachments/x-a": outside} {
+		if err := os.Symlink(target, filepath.Join(s.dir, name)); err != nil {
+			t.Skipf("no links here: %v", err)
+		}
+	}
+
+	if messages, _, err := s.load("x-a"); err == nil || len(messages) != 0 {
+		t.Errorf("load = %v, %v, want an error", messages, err)
+	}
+	if err := s.saveSessionID("x-a", "s"); err == nil {
+		t.Error("saveSessionID wrote through the link")
+	}
+	if _, err := s.attachmentPath("x-a", "secret.jsonl"); err == nil {
+		t.Error("attachmentPath leads outside")
+	}
+	if _, err := s.saveImage("x-a", "image/png", []byte("x")); err == nil {
+		t.Error("saveImage wrote outside")
+	}
+	if err := s.pruneAttachments("x-a", nil); err == nil {
+		t.Error("pruneAttachments looked outside")
+	}
+	if got, err := os.ReadFile(secret); err != nil || string(got) != line {
+		t.Errorf("the file outside is now %q, %v", got, err)
+	}
+	if entries, _ := os.ReadDir(outside); len(entries) != 1 {
+		t.Errorf("%d files outside, want 1", len(entries))
+	}
+}
+
+func TestStoreFollowsNoLinkedConversationsFolder(t *testing.T) {
+	top := t.TempDir()
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "x-a.jsonl"), []byte(`{"type":"message","role":"user","content":"private"}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(top, ".conversations")); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	s, err := newStore(top)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if messages, _, err := s.load("x-a"); err == nil || len(messages) != 0 {
+		t.Errorf("load = %v, %v, want an error", messages, err)
+	}
+}
+
+// A link can also lead from the chats to the items, which are in the store too.
+func TestStoreFollowsNoLinkToTheItems(t *testing.T) {
+	const text = "---\ntitle: T\n---\n"
+	for name, tt := range map[string]struct {
+		link, target string
+		do           func(s *store) error
+	}{
+		"clear":  {"attachments", "..", func(s *store) error { return s.clear("archive") }},
+		"prune":  {"attachments/x-a", "../..", func(s *store) error { return s.pruneAttachments("x-a", nil) }},
+		"append": {"x-a.jsonl", "../x-a--a.md", func(s *store) error { return s.saveSessionID("x-a", "s") }},
+		"folder": {"", "archive", func(s *store) error { return s.saveSessionID("x-a", "s") }},
+	} {
+		root := t.TempDir()
+		files := []string{filepath.Join(root, "x-a--a.md"), filepath.Join(root, "archive", "x-b--b.md")}
+		if err := os.Mkdir(filepath.Join(root, "archive"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		link := filepath.Join(root, ".conversations", tt.link)
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(tt.target, link); err != nil {
+			t.Skipf("no links here: %v", err)
+		}
+		s, err := newStore(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.do(s); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		for _, file := range files {
+			if got, err := os.ReadFile(file); err != nil || string(got) != text {
+				t.Errorf("%s: %s is now %q, %v", name, filepath.Base(file), got, err)
+			}
+		}
+		if entries, _ := os.ReadDir(filepath.Join(root, "archive")); len(entries) != 1 {
+			t.Errorf("%s: the archive holds %d files, want 1", name, len(entries))
+		}
 	}
 }

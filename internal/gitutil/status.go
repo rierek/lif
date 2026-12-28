@@ -48,12 +48,12 @@ func FileChanges(dir string) ([]FileChange, error) {
 // diffNumstat runs git diff --numstat (with or without --cached) and parses
 // the output into FileChange structs.
 func diffNumstat(dir string, cached bool) ([]FileChange, error) {
-	args := []string{"-C", dir, "diff", "--numstat"}
+	args := []string{"diff", "--numstat"}
 	if cached {
 		args = append(args, "--cached")
 	}
 
-	cmd := exec.Command("git", args...)
+	cmd := Command(dir, args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func MergeBase(dir, baseRef string) (string, bool) {
 		}
 		baseRef = remote
 	}
-	cmd := exec.Command("git", "-C", dir, "merge-base", "HEAD", baseRef)
+	cmd := Command(dir, "merge-base", "HEAD", baseRef)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", false
@@ -134,8 +134,8 @@ func AllChangesVsUpstream(dir, baseRef string) ([]FileChange, error) {
 	}
 
 	// Diff from merge-base to working tree (includes committed + staged + unstaged)
-	args := []string{"-C", dir, "diff", "--numstat", base}
-	cmd := exec.Command("git", args...)
+	args := []string{"diff", "--numstat", base}
+	cmd := Command(dir, args...)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err
@@ -155,7 +155,7 @@ func AllChangesVsUpstream(dir, baseRef string) ([]FileChange, error) {
 
 	// Detect added files: files that don't exist at the merge-base
 	existsAtBase := make(map[string]bool)
-	lsCmd := exec.Command("git", "-C", dir, "ls-tree", "--name-only", "-r", base)
+	lsCmd := Command(dir, "ls-tree", "--name-only", "-r", base)
 	lsOut, err := lsCmd.Output()
 	if err == nil {
 		for _, p := range strings.Split(strings.TrimSpace(string(lsOut)), "\n") {
@@ -185,14 +185,14 @@ func AllFileDiff(dir, filePath, baseRef string) (string, error) {
 	}
 
 	// Check if the file is untracked
-	cmd := exec.Command("git", "-C", dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
+	cmd := Command(dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(string(out)) != "" {
 		// Untracked file — show full content as a diff
-		cmd = exec.Command("git", "-C", dir, "diff", "--no-index", "/dev/null", filePath)
+		cmd = Command(dir, "diff", "--no-index", "/dev/null", filePath)
 		out, err = cmd.Output()
 		if err != nil {
 			if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
@@ -204,7 +204,7 @@ func AllFileDiff(dir, filePath, baseRef string) (string, error) {
 	}
 
 	// Diff from merge-base to working tree for this file
-	cmd = exec.Command("git", "-C", dir, "diff", base, "--", filePath)
+	cmd = Command(dir, "diff", base, "--", filePath)
 	out, err = cmd.Output()
 	if err != nil {
 		return "", err
@@ -215,7 +215,7 @@ func AllFileDiff(dir, filePath, baseRef string) (string, error) {
 // HasUnmergedCommits returns true if the current branch in dir has commits
 // that are not in the given base branch (i.e., commits ahead).
 func HasUnmergedCommits(dir, baseBranch string) bool {
-	cmd := exec.Command("git", "-C", dir, "rev-list", "--count", baseBranch+"..HEAD")
+	cmd := Command(dir, "rev-list", "--count", baseBranch+"..HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return false
@@ -234,7 +234,7 @@ func CommitsBehind(dir, baseBranch string) int {
 		}
 		baseBranch = remote
 	}
-	cmd := exec.Command("git", "-C", dir, "rev-list", "--count", "HEAD.."+baseBranch)
+	cmd := Command(dir, "rev-list", "--count", "HEAD.."+baseBranch)
 	out, err := cmd.Output()
 	if err != nil {
 		return 0
@@ -255,7 +255,7 @@ func HasConflicts(dir, baseBranch string) bool {
 		baseBranch = remote
 	}
 	// git merge-tree --write-tree exits 0 if clean, 1 if conflicts
-	cmd := exec.Command("git", "-C", dir, "merge-tree", "--write-tree", "--no-messages", baseBranch, "HEAD")
+	cmd := Command(dir, "merge-tree", "--write-tree", "--no-messages", baseBranch, "HEAD")
 	err := cmd.Run()
 	if err != nil {
 		if exitErr, ok := err.(*exec.ExitError); ok && exitErr.ExitCode() == 1 {
@@ -272,13 +272,13 @@ func HasConflicts(dir, baseBranch string) bool {
 // Returns false if there is no tracking branch (e.g., branch was never pushed).
 func HasUnpushedCommits(dir string) bool {
 	// Check if upstream tracking branch exists
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "--abbrev-ref", "@{upstream}")
+	cmd := Command(dir, "rev-parse", "--abbrev-ref", "@{upstream}")
 	if err := cmd.Run(); err != nil {
 		// No tracking branch — treat as "has unpushed" since nothing was pushed yet
 		return true
 	}
 	// Count commits ahead of upstream
-	cmd = exec.Command("git", "-C", dir, "rev-list", "--count", "@{upstream}..HEAD")
+	cmd = Command(dir, "rev-list", "--count", "@{upstream}..HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return false
@@ -302,7 +302,7 @@ func HasChanges(dir string) bool {
 func FileDiff(dir, filePath string, staged bool) (string, error) {
 	if staged {
 		// Staged diff
-		cmd := exec.Command("git", "-C", dir, "diff", "--cached", "--", filePath)
+		cmd := Command(dir, "diff", "--cached", "--", filePath)
 		out, err := cmd.Output()
 		if err != nil {
 			return "", err
@@ -311,14 +311,14 @@ func FileDiff(dir, filePath string, staged bool) (string, error) {
 	}
 
 	// Check if the file is untracked
-	cmd := exec.Command("git", "-C", dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
+	cmd := Command(dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
 	}
 	if strings.TrimSpace(string(out)) != "" {
 		// Untracked file — show full content as a diff-like output
-		cmd = exec.Command("git", "-C", dir, "diff", "--no-index", "/dev/null", filePath)
+		cmd = Command(dir, "diff", "--no-index", "/dev/null", filePath)
 		out, err = cmd.Output()
 		// git diff --no-index exits with 1 when files differ (which they always will)
 		if err != nil {
@@ -331,7 +331,7 @@ func FileDiff(dir, filePath string, staged bool) (string, error) {
 	}
 
 	// Unstaged diff for tracked file
-	cmd = exec.Command("git", "-C", dir, "diff", "--", filePath)
+	cmd = Command(dir, "diff", "--", filePath)
 	out, err = cmd.Output()
 	if err != nil {
 		return "", err
@@ -343,23 +343,26 @@ func FileDiff(dir, filePath string, staged bool) (string, error) {
 // If staged is true, the file is unstaged first. Untracked files are removed;
 // tracked files are restored to their committed state.
 func DiscardFileChange(dir, filePath string, staged bool) error {
+	if err := CheckFolder(dir); err != nil {
+		return err
+	}
 	if staged {
 		// Unstage the file first
-		cmd := exec.Command("git", "-C", dir, "reset", "HEAD", "--", filePath)
+		cmd := Command(dir, "reset", "HEAD", "--", filePath)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("unstage file: %s", strings.TrimSpace(string(out)))
 		}
 	}
 
 	// Check if the file is untracked
-	cmd := exec.Command("git", "-C", dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
+	cmd := Command(dir, "ls-files", "--others", "--exclude-standard", "--", filePath)
 	out, err := cmd.Output()
 	if err != nil {
 		return fmt.Errorf("check untracked status: %w", err)
 	}
 	if strings.TrimSpace(string(out)) != "" {
 		// Untracked file — remove it
-		cmd = exec.Command("git", "-C", dir, "clean", "-f", "--", filePath)
+		cmd = Command(dir, "clean", "-f", "--", filePath)
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("clean untracked file: %s", strings.TrimSpace(string(out)))
 		}
@@ -367,7 +370,7 @@ func DiscardFileChange(dir, filePath string, staged bool) error {
 	}
 
 	// Tracked file — restore working tree copy
-	cmd = exec.Command("git", "-C", dir, "checkout", "--", filePath)
+	cmd = Command(dir, "checkout", "--", filePath)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("restore file: %s", strings.TrimSpace(string(out)))
 	}
@@ -376,7 +379,7 @@ func DiscardFileChange(dir, filePath string, staged bool) error {
 
 // untrackedFiles returns untracked files via git ls-files.
 func untrackedFiles(dir string) ([]FileChange, error) {
-	cmd := exec.Command("git", "-C", dir, "ls-files", "--others", "--exclude-standard")
+	cmd := Command(dir, "ls-files", "--others", "--exclude-standard")
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, err

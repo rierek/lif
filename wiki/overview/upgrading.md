@@ -19,7 +19,7 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23.1 change is the latest, then come the 0.23 changes, then the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23.1 changes are the latest, then come the 0.23 changes, then the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
 
 ### Origins of other websites only from the command line (0.23.1)
 
@@ -28,6 +28,14 @@ Everybody who can push to a repository writes its config file. With `server.cors
 | Old form | New form | Migration step |
 | --- | --- | --- |
 | `server.cors_origins` in `.lif.yml` let web pages of those origins use the server | the key has no effect; `lif-serve` says so at the start | Start with `lif-serve --cors-origin <origin>` for each origin that you trust, then remove the key from the file. |
+
+### Item files (0.23.1)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| an item file could have TOML or JSON front matter | only YAML is read; another format is an error that names the file | Put YAML between two lines of three hyphens. |
+| `lif-serve` followed an item file that is a link | it leaves out links that lead out of the store folder and links with an absolute path | Copy the file into the store, or use a relative link within it. |
+| `lif-serve` read item files of any size | it leaves out files larger than 10 MiB | Move long text into an attachment. |
 
 ### CLI, tasks and filters (0.23)
 

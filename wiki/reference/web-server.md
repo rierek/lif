@@ -198,4 +198,5 @@ Worktrees that already exist are ignored. Their link to an item is not followed,
 - No authentication on loopback: every local user of the machine, and every program that runs as you, can use the port [8h4v].
 - A `--cors-origin` entry with a port wildcard such as `http://localhost:*` lets a page from any local port use the server (see [Network and CORS](#network-and-cors)). The default does not.
 - Beyond loopback, and behind a proxy, the terminal pane of the UI cannot connect while the terminal is off and retries every 500 ms.
+- Item files that are links out of the store folder or links with an absolute path, and item files larger than 10 MiB, are left out; the log names them. An edit through such a link is refused. The `lif` command reads them.
 - `lif serve` in the `lif` binary is only a placeholder.

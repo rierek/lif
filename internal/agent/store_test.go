@@ -494,3 +494,50 @@ func TestStoreFollowsNoLinkedConversationsFolder(t *testing.T) {
 		t.Errorf("load = %v, %v, want an error", messages, err)
 	}
 }
+
+// A link can also lead from the chats to the items, which are in the store too.
+func TestStoreFollowsNoLinkToTheItems(t *testing.T) {
+	const text = "---\ntitle: T\n---\n"
+	for name, tt := range map[string]struct {
+		link, target string
+		do           func(s *store) error
+	}{
+		"clear":  {"attachments", "..", func(s *store) error { return s.clear("archive") }},
+		"prune":  {"attachments/x-a", "../..", func(s *store) error { return s.pruneAttachments("x-a", nil) }},
+		"append": {"x-a.jsonl", "../x-a--a.md", func(s *store) error { return s.saveSessionID("x-a", "s") }},
+		"folder": {"", "archive", func(s *store) error { return s.saveSessionID("x-a", "s") }},
+	} {
+		root := t.TempDir()
+		files := []string{filepath.Join(root, "x-a--a.md"), filepath.Join(root, "archive", "x-b--b.md")}
+		if err := os.Mkdir(filepath.Join(root, "archive"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		for _, file := range files {
+			if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		link := filepath.Join(root, ".conversations", tt.link)
+		if err := os.MkdirAll(filepath.Dir(link), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(tt.target, link); err != nil {
+			t.Skipf("no links here: %v", err)
+		}
+		s, err := newStore(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.do(s); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		for _, file := range files {
+			if got, err := os.ReadFile(file); err != nil || string(got) != text {
+				t.Errorf("%s: %s is now %q, %v", name, filepath.Base(file), got, err)
+			}
+		}
+		if entries, _ := os.ReadDir(filepath.Join(root, "archive")); len(entries) != 1 {
+			t.Errorf("%s: the archive holds %d files, want 1", name, len(entries))
+		}
+	}
+}

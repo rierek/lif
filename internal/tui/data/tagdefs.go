@@ -28,6 +28,7 @@ import (
 	"sort"
 
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/safepath"
 	"gopkg.in/yaml.v3"
 )
 
@@ -60,6 +61,8 @@ type tagDefsFile struct {
 	Tags []string `yaml:"tags,omitempty"`
 }
 
+const maxTagFile = 1 << 20
+
 // LoadTagDefs reads the repo-local Tag-Registry (D01/D02). A missing file
 // returns (nil, nil) -- an empty registry, not an error. Corrupt YAML also
 // returns (nil, nil): this NEVER surfaces an error to the caller, mirroring
@@ -70,7 +73,7 @@ type tagDefsFile struct {
 // returned slice is sorted and deduplicated.
 func (c *Store) LoadTagDefs() ([]string, error) {
 	path := tagDefsPath(c.RepoDir)
-	raw, err := os.ReadFile(path)
+	raw, err := safepath.ReadRegular(path, maxTagFile)
 	if err != nil {
 		return nil, nil // missing -> empty registry
 	}

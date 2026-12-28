@@ -51,3 +51,19 @@ func TestLoadRefusesAPrefixThatIsAPath(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadReadsNoDevice(t *testing.T) {
+	if _, err := os.Stat("/dev/zero"); err != nil {
+		t.Skip("no /dev/zero here")
+	}
+	path := filepath.Join(t.TempDir(), ConfigFileName)
+	if err := os.Symlink("/dev/zero", path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err == nil || !strings.Contains(err.Error(), path) {
+		t.Errorf("Load = %v, want an error that names the file", err)
+	}
+	if _, err := ResolveSectionKey(path); err == nil {
+		t.Error("ResolveSectionKey read the device")
+	}
+}

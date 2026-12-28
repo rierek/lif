@@ -21,6 +21,7 @@ import (
 	"github.com/rierek/lif/internal/search"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // worktreeItemsDir returns where this store lives inside the worktree at
@@ -548,7 +549,7 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 
 // loadItem reads and parses a single item file.
 func (c *Core) loadItem(path string) (*item.Item, error) {
-	if err := c.checkServed(c.root, path); err != nil {
+	if err := c.checkFile(c.root, path); err != nil {
 		return nil, err
 	}
 	var f *os.File
@@ -983,7 +984,7 @@ func (c *Core) statusOnDisk(relPath, worktreePath string) (status string, ok boo
 	} else {
 		path = filepath.Join(c.root, relPath)
 	}
-	data, err := os.ReadFile(path)
+	data, err := safepath.ReadRegular(path, maxFile)
 	if err != nil {
 		return "", false
 	}
@@ -1230,7 +1231,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 		file = filepath.Join(c.root, storedItem.Path)
 	}
 	if file != "" {
-		if err := c.checkServed(c.storeFolderLocked(b.ID), file); err != nil {
+		if err := c.checkFile(c.storeFolderLocked(b.ID), file); err != nil {
 			return err
 		}
 	}
@@ -1475,7 +1476,7 @@ func (c *Core) WrittenElsewhere(b *item.Item) bool {
 	if path == "" {
 		return false
 	}
-	if c.checkServed(c.storeFolderLocked(b.ID), path) != nil {
+	if c.checkFile(c.storeFolderLocked(b.ID), path) != nil {
 		return true
 	}
 	current, err := etagOfFile(path)
@@ -1508,7 +1509,7 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {
-		if err := c.checkServed(c.storeFolderLocked(prev.ID), path); err != nil {
+		if err := c.checkFile(c.storeFolderLocked(prev.ID), path); err != nil {
 			return err
 		}
 		var err error
@@ -1536,7 +1537,7 @@ func (c *Core) saveToDisk(b *item.Item) error {
 		b.Path = filename
 	}
 
-	if err := c.checkServed(c.root, path); err != nil {
+	if err := c.checkFile(c.root, path); err != nil {
 		return err
 	}
 
@@ -1572,7 +1573,7 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	}
 
 	path := worktreeFile(itemsDir, b.ID, b.Slug)
-	if err := c.checkServed(itemsDir, path); err != nil {
+	if err := c.checkFile(itemsDir, path); err != nil {
 		return err
 	}
 
@@ -1605,7 +1606,7 @@ func (c *Core) CheckDelete(id string) error {
 
 func (c *Core) checkDeleteLocked(id string) error {
 	path := filepath.Join(c.root, c.mainPathLocked(c.items[id]))
-	if err := c.checkServed(c.root, path); err != nil {
+	if err := c.checkFile(c.root, path); err != nil {
 		return err
 	}
 	// A pull can bring the link, and any folder behind it can have the name of

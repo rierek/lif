@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 	"gopkg.in/yaml.v3"
 )
 
@@ -616,7 +617,7 @@ func ResolveConfigFile(dir string) (path string, found bool, err error) {
 // ResolveSectionKey resolves the section key of the config file at path. A
 // missing file or a file with neither key yields the new key.
 func ResolveSectionKey(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := safepath.ReadRegular(path, maxYAML)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return SectionKey, nil
@@ -731,7 +732,7 @@ func exists(path string) bool {
 // Load reads configuration from the given config file path.
 // Returns default config if the file doesn't exist.
 func Load(configPath string) (*Config, error) {
-	data, err := os.ReadFile(configPath)
+	data, err := safepath.ReadRegular(configPath, maxYAML)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Default(), nil

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // RenameChange describes a single item's rename (own file move and/or ID
@@ -567,6 +569,10 @@ func copyTree(src, dst string, skip map[string]bool) error {
 		target := filepath.Join(dst, relToSrc)
 		if info.IsDir() {
 			return os.MkdirAll(target, 0755)
+		}
+		// A link to a device would fill the disk.
+		if err := safepath.CheckRegular(path, math.MaxInt64); err != nil {
+			return err
 		}
 		in, err := os.Open(path)
 		if err != nil {

@@ -197,3 +197,35 @@ func TestServerWorksInALinkedStoreFolder(t *testing.T) {
 		t.Errorf("no write in a store below a link: %v", err)
 	}
 }
+
+// A pulled link can lead to a device that never ends, or to a pipe.
+func TestLoadReadsNoDevice(t *testing.T) {
+	if _, err := os.Stat("/dev/zero"); err != nil {
+		t.Skip("no /dev/zero here")
+	}
+	root := t.TempDir()
+	writeServedFile(t, filepath.Join(root, "x-a--a.md"), "---\ntitle: T\nstatus: todo\n---\n")
+	c := New(root, config.Default())
+	if err := c.Load(); err != nil {
+		t.Fatal(err)
+	}
+	b, err := c.Get("x-a")
+	if err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(root, "x-a--a.md")
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	link(t, "/dev/zero", file)
+	b.Title = "New"
+	if err := c.Update(b, nil); err == nil {
+		t.Error("Update read the device")
+	}
+	if err := New(root, config.Default()).Load(); err == nil || !strings.Contains(err.Error(), "x-a--a.md") || !strings.Contains(err.Error(), "no regular file") {
+		t.Errorf("Load = %v, want an error that names the file and the reason", err)
+	}
+	if c, _ := loadServed(t, root); len(c.All()) != 0 {
+		t.Error("the server holds the device")
+	}
+}

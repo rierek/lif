@@ -456,9 +456,11 @@ func TestResolveItemsPathConfigFileOutranksEnv(t *testing.T) {
 			t.Fatalf("failed to create bare store: %v", err)
 		}
 
-		c, err := config.LoadFromDirectory(bare)
+		// The search stops at bare: the temp directory can sit under a home
+		// directory that has a config file of its own, as it does on Windows.
+		c, err := config.LoadFromDirectoryWithin(bare, bare)
 		if err != nil {
-			t.Fatalf("LoadFromDirectory() error = %v", err)
+			t.Fatalf("LoadFromDirectoryWithin() error = %v", err)
 		}
 
 		got, _, err := Resolve("", c)

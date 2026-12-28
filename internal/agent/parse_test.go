@@ -1,6 +1,9 @@
 package agent
 
-import "testing"
+import (
+	"path/filepath"
+	"testing"
+)
 
 func TestParseStreamLine(t *testing.T) {
 	tests := []struct {
@@ -257,6 +260,25 @@ func TestExtractToolSummary(t *testing.T) {
 				t.Errorf("extractToolSummary() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+// The diff label and the tool summary show a path inside the work directory
+// relative to it, with slashes, also when the paths use backslashes on Windows.
+func TestRelToWorkDir(t *testing.T) {
+	workDir := filepath.FromSlash("/home/user/project")
+	for path, want := range map[string]string{
+		filepath.Join(workDir, "src", "main.go"):                "src/main.go",
+		filepath.ToSlash(filepath.Join(workDir, "src", "a.go")): "src/a.go",
+		filepath.FromSlash("/home/user/projectx/main.go"):       filepath.FromSlash("/home/user/projectx/main.go"),
+		filepath.FromSlash("/other/main.go"):                    filepath.FromSlash("/other/main.go"),
+	} {
+		if got := relToWorkDir(path, workDir); got != want {
+			t.Errorf("relToWorkDir(%q, %q) = %q, want %q", path, workDir, got, want)
+		}
+	}
+	if got := relToWorkDir("/src/main.go", ""); got != "/src/main.go" {
+		t.Errorf("relToWorkDir with no workDir = %q, want the path unchanged", got)
 	}
 }
 

@@ -10,12 +10,6 @@ package tui
 // cycles AND has NO auto-dismiss timer, until a newer toast replaces it or a
 // click closes it.
 //
-// Deviation vs. devd (design decision a): toastTarget carries ONLY `view
-// viewID` -- devd's milestoneID/sprintID/issueID triad has no beans-tui
-// equivalent (ONE entity, item.Item, design-spec §4); a future
-// deeper-focus-restore producer can extend this struct when it needs to, no
-// producer currently does.
-//
 // Rendering: no new compositing primitive -- canvasLines()/spliceLine() (the
 // same primitives placeOverlay() itself uses, overlay.go) place the box in
 // the top-right corner instead of placeOverlay()'s centering. modalBox
@@ -31,8 +25,7 @@ package tui
 //
 // Input: NOT modal -- never blocks the keyboard. Only a left-click on the
 // Toast hit area is intercepted ahead of the regular mouse dispatch (Task 4,
-// mouse.go: handleMouse) -- dismiss, or (with a set target) a view switch
-// plus dismiss.
+// mouse.go: handleMouse) -- dismiss.
 
 import (
 	"strings"
@@ -52,25 +45,10 @@ const (
 	toastError                  // Red — Fehler
 )
 
-// toastTarget addresses, minimally, where a click on the toast jumps to
-// (devd DD2-272 AC4 parity). Only view -- beans-tui has ONE focus resolver
-// (focusedBean(), view-agnostic across Tree/Ready), so a view switch alone
-// is enough to land the click near the right context; no producer needs a
-// deeper bean/section jump yet.
-type toastTarget struct {
-	view viewID
-}
-
-// toastState is the ONE toast slot (no stack). seq = generation, drawn from
-// model.toastSeqCounter (types.go), a counter that is NEVER reset -- a
-// toastExpiredMsg only clears the toast when seq still matches the current
-// generation (otherwise a newer toast has already replaced it, or the slot
-// was reset and refilled since, T6b-Review Prelude I01, bean bt-ggt2/T7).
 type toastState struct {
 	kind    toastKind
 	title   string
 	context string // second, dimmed line (optional)
-	target  *toastTarget
 	seq     int
 	sticky  bool
 	setAt   time.Time // debounce window (AC5 parity)
@@ -108,17 +86,17 @@ func toastDuration(kind toastKind) time.Duration {
 // is NEVER reset by any m.toast=nil site, so a stale tick from a pre-reset
 // toast cannot alias a post-reset toast's seq. The window reads the model
 // clock (m.now()), never time.Now() directly.
-func (m model) showToast(kind toastKind, title, context string, target *toastTarget, sticky bool) (model, tea.Cmd) {
+func (m model) showToast(kind toastKind, title, context string, sticky bool) (model, tea.Cmd) {
 	now := m.now()
 	if t := m.toast; t != nil && now.Sub(t.setAt) < toastDebounceWindow && t.sticky == sticky && (sticky || toastDuration(t.kind) == toastDuration(kind)) {
 		c := *t
-		c.kind, c.title, c.context, c.target, c.setAt = kind, title, context, target, now
+		c.kind, c.title, c.context, c.setAt = kind, title, context, now
 		m.toast = &c
 		return m, nil // coalesced: the running timer stays valid
 	}
 	m.toastSeqCounter++
 	seq := m.toastSeqCounter
-	m.toast = &toastState{kind: kind, title: title, context: context, target: target, seq: seq, sticky: sticky, setAt: now}
+	m.toast = &toastState{kind: kind, title: title, context: context, seq: seq, sticky: sticky, setAt: now}
 	if sticky {
 		return m, nil // AC2 parity: sticky = no auto-dismiss, until replace/click
 	}
@@ -163,19 +141,12 @@ const (
 // UNWRAPPED content line (dot+" "+title, or context) in cells
 // (ansi.StringWidth) -- the +4 below reserves the same border(2)+padding(2)
 // budget the old fixed constant already accounted for (see toastBox's own
-// doc comment on the modalBox Width-vs-border relationship). Mirrors
-// clampModalWidth's own shrink-then-floor pattern (box_filter_facets.go).
+// doc comment on the modalBox Width-vs-border relationship). The terminal cap
+// wins over the floor, as in clampModalWidth (box_filter_facets.go).
 func toastBoxWidth(termW, contentW int) int {
-	capW := toastBoxMaxWidth
-	if termW > 4 && termW-4 < capW {
-		capW = termW - 4
-	}
-	w := contentW + 4
-	if w > capW {
-		w = capW
-	}
-	if w < toastBoxMinWidth {
-		w = toastBoxMinWidth
+	w := min(max(contentW+4, toastBoxMinWidth), toastBoxMaxWidth)
+	if termW > 4 {
+		w = min(w, termW-4)
 	}
 	return w
 }
@@ -289,14 +260,8 @@ func (m model) toastHit(mx, my int) bool {
 	return mx >= x && mx < x+w && my >= y && my < y+h
 }
 
-// dismissToast closes the toast (click, devd DD2-272 AC4 parity). With a set
-// target it first switches to that view -- minimal addressing (target only
-// carries what a future producer needs for deeper focus-restore; no current
-// producer sets more than the view).
+// dismissToast closes the toast (click, devd DD2-272 AC4 parity).
 func (m model) dismissToast() (tea.Model, tea.Cmd) {
-	if m.toast != nil && m.toast.target != nil {
-		m.view = m.toast.target.view
-	}
 	m.toast = nil
 	return m, nil
 }

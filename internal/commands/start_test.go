@@ -1,7 +1,6 @@
 package commands
 
 import (
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -88,6 +87,7 @@ func TestStartDisplaysItemDetails(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 
 	oldStdout := os.Stdout
 	os.Stdout = w
@@ -99,7 +99,7 @@ func TestStartDisplaysItemDetails(t *testing.T) {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
 
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -141,6 +141,7 @@ func captureStartStdout(t *testing.T, fn func()) []byte {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	orig := os.Stdout
 	os.Stdout = w
 	fn()
@@ -148,7 +149,7 @@ func captureStartStdout(t *testing.T, fn func()) []byte {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

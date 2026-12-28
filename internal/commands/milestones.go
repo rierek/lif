@@ -93,7 +93,7 @@ var milestonesCmd = &cobra.Command{
 
 		milestones := collectMilestones(allItems, milestonesAll)
 
-		item.SortByStatusPriorityAndType(milestones, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+		cfg.Sorter().Sort(milestones, item.SortDefault, false)
 
 		idx := roadmap.ChildrenIndex(allItems)
 		hidden := roadmap.HiddenSubtrees(cfg, allItems, idx)

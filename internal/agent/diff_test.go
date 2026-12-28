@@ -1,8 +1,7 @@
 package agent
 
 import (
-	"os"
-	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -49,30 +48,50 @@ func TestComputeUnifiedDiff_ModifiedContent(t *testing.T) {
 	}
 }
 
-// Q06: the two temp files computeUnifiedDiff hands to diff carry the lif
-// prefix. A recording stand-in for diff on PATH sees the file names, which
-// the --label arguments otherwise keep out of the real output.
-func TestComputeUnifiedDiff_TempFilesUseLifPrefix(t *testing.T) {
-	stubDir := t.TempDir()
-	record := filepath.Join(stubDir, "args")
-	script := "#!/bin/sh\nfor a in \"$@\"; do echo \"$a\" >> " + record + "; done\nexit 1\n"
-	if err := os.WriteFile(filepath.Join(stubDir, "diff"), []byte(script), 0755); err != nil {
-		t.Fatal(err)
+func TestComputeUnifiedDiff_BinaryContent(t *testing.T) {
+	if diff := computeUnifiedDiff("a\x00b\n", "a\x00c\n", "img.bin"); diff != "" {
+		t.Errorf("expected empty diff for binary content, got: %s", diff)
 	}
-	t.Setenv("PATH", stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
 
-	computeUnifiedDiff("a\n", "b\n", "f.txt")
-
-	raw, err := os.ReadFile(record)
-	if err != nil {
-		t.Fatalf("stand-in diff was not run: %v", err)
+// The output is what diff -u --label a/<path> --label b/<path> prints, on
+// every OS.
+func TestComputeUnifiedDiff_Output(t *testing.T) {
+	lines := func(from, to int, change map[int]string) string {
+		var b strings.Builder
+		for i := from; i <= to; i++ {
+			if s, ok := change[i]; ok {
+				b.WriteString(s)
+				continue
+			}
+			b.WriteString("l" + strconv.Itoa(i) + "\n")
+		}
+		return b.String()
 	}
-	args := strings.Split(strings.TrimSpace(string(raw)), "\n")
-	oldName, newName := filepath.Base(args[len(args)-2]), filepath.Base(args[len(args)-1])
-	if !strings.HasPrefix(oldName, "lif-diff-old-") {
-		t.Errorf("old temp file = %q, want prefix lif-diff-old-", oldName)
+	tests := []struct {
+		name, old, new, want string
+	}{
+		{
+			name: "no newline at end",
+			old:  "a\nb\n",
+			new:  "a\nc",
+			want: "--- a/f.txt\n+++ b/f.txt\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n\\ No newline at end of file\n",
+		},
+		{
+			// The second hunk starts one line later in the new file.
+			name: "second hunk after a hunk that adds a line",
+			old:  lines(1, 20, nil),
+			new:  lines(1, 20, map[int]string{2: "l2\nnew\n", 4: "c4\n", 18: "c18\n"}),
+			want: "--- a/f.txt\n+++ b/f.txt\n" +
+				"@@ -1,7 +1,8 @@\n l1\n l2\n+new\n l3\n-l4\n+c4\n l5\n l6\n l7\n" +
+				"@@ -15,6 +16,6 @@\n l15\n l16\n l17\n-l18\n+c18\n l19\n l20\n",
+		},
 	}
-	if !strings.HasPrefix(newName, "lif-diff-new-") {
-		t.Errorf("new temp file = %q, want prefix lif-diff-new-", newName)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := computeUnifiedDiff(tt.old, tt.new, "f.txt"); got != tt.want {
+				t.Errorf("got:\n%s\nwant:\n%s", got, tt.want)
+			}
+		})
 	}
 }

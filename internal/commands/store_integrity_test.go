@@ -11,6 +11,7 @@ import (
 
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 // Store integrity (epic beans-snbj): hand-edited, renamed and concurrently
@@ -42,7 +43,8 @@ func runLif(t *testing.T, dir string, args ...string) (stdout, stderr string, ex
 	t.Helper()
 	cmd := exec.Command(completionTestBinary, args...)
 	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), config.StoreEnvVar+"=", config.LegacyStoreEnvVar+"=")
+	cmd.Env = append(os.Environ(), config.StoreEnvVar+"=", config.LegacyStoreEnvVar+"=")
+	cmd.Env = append(cmd.Env, testhome.Env(t.TempDir())...)
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()

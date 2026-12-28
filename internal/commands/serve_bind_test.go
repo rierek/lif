@@ -19,6 +19,7 @@ import (
 	"time"
 
 	coderws "github.com/coder/websocket"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 var (
@@ -37,7 +38,7 @@ func serveTestBinary(t *testing.T) string {
 			serveBinaryErr = err
 			return
 		}
-		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), "lif-serve")
+		serveBinaryPath = filepath.Join(filepath.Dir(completionTestBinary), pick("lif-serve", "lif-serve.exe"))
 		build := exec.Command("go", "build", "-o", serveBinaryPath, "./cmd/lif-serve")
 		build.Dir = repoRoot
 		if out, err := build.CombinedOutput(); err != nil {
@@ -106,7 +107,7 @@ func startServeProcessWith(t *testing.T, setup func(project, home string), args 
 	}
 	cmd := exec.Command(bin, append([]string{"--lif-path", store, "--port", "0"}, args...)...)
 	cmd.Dir = project
-	cmd.Env = append(os.Environ(), "HOME="+home)
+	cmd.Env = append(os.Environ(), testhome.Env(home)...)
 	cmd.Stdout, cmd.Stderr = pw, pw
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -592,7 +593,8 @@ func TestServeRefusesAnUnsafeToken(t *testing.T) {
 		defer cancel()
 		cmd := exec.CommandContext(ctx, bin, append([]string{"--lif-path", store, "--port", "0", "--require-token"}, args...)...)
 		cmd.Dir = project
-		cmd.Env = append(os.Environ(), "HOME="+t.TempDir(), env)
+		cmd.Env = append(os.Environ(), env)
+		cmd.Env = append(cmd.Env, testhome.Env(t.TempDir())...)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
 			t.Fatalf("lif-serve started although the token is unsafe:\n%s", out)
@@ -731,6 +733,22 @@ func TestServeDefaultOriginIsItsOwnOnly(t *testing.T) {
 		check(t, p, "http://localhost:9999", false)
 		check(t, p, "http://127.0.0.1:9999", false)
 		check(t, p, "http://evil.example", false)
+	})
+
+	// Whoever may push to the repository writes the config.
+	t.Run("origins of the config", func(t *testing.T) {
+		p := startServeProcessWith(t, func(project, _ string) {
+			writeFixtureFile(t, filepath.Join(project, ".lif.yml"), "agent:\n  enabled: true\nserver:\n  cors_origins: [\"http://evil.example\", \"http://localhost:*\", \"*\"]\n")
+		})
+		check(t, p, "http://evil.example", false)
+		check(t, p, "http://localhost:9999", false)
+		check(t, p, fmt.Sprintf("http://127.0.0.1:%d", p.port), true)
+		if _, _, header := p.do(t, "GET", "/playground", "", "http://evil.example", ""); header.Get("Access-Control-Allow-Origin") != "" {
+			t.Errorf("a page of another website may read the answers: %v", header)
+		}
+		if n := strings.Count(p.log, "cors_origins"); n != 1 || !strings.Contains(p.log, "is ignored") || !strings.Contains(p.log, "lif-serve --cors-origin") {
+			t.Errorf("the log names the key %d times, want once with the flag:\n%s", n, p.log)
+		}
 	})
 
 	t.Run("explicit origin", func(t *testing.T) {

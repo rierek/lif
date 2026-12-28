@@ -267,3 +267,22 @@ func TestCreateItemWithOrderIsOneWrite(t *testing.T) {
 		t.Fatalf("file lacks the order: %v\n%s", err, data)
 	}
 }
+
+// A refused delete leaves the links of the other items too.
+func TestDeleteItemRefusedForALinkedAttachmentsFolderChangesNothing(t *testing.T) {
+	r := newTestResolver(t)
+	for _, b := range []*item.Item{{ID: "x-a", Title: "A", Status: "todo"}, {ID: "x-b", Title: "B", Status: "todo", Parent: "x-a"}} {
+		if err := r.Core.Create(b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(t.TempDir(), filepath.Join(r.Core.Root(), itemcore.AttachmentsDir)); err != nil {
+		t.Skipf("no links here: %v", err)
+	}
+	if _, err := r.DeleteItem(context.Background(), "x-a"); err == nil {
+		t.Error("the item is deleted")
+	}
+	if b, err := r.Core.Get("x-b"); err != nil || b.Parent != "x-a" {
+		t.Errorf("x-b = %+v, %v, want its parent kept", b, err)
+	}
+}

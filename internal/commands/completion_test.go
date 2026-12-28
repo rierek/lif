@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,6 +20,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/testhome"
 	"github.com/spf13/cobra"
 )
 
@@ -38,9 +40,12 @@ func TestMain(m *testing.M) {
 		os.Exit(m.Run())
 	}
 
+	removeTemp := keepTempClearOfConfig()
+
 	binDir, err := os.MkdirTemp("", "beans-completion-bin")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "beans-completion-bin mkdtemp:", err)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -48,15 +53,22 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "resolve repo root:", err)
 		os.RemoveAll(binDir)
+		removeTemp()
 		os.Exit(1)
 	}
 
-	completionTestBinary = filepath.Join(binDir, "lif")
+	// Windows only runs files with an executable extension.
+	binName := "lif"
+	if runtime.GOOS == "windows" {
+		binName = "lif.exe"
+	}
+	completionTestBinary = filepath.Join(binDir, binName)
 	build := exec.Command("go", "build", "-o", completionTestBinary, "./cmd/lif")
 	build.Dir = repoRoot
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building lif binary: %v\n%s", err, out)
 		os.RemoveAll(binDir)
+		removeTemp()
 		os.Exit(1)
 	}
 
@@ -66,12 +78,63 @@ func TestMain(m *testing.M) {
 	// runs. Hook tests switch hooks on again with hookEnv.
 	os.Setenv("LIF_NO_HOOKS", "1")
 
+	// serveTestBinary runs go build after the home directory has moved.
+	if err := pinGoDirs(); err != nil {
+		fmt.Fprintln(os.Stderr, "go env:", err)
+		os.RemoveAll(binDir)
+		removeTemp()
+		os.Exit(1)
+	}
+
 	// os.Exit below never runs deferred calls, so the build dir is
 	// removed explicitly on every path out of this function instead of
-	// relying on a defer that m.Run()'s exit code would skip.
-	code := m.Run()
+	// relying on a defer that the exit code would skip.
+	code := testhome.Run(m)
 	os.RemoveAll(binDir)
+	removeTemp()
 	os.Exit(code)
+}
+
+// pinGoDirs sets the Go directories that default to a place under the home
+// directory to their current values.
+func pinGoDirs() error {
+	names := []string{"GOCACHE", "GOPATH", "GOMODCACHE"}
+	out, err := exec.Command("go", append([]string{"env"}, names...)...).Output()
+	if err != nil {
+		return err
+	}
+	values := strings.Split(strings.TrimSpace(string(out)), "\n")
+	if len(values) != len(names) {
+		return fmt.Errorf("got %q for %v", out, names)
+	}
+	for i, name := range names {
+		if err := os.Setenv(name, values[i]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// keepTempClearOfConfig moves the temp directory out of a tree that holds a
+// lif config file. Config discovery walks up to the filesystem root, so a
+// developer's project config above %TEMP% (under the home directory on
+// Windows) would otherwise be found from every test directory. It returns
+// the cleanup; without a config above, nothing moves.
+func keepTempClearOfConfig() func() {
+	tmp := os.TempDir()
+	if found, err := config.FindConfig(tmp); err != nil || found == "" {
+		return func() {}
+	}
+	dir, err := os.MkdirTemp(filepath.VolumeName(tmp)+string(filepath.Separator), "lif-gotest-")
+	if err != nil {
+		return func() {}
+	}
+	for _, name := range []string{"TMPDIR", "TMP", "TEMP"} {
+		if os.Getenv(name) != "" {
+			os.Setenv(name, dir)
+		}
+	}
+	return func() { os.RemoveAll(dir) }
 }
 
 // writeFixtureStore creates a real .beans store on disk (not the

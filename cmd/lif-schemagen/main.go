@@ -15,6 +15,7 @@ import (
 	"github.com/invopop/jsonschema"
 
 	"github.com/rierek/lif/internal/commands"
+	"github.com/rierek/lif/internal/output"
 	"github.com/rierek/lif/pkg/item"
 )
 
@@ -36,6 +37,7 @@ var commentDirs = []string{"pkg/item", "pkg/itemcore", "internal/output", "inter
 type itemJSON struct {
 	item.Item
 	ETag string `json:"etag" jsonschema_description:"Hash of the item file; the value --if-match expects."`
+	output.ItemExtras
 }
 
 func main() {
@@ -88,6 +90,14 @@ func schemas() (map[string][]byte, error) {
 		for _, dir := range commentDirs {
 			if err := r.AddGoComments(modulePath, dir); err != nil {
 				return nil, err
+			}
+		}
+		// AddGoComments keys comments by filepath.Dir, which has backslashes
+		// on Windows; the lookup uses the import path, with slashes.
+		for k, v := range r.CommentMap {
+			if s := filepath.ToSlash(k); s != k {
+				delete(r.CommentMap, k)
+				r.CommentMap[s] = v
 			}
 		}
 		return r, nil

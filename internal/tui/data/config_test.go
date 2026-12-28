@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
+	"github.com/rierek/lif/pkg/item"
 )
 
 const customCfg = `items:
@@ -40,8 +41,8 @@ func TestRepoConfigUsesConfiguredLists(t *testing.T) {
 			t.Errorf("%s list %v lacks configured value %q", name, got, want)
 		}
 	}
-	if StatusRank("review") >= len(StatusValues()) {
-		t.Errorf("configured status has no rank: %d", StatusRank("review"))
+	if Comparator(item.SortStatus)(&item.Item{Status: "review"}, &item.Item{Status: "ghost"}) >= 0 {
+		t.Error("configured status must sort before an unlisted one")
 	}
 }
 

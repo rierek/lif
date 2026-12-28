@@ -4,7 +4,11 @@ import (
 	"testing"
 )
 
-func TestSortByStatusPriorityAndType(t *testing.T) {
+func sortDefault(items []*Item, statusNames, priorityNames, typeNames []string) {
+	NewSorter(statusNames, priorityNames, typeNames, "normal").Sort(items, SortDefault, false)
+}
+
+func TestSortDefault(t *testing.T) {
 	statusNames := []string{"draft", "todo", "in-progress", "completed"}
 	priorityNames := []string{"critical", "high", "normal", "low", "deferred"}
 	typeNames := []string{"bug", "feature", "task"}
@@ -16,7 +20,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 			{ID: "3", Title: "C", Status: "draft", Priority: "high"},
 		}
 
-		SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
+		sortDefault(items, statusNames, priorityNames, typeNames)
 
 		if items[0].Status != "draft" {
 			t.Errorf("First bean status = %q, want \"draft\"", items[0].Status)
@@ -38,7 +42,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 			{ID: "5", Title: "D No Priority", Status: "todo", Priority: ""},
 		}
 
-		SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
+		sortDefault(items, statusNames, priorityNames, typeNames)
 
 		// Order by priority: critical, high, normal (and empty), low, deferred
 		// Within same priority, order by title alphabetically
@@ -58,7 +62,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 			{ID: "4", Title: "High", Status: "todo", Priority: "high"},
 		}
 
-		SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
+		sortDefault(items, statusNames, priorityNames, typeNames)
 
 		// High should come first, then Normal and Empty (same priority level), then Low
 		if items[0].Title != "High" {
@@ -92,7 +96,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 			{ID: "3", Title: "Feature", Status: "todo", Priority: "high", Type: "feature"},
 		}
 
-		SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
+		sortDefault(items, statusNames, priorityNames, typeNames)
 
 		if items[0].Type != "bug" {
 			t.Errorf("First bean type = %q, want \"bug\"", items[0].Type)
@@ -112,7 +116,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 			{ID: "3", Title: "Mango", Status: "todo", Priority: "high", Type: "bug"},
 		}
 
-		SortByStatusPriorityAndType(items, statusNames, priorityNames, typeNames)
+		sortDefault(items, statusNames, priorityNames, typeNames)
 
 		if items[0].Title != "Apple" {
 			t.Errorf("First bean title = %q, want \"Apple\"", items[0].Title)
@@ -132,7 +136,7 @@ func TestSortByStatusPriorityAndType(t *testing.T) {
 		}
 
 		// Should not panic with nil priorityNames
-		SortByStatusPriorityAndType(items, statusNames, nil, typeNames)
+		sortDefault(items, statusNames, nil, typeNames)
 
 		// Both should be sorted by status, type, then title
 		if items[0].Title != "A" {

@@ -185,7 +185,7 @@ func legacyNameWarnings(res storeroot.Resolution, c *config.Config, storeRoot st
 		switch res.StoreDirSource {
 		case storeroot.SourceConfig:
 			msg += fmt.Sprintf(", then change path: %s to path: %s in %s",
-				c.Items.Path, filepath.Join(filepath.Dir(c.Items.Path), config.DefaultStoreDir), file)
+				c.Items.Path, filepath.ToSlash(filepath.Join(filepath.Dir(c.Items.Path), config.DefaultStoreDir)), file)
 			if res.LegacyConfigFile {
 				msg += fmt.Sprintf(", and run `git mv %s %s`", config.LegacyConfigFileName, config.ConfigFileName)
 			}
@@ -568,12 +568,15 @@ Note: Cycles cannot be auto-fixed and require manual intervention.`,
 
 			if len(shas) > 0 {
 				var exist map[string]bool
-				ok := false
+				ok, reason := false, "not a git repository"
 				if cwd, err := os.Getwd(); err == nil {
 					exist, ok = gitutil.CommitsExist(cwd, shas)
+					if err := gitutil.CheckFolder(cwd); err != nil {
+						reason = err.Error()
+					}
 				}
 				if !ok {
-					policyWarnings = append(policyWarnings, "commit verification skipped (not a git repository)")
+					policyWarnings = append(policyWarnings, "commit verification skipped ("+reason+")")
 				} else {
 					for _, ref := range refs {
 						if !exist[ref.sha] {

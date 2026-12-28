@@ -338,8 +338,8 @@ func (k keyMap) helpGroups() []helpGroup {
 // PF-16, bean bt-ntoz Grilling-Nachtrag/bt-d8kc -- SUPERSEDES PF-11's
 // original 7-item set below): EXACTLY 4 globally-reachable bindings get
 // their own dedicated header slot -- `Palette, Picker, Help, Quit`, in this
-// exact order (rendered by renderBindings, D06's shared Teal-key/
-// Subtext-desc optic). ctrl+r (Refresh)/esc (Back)/enter (Enter) fly OUT of
+// exact order (rendered by renderBindings, D06's shared key/
+// description optic). ctrl+r (Refresh)/esc (Back)/enter (Enter) fly OUT of
 // the header entirely (PO: too much noise for a 4-slot budget that must fit
 // 80 columns without wrap/truncation, TestGlobalBindingsFitIn80Columns) --
 // they stay documented in the Help-Overlay only (helpGroups() is

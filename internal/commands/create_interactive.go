@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/huh"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/spf13/cobra"
@@ -121,6 +122,9 @@ func runForm(aborted error, in createInput, out io.Writer, layout huh.Layout, gr
 		layout = huh.LayoutDefault
 	}
 	f := huh.NewForm(groups...).
+		// Replaces huh's program options: WithReportFocus is its default, and
+		// WithOutput below replaces its stderr.
+		WithProgramOptions(tea.WithReportFocus(), tea.WithFilter(quitOnCancel)).
 		WithInput(in()).
 		WithOutput(out).
 		WithLayout(cancelHintLayout{layout, groups}).
@@ -132,6 +136,19 @@ func runForm(aborted error, in createInput, out io.Writer, layout huh.Layout, gr
 		return err
 	}
 	return nil
+}
+
+// quitOnCancel ends a cancelled form with a quit, not huh's interrupt:
+// bubbletea kills an interrupted program and then closes the input while its
+// read loop still uses it, a data race. An interrupt signal stays one, so it
+// never submits the form.
+func quitOnCancel(m tea.Model, msg tea.Msg) tea.Msg {
+	if _, ok := msg.(tea.InterruptMsg); ok {
+		if f, ok := m.(*huh.Form); ok && f.State == huh.StateAborted {
+			return tea.QuitMsg{}
+		}
+	}
+	return msg
 }
 
 // runCreateFormWith runs the steps title, type, priority, parent from the
@@ -170,11 +187,7 @@ func runCreateFormWith(d *createDraft, skip createCarry, in createInput, out io.
 // writeCreateDraft is the sole CreateItem call site for plain create and -i.
 // It prints nothing.
 func writeCreateDraft(cmd *cobra.Command, d createDraft) (*item.Item, error) {
-	title := d.Title
-	if title == "" {
-		title = "Untitled"
-	}
-	input := model.CreateItemInput{Title: title, Status: &d.Status}
+	input := model.CreateItemInput{Title: d.Title, Status: &d.Status}
 	if d.Status == "" {
 		defaultStatus := cfg.GetDefaultStatus()
 		input.Status = &defaultStatus
@@ -264,6 +277,7 @@ func runCreateInteractiveWith(cmd *cobra.Command, args []string, in createInput,
 		if err != nil {
 			return err
 		}
+		d.Title = cmp.Or(d.Title, "Untitled") // the title step may stay empty
 		b, err := writeCreateDraft(cmd, d)
 		if err != nil {
 			return err

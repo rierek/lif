@@ -38,7 +38,7 @@ func TestRenderRenamePlan_showsAttachmentMoves(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := out.String()
-	if !strings.Contains(got, "attachments/tp-aaaa") || !strings.Contains(got, "attachments/tp-bbbb") {
+	if !strings.Contains(got, filepath.Join("attachments", "tp-aaaa")) || !strings.Contains(got, filepath.Join("attachments", "tp-bbbb")) {
 		t.Errorf("plan does not name the attachment move:\n%s", got)
 	}
 }

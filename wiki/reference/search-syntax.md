@@ -54,12 +54,12 @@ lif list -S '"user login"'
 | Query | Meaning |
 |---|---|
 | `login~` | Fuzzy, edit distance 1. |
-| `login~2` | Fuzzy, edit distance 2 (maximum; `~3` is an error). |
+| `login~2` | Fuzzy, edit distance 2 (maximum; `~3` is no valid query (see [Limits](#limits))). |
 | `log*` | Prefix. `*` is any run of characters, `?` exactly one. |
 | `*gin`, `l*n` | Wildcard anywhere in the term. |
 | `/log.*/` | Regular expression (Go syntax), whole-term match. |
 
-Wildcards and regular expressions inside the Bleve query are **not** lowercased: `LOG*` finds nothing there, `log*` does. Fuzzy and phrase cannot be combined (`"a b"~2` is a syntax error). A lone `*` matches every item.
+Wildcards and regular expressions inside the Bleve query are **not** lowercased: `LOG*` finds nothing there, `log*` does. Fuzzy and phrase cannot be combined (`"a b"~2` is no valid query). A lone `*` matches every item.
 
 ## Partial words
 
@@ -125,7 +125,7 @@ lif graphql --json -v '{"s":"login"}' 'query($s:String){ items(filter:{search:$s
 - No AND, OR, NOT, no grouping. Use `+term` and `-term`.
 - Boost `term^2` is accepted but changes only the score. The result order is the default sort order of `lif list` (status, manual order, priority, type, title), not the relevance order.
 - Ranges (`title:>5`) never match; no numeric or date field is indexed.
-- At most 1000 hits are returned. The cap applies before the other filters, so a filter can miss items beyond the first 1000 hits.
-- An invalid query prints `Error: querying items: <message>` and exits with 1, also with `--json`. No JSON error envelope.
+- A text that is no valid query (`title:`, an open quote, `/`) is no error: its words are searched as plain text, all of them required. Without a word it finds nothing.
+- A query that is the full or short ID of an item lists that item first. `lif list` keeps your order with `--sort` or `--desc`.
 - Archived items are searched too.
 - The index is built in memory on every `lif list --search` call. A long-running process (`lif-serve`) updates it incrementally.

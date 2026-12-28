@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -12,8 +13,11 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/adrg/frontmatter"
+	yamlv2 "gopkg.in/yaml.v2"
 	"gopkg.in/yaml.v3"
 )
 
@@ -241,6 +245,27 @@ func ReservedKeyFlag(key string) (flag string, known bool) {
 	return flag, known
 }
 
+// MaxExtraKeyBytes is the longest extra key a write accepts.
+const MaxExtraKeyBytes = 256
+
+// ValidateExtraKey refuses a key that front matter cannot hold safely: the YAML
+// merge key, a control character, a line or paragraph separator, a byte order
+// mark, or more than MaxExtraKeyBytes bytes. It does not check for reserved
+// keys (see ReservedKeyFlag).
+func ValidateExtraKey(key string) error {
+	switch {
+	case len(key) > MaxExtraKeyBytes:
+		return fmt.Errorf("invalid extra key %.40q: %d bytes exceeds the limit of %d", key, len(key), MaxExtraKeyBytes)
+	case key == "<<":
+		return fmt.Errorf("invalid extra key %q: it is the YAML merge key", key)
+	case strings.ContainsFunc(key, func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029' || r == '\ufeff'
+	}):
+		return fmt.Errorf("invalid extra key %q: must not contain control characters, line breaks or a byte order mark", key)
+	}
+	return nil
+}
+
 var watchableKeyRe = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
 // IsWatchableKey reports whether key is an extra front matter key that hooks
@@ -312,6 +337,32 @@ func normalizeMap(path string, m map[string]any) (any, error) {
 // whole file as body.
 var utf8BOM = []byte("\xEF\xBB\xBF")
 
+// maxFrontMatter bounds the front matter of an item file: the decoder takes a
+// few hundred times its size in memory.
+const maxFrontMatter = 1 << 20
+
+// parseFrontMatter decodes the YAML front matter of data into v and returns the
+// rest. The library knows TOML and JSON too, when it is not told which formats
+// to accept. Its TOML reader calls itself for each open bracket, and a stack
+// that is used up ends the process, so a pulled file with them ended a server.
+func parseFrontMatter(data []byte, v any) (body []byte, err error) {
+	other := func([]byte, any) error {
+		return errors.New("it is not YAML: put it between two lines of three hyphens")
+	}
+	unmarshal := func(data []byte, v any) error {
+		if len(data) > maxFrontMatter {
+			return errors.New("it is larger than 1 MiB")
+		}
+		return yamlv2.Unmarshal(data, v)
+	}
+	return frontmatter.Parse(bytes.NewReader(data), v,
+		frontmatter.NewFormat("---", "---", unmarshal), frontmatter.NewFormat("---yaml", "---", unmarshal),
+		// Recognised as before, so that a text that only starts like one stays a text.
+		frontmatter.NewFormat("+++", "+++", other), frontmatter.NewFormat("---toml", "---", other),
+		frontmatter.NewFormat(";;;", ";;;", other), frontmatter.NewFormat("---json", "---", other),
+		&frontmatter.Format{Start: "{", End: "}", Unmarshal: other, UnmarshalDelims: true, RequiresNewLine: true})
+}
+
 // Parse reads an item from a reader (markdown with YAML front matter). A
 // leading UTF-8 byte order mark is ignored; the etag still hashes the bytes
 // as they are on disk, because Core.Update hashes the file the same way.
@@ -323,13 +374,13 @@ func Parse(r io.Reader) (*Item, error) {
 	data := bytes.TrimPrefix(onDisk, utf8BOM)
 
 	var fm frontMatter
-	body, err := frontmatter.Parse(bytes.NewReader(data), &fm)
+	body, err := parseFrontMatter(data, &fm)
 	if err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 
 	raw := map[string]any{}
-	if _, err := frontmatter.Parse(bytes.NewReader(data), &raw); err != nil {
+	if _, err := parseFrontMatter(data, &raw); err != nil {
 		return nil, fmt.Errorf("parsing front matter: %w", err)
 	}
 	var extra map[string]any
@@ -407,35 +458,135 @@ func recordedID(data []byte) string {
 	return id
 }
 
+// yamlString is a string written so that it survives the front matter. It keeps
+// the style yaml.v3 picks, so a hand-written block stays one, unless a block
+// cannot carry it (see needsQuotes). "<<" is quoted because yaml.v3 writes it as
+// the merge key.
+type yamlString string
+
+// MarshalYAML implements yaml.Marshaler.
+func (s yamlString) MarshalYAML() (any, error) {
+	if !needsQuotes(string(s)) {
+		return string(s), nil
+	}
+	return quoted(string(s)), nil
+}
+
+// yamlListString is a yamlString inside a list. There yaml.v3 also fails on a
+// block whose first line starts with a space.
+type yamlListString string
+
+// MarshalYAML implements yaml.Marshaler.
+func (s yamlListString) MarshalYAML() (any, error) {
+	if strings.HasPrefix(string(s), " ") && strings.Contains(string(s), "\n") && utf8.ValidString(string(s)) {
+		return quoted(string(s)), nil
+	}
+	return yamlString(s).MarshalYAML()
+}
+
+func quoted(s string) *yaml.Node {
+	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Style: yaml.DoubleQuotedStyle, Value: s}
+}
+
+func needsQuotes(s string) bool {
+	// Invalid UTF-8 is left to yaml.v3, which writes it as !!binary and fails
+	// on a !!str node.
+	if !utf8.ValidString(s) {
+		return false
+	}
+	if s == "<<" || strings.ContainsAny(s, "\r\u0085\u2028\u2029") {
+		return true
+	}
+	if !strings.Contains(s, "\n") {
+		return false
+	}
+	// yaml.v3 fails on or loses a block that starts with white space.
+	if strings.IndexByte("\t\n", s[0]) >= 0 {
+		return true
+	}
+	// The front matter reader ends at any line that trims to "---", also an
+	// indented one inside a block.
+	for line := range strings.SplitSeq(s, "\n") {
+		if strings.TrimSpace(line) == "---" {
+			return true
+		}
+	}
+	return false
+}
+
+func yamlStrings(in []string) []yamlListString {
+	out := make([]yamlListString, len(in))
+	for i, s := range in {
+		out[i] = yamlListString(s)
+	}
+	return out
+}
+
+// yamlValue returns a copy of v with every string in it, map keys included, as
+// a yamlString, or as a yamlListString below a list.
+func yamlValue(v any, inList bool) any {
+	str := func(s string) any {
+		if inList {
+			return yamlListString(s)
+		}
+		return yamlString(s)
+	}
+	switch typed := v.(type) {
+	case string:
+		return str(typed)
+	case []string:
+		return yamlStrings(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, e := range typed {
+			out[i] = yamlValue(e, true)
+		}
+		return out
+	case []map[string]any:
+		out := make([]any, len(typed))
+		for i, e := range typed {
+			out[i] = yamlValue(e, true)
+		}
+		return out
+	case map[string]any:
+		out := make(map[any]any, len(typed))
+		for k, e := range typed {
+			out[str(k)] = yamlValue(e, inList)
+		}
+		return out
+	}
+	return v
+}
+
 // renderFrontMatter is used for YAML output with yaml.v3 (supports custom marshalers).
 type renderFrontMatter struct {
-	Title     string     `yaml:"title"`
-	Status    string     `yaml:"status"`
-	Type      string     `yaml:"type,omitempty"`
-	Priority  string     `yaml:"priority,omitempty"`
-	Tags      []string   `yaml:"tags,omitempty"`
-	CreatedAt *time.Time `yaml:"created_at,omitempty"`
-	UpdatedAt *time.Time `yaml:"updated_at,omitempty"`
-	Order     string     `yaml:"order,omitempty"`
-	Parent    string     `yaml:"parent,omitempty"`
-	Blocking  []string   `yaml:"blocking,omitempty"`
-	BlockedBy []string   `yaml:"blocked_by,omitempty"`
+	Title     yamlString       `yaml:"title"`
+	Status    yamlString       `yaml:"status"`
+	Type      yamlString       `yaml:"type,omitempty"`
+	Priority  yamlString       `yaml:"priority,omitempty"`
+	Tags      []yamlListString `yaml:"tags,omitempty"`
+	CreatedAt *time.Time       `yaml:"created_at,omitempty"`
+	UpdatedAt *time.Time       `yaml:"updated_at,omitempty"`
+	Order     yamlString       `yaml:"order,omitempty"`
+	Parent    yamlString       `yaml:"parent,omitempty"`
+	Blocking  []yamlListString `yaml:"blocking,omitempty"`
+	BlockedBy []yamlListString `yaml:"blocked_by,omitempty"`
 }
 
 // Render serializes the item back to markdown with YAML front matter.
 func (b *Item) Render() ([]byte, error) {
 	fm := renderFrontMatter{
-		Title:     b.Title,
-		Status:    b.Status,
-		Type:      b.Type,
-		Priority:  b.Priority,
-		Tags:      b.Tags,
+		Title:     yamlString(b.Title),
+		Status:    yamlString(b.Status),
+		Type:      yamlString(b.Type),
+		Priority:  yamlString(b.Priority),
+		Tags:      yamlStrings(b.Tags),
 		CreatedAt: b.CreatedAt,
 		UpdatedAt: b.UpdatedAt,
-		Order:     b.Order,
-		Parent:    b.Parent,
-		Blocking:  b.Blocking,
-		BlockedBy: b.BlockedBy,
+		Order:     yamlString(b.Order),
+		Parent:    yamlString(b.Parent),
+		Blocking:  yamlStrings(b.Blocking),
+		BlockedBy: yamlStrings(b.BlockedBy),
 	}
 
 	var node yaml.Node
@@ -451,10 +602,10 @@ func (b *Item) Render() ([]byte, error) {
 		sort.Strings(keys)
 		for _, k := range keys {
 			var keyNode, valueNode yaml.Node
-			if err := keyNode.Encode(k); err != nil {
+			if err := keyNode.Encode(yamlString(k)); err != nil {
 				return nil, fmt.Errorf("encoding extra key %q: %w", k, err)
 			}
-			if err := valueNode.Encode(b.Extra[k]); err != nil {
+			if err := valueNode.Encode(yamlValue(b.Extra[k], false)); err != nil {
 				return nil, fmt.Errorf("encoding extra value for key %q: %w", k, err)
 			}
 			node.Content = append(node.Content, &keyNode, &valueNode)
@@ -537,6 +688,10 @@ func (b *Item) MarshalJSON() ([]byte, error) {
 		ETag:      b.ETag(),
 	})
 }
+
+// ReadETag is the etag of the bytes this item was parsed from or last written
+// as, and "" for an item never backed by a file, where ETag renders one.
+func (b *Item) ReadETag() string { return b.contentETag }
 
 // SetContentETag records the bytes now backing this item, so that ETag keeps
 // reporting the token the write path validates against, and RecordedID the ID

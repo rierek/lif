@@ -230,7 +230,7 @@ func TestReadySortCyclesThroughFourModesAndBackToStart(t *testing.T) {
 }
 
 // TestReadySortOrdersChangeVisibly guards that each sort mode actually
-// reorders the visible list using data.StatusRank/PriorityRank (Task 1) and
+// reorders the visible list using data.Comparator (Task 1) and
 // CreatedAt/UpdatedAt, nil timestamps sorting last without panicking.
 func TestReadySortOrdersChangeVisibly(t *testing.T) {
 	older := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)

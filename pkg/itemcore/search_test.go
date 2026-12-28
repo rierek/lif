@@ -322,3 +322,12 @@ func TestSearch_PartialWordAndWildcard(t *testing.T) {
 		}
 	}
 }
+
+func TestSearch_InvalidQueryIsNoError(t *testing.T) {
+	core, _ := setupTestCore(t)
+	defer core.Close()
+
+	if _, err := core.Search(`"unterminated`); err != nil {
+		t.Fatalf("Search() error = %v", err)
+	}
+}

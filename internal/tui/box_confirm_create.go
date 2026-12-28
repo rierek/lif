@@ -51,7 +51,7 @@ func (m model) submitForm() (tea.Model, tea.Cmd) {
 			m.err = "Item no longer exists — title edit discarded"
 			// bt-81f0: see box_confirm_delete.go's identical guard comment.
 			var toastCmd tea.Cmd
-			m, toastCmd = m.showToast(toastError, m.err, "", nil, false)
+			m, toastCmd = m.showToast(toastError, m.err, "", false)
 			return m, toastCmd
 		}
 		store := m.store

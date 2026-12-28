@@ -1,6 +1,7 @@
 package itemgraph
 
 import (
+	"fmt"
 	"reflect"
 	"testing"
 )
@@ -128,5 +129,20 @@ func TestRedundantEdgesDoesNotChangeItsInput(t *testing.T) {
 	RedundantEdges(edges)
 	if want := []Edge{e("a", "b"), e("b", "c"), e("a", "c")}; !reflect.DeepEqual(edges, want) {
 		t.Errorf("input changed to %v", edges)
+	}
+}
+
+func BenchmarkRedundantEdgesChain(b *testing.B) {
+	for _, n := range []int{2000, 10000} {
+		edges := make([]Edge, n-1)
+		for i := range edges {
+			edges[i] = Edge{From: fmt.Sprintf("i%05d", i), To: fmt.Sprintf("i%05d", i+1)}
+		}
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				RedundantEdges(edges)
+			}
+		})
 	}
 }

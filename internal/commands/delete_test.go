@@ -62,6 +62,7 @@ func captureDeleteStdout(t *testing.T, fn func()) []byte {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	orig := os.Stdout
 	os.Stdout = w
 	fn()
@@ -69,7 +70,7 @@ func captureDeleteStdout(t *testing.T, fn func()) []byte {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -158,6 +159,8 @@ func answerDeletePrompt(t *testing.T, answer string, fn func()) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Windows cannot delete an open file, and the temp dir goes after this.
+	t.Cleanup(func() { in.Close() })
 	if _, err := in.WriteString(answer); err != nil {
 		t.Fatal(err)
 	}

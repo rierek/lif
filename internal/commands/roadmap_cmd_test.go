@@ -3,7 +3,6 @@ package commands
 import (
 	"bytes"
 	"encoding/json"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -429,6 +428,7 @@ func captureRoadmapJSONError(t *testing.T, cmd *cobra.Command, args []string) (r
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -438,7 +438,7 @@ func captureRoadmapJSONError(t *testing.T, cmd *cobra.Command, args []string) (r
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -595,6 +595,7 @@ func TestRoadmapCmdInvalidViewWithoutJSONStaysPlainText(t *testing.T) {
 	if err != nil {
 		t.Fatalf("os.Pipe() error = %v", err)
 	}
+	drained := drainPipe(r)
 	oldStdout := os.Stdout
 	os.Stdout = w
 
@@ -604,7 +605,7 @@ func TestRoadmapCmdInvalidViewWithoutJSONStaysPlainText(t *testing.T) {
 	if err := w.Close(); err != nil {
 		t.Fatalf("closing pipe write end: %v", err)
 	}
-	captured, err := io.ReadAll(r)
+	captured, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}

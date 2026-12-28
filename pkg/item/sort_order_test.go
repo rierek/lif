@@ -7,7 +7,7 @@ import "testing"
 // items without an Order sort after all of those, and any remaining tie
 // (two empty Orders, or — in principle — two identical Order values) breaks
 // on Title for determinism. It is deliberately independent from
-// SortByStatusPriorityAndType so the `order` command and `list --sort order`
+// Sorter (SortDefault) so the `order` command and `list --sort order`
 // (beans-uo43) can both use it as the single source of "sibling order".
 
 func TestSortByOrder_LexicographicOnSetOrders(t *testing.T) {

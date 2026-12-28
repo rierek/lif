@@ -38,9 +38,9 @@ import (
 // but sourced from the WHOLE index (m.idx.ByID) rather than the Ready set's
 // parentless+ready subset -- a flat mode toggle for Roadmap must show every
 // bean the Tree would, not just the Ready's narrower set. Ordered via
-// data.SortBeans (Status -> Priority -> Type -> Title), the SAME canonical
-// order the roadmap tree and notOnRoadmap already use for the identical
-// "iterate idx.ByID, filter, SortBeans" pattern.
+// data.SortBeans (Status -> Priority -> Type -> Title, then ID; no manual order,
+// which only compares within one parent), the SAME order notOnRoadmap already
+// uses for the identical "iterate idx.ByID, filter, SortBeans" pattern.
 //
 // With search text, the list is grouped per searchGroupOf: hits are the wider
 // set (body substring, and in ID mode the title/body mentions) and sorted by
@@ -124,6 +124,9 @@ func (m model) flatSelected() *item.Item {
 // row-rendering half of "REUSE Ready's row-rendering + selection logic",
 // this slice's own scope instruction.
 func (m model) flatRows(vis []*item.Item, focused bool, bodyH, width int) []string {
+	if len(vis) == 0 {
+		return m.emptyListRows(width)
+	}
 	rows, _ := blockWindow(m.flatBlocks(vis, focused, width), bodyH, m.flatList.cursor)
 	return rows
 }
@@ -161,6 +164,13 @@ func (m model) renderFlatDetailPane(vis []*item.Item, w, h int, focused bool) st
 		b = vis[pos]
 	}
 	return m.renderBeanDetailBox(b, w, h, focused)
+}
+
+// flatCursorMove is readyCursorMove for the flat list: resync, then move.
+func (m model) flatCursorMove(vis []*item.Item, delta int) model {
+	m.flatList.setLen(len(vis))
+	m.flatList.move(delta)
+	return m
 }
 
 // keyFlat drives Roadmap's flat mode: up/down move flatList's cursor over
@@ -223,9 +233,9 @@ func (m model) keyFlat(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	m.flatList.setLen(len(vis))
 	switch navKey(msg.String()) {
 	case "up":
-		m.flatList.move(-1)
+		return m.flatCursorMove(vis, -1), nil
 	case "down":
-		m.flatList.move(1)
+		return m.flatCursorMove(vis, 1), nil
 	}
 	return m, nil
 }

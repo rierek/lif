@@ -9,7 +9,7 @@ Canonical description of the data model. Hierarchy and status rules: [Configurat
 
 An item is stored as one Markdown file. **Liff** (plural **Liffs**) is short for "Lif file": the file that stores an item. Field names, commands, JSON and GraphQL keep the word `item`.
 
-- Layout: `---`, YAML front matter, `---`, Markdown body.
+- Layout: `---`, YAML front matter, `---`, Markdown body. The front matter may be up to 1 MiB; TOML and JSON are refused.
 - A UTF-8 byte order mark (BOM) in front of the first `---` is ignored on read. Lif never writes one.
 - The first front matter line is a YAML comment `# <id>`. Lif writes it when the ID is known. It is a record, not the ID: `lif check` compares it with the ID from the file name. A comment counts as a record only when it is one word that starts with the project prefix or that some item links to; a note such as `# WIP` is ignored.
 - ID and slug are not front matter fields. Lif derives them from the file name. A file renamed by hand therefore changes the ID and breaks every link to the old one.
@@ -59,7 +59,9 @@ Meaning of blocked and ready: [Dependencies](../../features/dependencies/). Comm
 
 ## Extra keys
 
-Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them.
+Every other front matter key is kept and written alphabetically after the fields above. The reserved keys are `title`, `status`, `type`, `priority`, `tags`, `created_at`, `updated_at`, `order`, `parent`, `blocking`, `blocked_by`; `--set` and `--unset` reject them. `--set` also rejects the key `<<`, keys with control characters, line breaks or a byte order mark, and keys over 256 bytes.
+
+A multi-line value stays a readable block. Lif quotes it only when a block would not read back unchanged.
 
 `summary:` is an ordinary extra key with no special handling. `lif list --where key=value` filters on it; repeat the flag for AND. Extra keys are not searchable ([Search syntax](../search-syntax/)). `require_fields_on` and `commit_field` use extra keys: [Configuration](../configuration/types-and-statuses/#status-dependent-required-fields).
 
@@ -85,8 +87,9 @@ Editing files by hand is allowed. Lif loads and reloads without validating hiera
 
 | `lif check` finds | `lif check` does not find |
 |---|---|
-| Unknown type | Duplicate IDs |
-| Unknown status or priority | Front matter syntax errors beyond loading |
+| Unknown type | Front matter syntax errors beyond loading |
+| Unknown status or priority | |
+| Duplicate IDs | |
 | Invalid tags | |
 | File name that gives another ID than the file records in `# <id>` (a hand rename, since 0.15) | |
 | Parent of a type the type table does not allow | |
@@ -112,7 +115,7 @@ Example, a file renamed by hand from `ex-zyo0--write-docs.md` to `ex-new1--write
 Do not remove that link by hand or with `lif check --fix`: `--fix` keeps it and prints `kept broken link blocked_by:ex-zyo0`. Rename the file back, or run `lif rename ex-new1 ex-zyo0`, and the link works again.
 
 :::caution
-Duplicate IDs silently overwrite each other on load. A parse error stops loading. Run `lif check` after hand edits.
+If two files have the same ID, Lif shows only one of them. A parse error stops loading. Run `lif check` after hand edits.
 :::
 
 ## Legacy names

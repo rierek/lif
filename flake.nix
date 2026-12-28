@@ -7,7 +7,7 @@
 
   outputs = { self, nixpkgs }:
     let
-      version = "0.22.1";
+      version = "0.23.1";
 
       systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = nixpkgs.lib.genAttrs systems;
@@ -26,7 +26,7 @@
             pnpmDeps = (pkgs.fetchPnpmDeps.override { pnpm = pkgs.pnpm_10; }) {
               inherit (finalAttrs) pname version src;
               fetcherVersion = 4;
-              hash = "sha256-joOa64fEt/leubd6UiZHb3s5rc+ND96M3FD9HYk9Jbs=";
+              hash = "sha256-QEEH4zqfdDvqDmXDp8g9ZUmtw0vtDNisH79i7up2DJE=";
             };
 
             nativeBuildInputs = [
@@ -55,7 +55,7 @@
 
             src = ./.;
 
-            vendorHash = "sha256-NuKtfRfAFhbzF+wfBIYQ5hm+MrNUiDKu0zzAq5NOSlI=";
+            vendorHash = "sha256-fX39KhbLRF6/Dut3MbrgWcD/kqjsMI0ImGjaTnPDS1M=";
 
             preBuild = ''
               rm -rf internal/web/dist

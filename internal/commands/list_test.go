@@ -270,6 +270,25 @@ func TestFilterByWhereEmptyWheresReturnsAllItems(t *testing.T) {
 	}
 }
 
+// drainPipe reads r in the background and returns a func that waits for the
+// end of the stream. A Windows pipe holds only a few KB, so a writer that
+// fills it before anyone reads would block for good.
+func drainPipe(r io.Reader) func() ([]byte, error) {
+	type result struct {
+		data []byte
+		err  error
+	}
+	done := make(chan result, 1)
+	go func() {
+		data, err := io.ReadAll(r)
+		done <- result{data, err}
+	}()
+	return func() ([]byte, error) {
+		res := <-done
+		return res.data, res.err
+	}
+}
+
 // captureListStdout redirects os.Stdout for the duration of fn and returns
 // everything written to it. listCmd's --json path encodes directly to
 // os.Stdout via output.SuccessMultiple, so this is the only way to observe it.
@@ -281,13 +300,15 @@ func captureListStdout(t *testing.T, fn func()) []byte {
 		t.Fatalf("os.Pipe: %v", err)
 	}
 
+	drained := drainPipe(r)
+
 	orig := os.Stdout
 	os.Stdout = w
 	fn()
 	os.Stdout = orig
 	w.Close()
 
-	data, err := io.ReadAll(r)
+	data, err := drained()
 	if err != nil {
 		t.Fatalf("reading captured stdout: %v", err)
 	}
@@ -824,6 +845,11 @@ func runListExpectingError(t *testing.T, args []string) error {
 	return err
 }
 
+func TestListAcceptsHalfTypedSearch(t *testing.T) {
+	t.Cleanup(func() { resetFlags(sharedTestRoot(t)) }) // --search must not leak into later list tests
+	runListInTestStore(t, []string{"--search", `"unterminated`})
+}
+
 // TestListDefaultsToTheTableForm is the brief's guard for AC "default is
 // table": no tree connectors, and the header row (the table's defining
 // trait per ui.Render) is present.
@@ -1084,5 +1110,52 @@ func TestListFilterFlagsSplitCommaLists(t *testing.T) {
 	}
 	if want := "beans-mixtd\nbeans-mixdr\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
+// A searched ID stays first under a blocking filter; an explicit --sort title
+// wins over it. The blockers are named by blocked_by only.
+func TestListCmdSearchSortAndBlockingFiltersTogether(t *testing.T) {
+	setupListTest(t)
+
+	oldJSON, oldSearch, oldSort, oldHas, oldView := listJSON, listSearch, listSort, listHasBlocking, listView
+	listJSON, listHasBlocking, listView = true, true, "table"
+	t.Cleanup(func() {
+		listJSON, listSearch, listSort, listHasBlocking, listView = oldJSON, oldSearch, oldSort, oldHas, oldView
+	})
+
+	for _, b := range []*item.Item{
+		{ID: "zz9", Slug: "zulu", Title: "Zulu", Status: "todo"},
+		{ID: "aa1", Slug: "alpha", Title: "Alpha", Status: "todo", Body: "see zz9"},
+		{ID: "nn2", Slug: "nine", Title: "Nine", Status: "todo", Body: "see zz9"},
+		{ID: "ww3", Slug: "waits", Title: "Waits", Status: "todo", BlockedBy: []string{"zz9", "aa1"}},
+	} {
+		if err := core.Create(b); err != nil {
+			t.Fatalf("core.Create() error = %v", err)
+		}
+	}
+
+	listSearch = "zz9"
+	for sortBy, want := range map[string][]string{
+		"":      {"zz9", "aa1"},
+		"title": {"aa1", "zz9"},
+	} {
+		listSort = sortBy
+		out := captureListStdout(t, func() {
+			if err := listCmd.RunE(listCmd, nil); err != nil {
+				t.Fatalf("listCmd.RunE() error = %v", err)
+			}
+		})
+		var got []*item.Item
+		if err := json.Unmarshal(out, &got); err != nil {
+			t.Fatalf("list --json output: %v\n%s", err, out)
+		}
+		var ids []string
+		for _, b := range got {
+			ids = append(ids, b.ID)
+		}
+		if !slices.Equal(ids, want) {
+			t.Errorf("--sort %q: %v, want %v", sortBy, ids, want)
+		}
 	}
 }

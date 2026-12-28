@@ -71,7 +71,7 @@ func (r *CoreResolver) ItemBlockedBy(ctx context.Context, obj *item.Item, filter
 
 	filtered := ApplyFilter(result, filter, r.Core)
 	cfg := r.Core.Config()
-	item.SortByStatusPriorityAndType(filtered, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+	cfg.Sorter().Sort(filtered, item.SortDefault, false)
 	return filtered, nil
 }
 
@@ -86,7 +86,7 @@ func (r *CoreResolver) ItemBlocking(ctx context.Context, obj *item.Item, filter 
 	}
 	filtered := ApplyFilter(result, filter, r.Core)
 	cfg := r.Core.Config()
-	item.SortByStatusPriorityAndType(filtered, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+	cfg.Sorter().Sort(filtered, item.SortDefault, false)
 	return filtered, nil
 }
 
@@ -114,7 +114,7 @@ func (r *CoreResolver) ItemChildren(ctx context.Context, obj *item.Item, filter 
 	}
 	filtered := ApplyFilter(result, filter, r.Core)
 	cfg := r.Core.Config()
-	item.SortByStatusPriorityAndType(filtered, cfg.StatusNames(), cfg.PriorityNames(), cfg.TypeNames())
+	cfg.Sorter().Sort(filtered, item.SortDefault, false)
 	return filtered, nil
 }
 

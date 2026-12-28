@@ -110,6 +110,9 @@ a full view of your project.`,
 			resolution = res
 
 			core = itemcore.New(root, cfg)
+			if cmd == serveCmd {
+				core.SetServed()
+			}
 			if err := core.Load(); err != nil {
 				return fmt.Errorf("loading items: %w", err)
 			}
@@ -117,6 +120,7 @@ a full view of your project.`,
 			// The warnings and the output of after hooks go to this
 			// command's stderr, so --json keeps stdout a single document.
 			hookDispatch = hooks.New(cfg, core.Root(), cmd.ErrOrStderr())
+			output.Warnings = func() []string { return hookDispatch.Warnings() }
 
 			return nil
 		},

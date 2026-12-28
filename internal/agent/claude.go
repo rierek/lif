@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -20,6 +21,7 @@ type runningProcess struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
 	cancel context.CancelFunc
+	job    *processJob   // holds claude and its children on Windows, nil elsewhere
 	done   chan struct{} // closed by spawnAndRun when the process exits
 }
 
@@ -31,10 +33,29 @@ func (p *runningProcess) signal() {
 	if p.cmd == nil || p.cmd.Process == nil {
 		return
 	}
+	p.job.trackChildren()
 	if p.stdin != nil {
 		_ = p.stdin.Close()
 	}
 	_ = p.cmd.Process.Signal(syscall.SIGINT)
+}
+
+// stop is signal() for a child that has to end. Windows has no SIGINT, so
+// there it kills the process and its children.
+func (p *runningProcess) stop() {
+	if runtime.GOOS != "windows" {
+		p.signal()
+		return
+	}
+	if p.cmd == nil || p.cmd.Process == nil {
+		return
+	}
+	// Before stdin closes: that can make claude and the processes under it exit.
+	p.job.close()
+	if p.stdin != nil {
+		_ = p.stdin.Close()
+	}
+	_ = p.cmd.Process.Kill()
 }
 
 // kill gracefully terminates the running process and waits for it to exit.
@@ -50,6 +71,7 @@ func (p *runningProcess) kill() {
 		// Process exited cleanly — session state should be saved
 	case <-time.After(3 * time.Second):
 		// Force kill after timeout
+		p.job.close()
 		if p.cancel != nil {
 			p.cancel()
 		}
@@ -146,7 +168,12 @@ func (m *Manager) spawnAndRun(itemID string, session *Session) {
 		return
 	}
 
-	proc := &runningProcess{cmd: cmd, stdin: stdin, cancel: cancel, done: make(chan struct{})}
+	job, err := newProcessJob(cmd)
+	if err != nil {
+		log.Printf("[agent:%s] stopping claude will leave its child processes running: %v", itemID, err)
+	}
+
+	proc := &runningProcess{cmd: cmd, stdin: stdin, cancel: cancel, job: job, done: make(chan struct{})}
 
 	m.mu.Lock()
 	m.processes[itemID] = proc
@@ -186,6 +213,7 @@ func (m *Manager) spawnAndRun(itemID string, session *Session) {
 	// A new process may have already been spawned (e.g. after handleBlockingTool
 	// signaled us and the user sent a new message), so we must not clobber it.
 	_ = cmd.Wait()
+	proc.job.close()
 	close(proc.done)
 
 	m.mu.Lock()
@@ -243,11 +271,7 @@ func (m *Manager) readOutput(itemID string, stdout io.Reader, workDir string, pr
 			if newContent := extractFileContent(toolInputBuf.String()); newContent != "" {
 				filePath := extractFilePath(toolInputBuf.String())
 				// Strip workDir prefix for display
-				label := filePath
-				if workDir != "" {
-					label = strings.TrimPrefix(label, workDir+"/")
-				}
-				diff := computeUnifiedDiff(writeOldContent, newContent, label)
+				diff := computeUnifiedDiff(writeOldContent, newContent, relToWorkDir(filePath, workDir))
 				if diff != "" {
 					m.mu.Lock()
 					if s, ok := m.sessions[itemID]; ok && toolMsgIdx >= 0 && toolMsgIdx < len(s.Messages) {
@@ -632,9 +656,9 @@ func (m *Manager) readOutput(itemID string, stdout io.Reader, workDir string, pr
 		// Nobody is draining stdout any more. On an oversized line the child is
 		// still alive and still writing, so spawnAndRun's cmd.Wait() would block
 		// forever on a full pipe and never run its cleanup. Terminate the child
-		// here. signal() not kill(): kill() waits on proc.done, which
+		// here. stop() not kill(): kill() waits on proc.done, which
 		// spawnAndRun only closes after this function returns.
-		proc.signal()
+		proc.stop()
 
 		// Only report the failure if this stream still belongs to the current
 		// process: a torn-down predecessor (Stop, then a new message) must not

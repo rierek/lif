@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 	"gopkg.in/yaml.v3"
 )
 
@@ -96,6 +97,9 @@ const (
 	DefaultMaxWidth = 110
 )
 
+// StatusScrapped is the status `lif scrap` sets.
+const StatusScrapped = "scrapped"
+
 // DefaultStatuses defines the built-in status table. Config.Statuses can
 // override individual entries; see (*Config).StatusList.
 // Order determines sort priority: in-progress first (active work), then todo, draft, and done states last.
@@ -104,7 +108,7 @@ var DefaultStatuses = []StatusConfig{
 	{Name: "todo", Color: "green", Short: "T", Description: "Ready to be worked on"},
 	{Name: "draft", Color: "overlay2", Short: "D", Description: "Needs refinement before it can be worked on"},
 	{Name: "completed", Color: "overlay1", Archive: true, Short: "C", Description: "Finished successfully"},
-	{Name: "scrapped", Color: "surface2", Archive: true, Short: "S", Description: "Will not be done"},
+	{Name: StatusScrapped, Color: "surface2", Archive: true, Short: "S", Description: "Will not be done"},
 }
 
 // DefaultTypes defines the built-in type table. Config.Types can override
@@ -389,14 +393,9 @@ type ProjectConfig struct {
 type ServerConfig struct {
 	// Port is the port to listen on (default: 8080)
 	Port int `yaml:"port,omitempty"`
-	// CORSOrigins is the list of allowed origins for CORS and WebSocket.
-	// Supports exact origins and port wildcards (e.g. "http://localhost:*").
-	// Use "*" to send the CORS header for every origin so any page can read
-	// the answers; it allows nothing else: changes and the terminal need a
-	// listed origin, and the host check stays on.
-	// Default: none; the server's own origin (its listen address) is always allowed.
-	// A port wildcard such as "http://localhost:*" lets a page on any local
-	// port change items (running project hooks) and use the terminal.
+	// CORSOrigins has no effect. Everybody who can push to the repository writes
+	// this file, so lif-serve takes origins only from --cors-origin, and says at
+	// the start that it ignores the key. It is here so that a write keeps it.
 	CORSOrigins []string `yaml:"cors_origins,omitempty"`
 }
 
@@ -618,7 +617,7 @@ func ResolveConfigFile(dir string) (path string, found bool, err error) {
 // ResolveSectionKey resolves the section key of the config file at path. A
 // missing file or a file with neither key yields the new key.
 func ResolveSectionKey(path string) (string, error) {
-	data, err := os.ReadFile(path)
+	data, err := safepath.ReadRegular(path, maxYAML)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return SectionKey, nil
@@ -733,7 +732,7 @@ func exists(path string) bool {
 // Load reads configuration from the given config file path.
 // Returns default config if the file doesn't exist.
 func Load(configPath string) (*Config, error) {
-	data, err := os.ReadFile(configPath)
+	data, err := safepath.ReadRegular(configPath, maxYAML)
 	if err != nil {
 		if os.IsNotExist(err) {
 			return Default(), nil
@@ -744,23 +743,23 @@ func Load(configPath string) (*Config, error) {
 	// Decode in two steps: the items section sits under one of two keys, so
 	// it is located first and decoded on its own; the rest of the document
 	// decodes into the struct, where Items is tagged out.
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+	doc, err := ParseYAML(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 	var cfg Config
 	if doc.Kind != 0 {
 		if err := doc.Decode(&cfg); err != nil {
 			return nil, fmt.Errorf("%s: %w", configPath, err)
 		}
-		section, key, err := itemsSection(&doc, configPath)
+		section, key, err := itemsSection(doc, configPath)
 		if err != nil {
 			return nil, err
 		}
 		cfg.sectionKey = key
-		cfg.tasksNode = topValueNode(&doc, "tasks")
-		cfg.hooksNode = topValueNode(&doc, "hooks")
-		cfg.tuiNode = topValueNode(&doc, "tui")
+		cfg.tasksNode = topValueNode(doc, "tasks")
+		cfg.hooksNode = topValueNode(doc, "hooks")
+		cfg.tuiNode = topValueNode(doc, "tui")
 		if section != nil {
 			if err := section.Decode(&cfg.Items); err != nil {
 				return nil, err
@@ -815,7 +814,7 @@ func Load(configPath string) (*Config, error) {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 
-	if err := cfg.validateExtraPrefixes(); err != nil {
+	if err := cfg.validatePrefixes(); err != nil {
 		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 
@@ -838,11 +837,14 @@ func Load(configPath string) (*Config, error) {
 	return &cfg, nil
 }
 
-// validateExtraPrefixes rejects an extra prefix that is malformed, repeats
-// the primary prefix or appears twice. One prefix extending another
+// validatePrefixes rejects a primary prefix that leads to another folder, and an
+// extra prefix that is malformed, repeats the primary prefix or appears twice. One prefix extending another
 // ("lif-" and "lif-kit-") is fine: an ID belongs to the longest match.
-func (c *Config) validateExtraPrefixes() error {
+func (c *Config) validatePrefixes() error {
 	k := c.SectionKey()
+	if err := item.ValidateIDStart(c.Items.Prefix); err != nil {
+		return fmt.Errorf("%s.prefix: %w", k, err)
+	}
 	seen := make(map[string]bool, len(c.Items.ExtraPrefixes))
 	for _, p := range c.Items.ExtraPrefixes {
 		if err := item.ValidatePrefix(p); err != nil {
@@ -1284,7 +1286,7 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	}
 	if len(c.Server.CORSOrigins) > 0 {
 		key := strNode("cors_origins")
-		key.HeadComment = "Allowed origins for CORS and WebSocket (default: see `lif-serve --help`)"
+		key.HeadComment = "No effect: pass origins with `lif-serve --cors-origin`"
 		seq := &yaml.Node{Kind: yaml.SequenceNode, Tag: "!!seq", Style: yaml.FlowStyle}
 		for _, origin := range c.Server.CORSOrigins {
 			seq.Content = append(seq.Content, strNode(origin))
@@ -1549,6 +1551,13 @@ func (c *Config) StatusList() []StatusConfig {
 			}
 		},
 	)
+}
+
+// Sorter returns the item sorter over the merged status, priority and type
+// lists. Loaded items always carry a priority (itemcore sets "normal"), so
+// lif.default_priority ranks only items built without loading.
+func (c *Config) Sorter() *item.Sorter {
+	return item.NewSorter(c.StatusNames(), c.PriorityNames(), c.TypeNames(), c.GetDefaultPriority())
 }
 
 // StatusNames returns the names of the merged status list (see StatusList).
@@ -2090,8 +2099,8 @@ func (c *Config) GetServerPort() int {
 	return c.Server.Port
 }
 
-// GetCORSOrigins returns the configured CORS origins; none if not set. The
-// server's own origin needs no entry (see lif-serve).
+// GetCORSOrigins returns the CORS origins of the config, which lif-serve ignores;
+// none if not set.
 func (c *Config) GetCORSOrigins() []string {
 	if c != nil {
 		return c.Server.CORSOrigins

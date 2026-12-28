@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/rierek/lif/internal/gitutil"
+	"github.com/rierek/lif/internal/stepshell"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/safepath"
@@ -167,8 +167,7 @@ func (m *Manager) fetchBaseRef() {
 	}
 
 	// Skip fetch if the remote doesn't exist (e.g., local-only test repos)
-	checkCmd := exec.Command("git", "remote", "get-url", remote)
-	checkCmd.Dir = m.repoRoot
+	checkCmd := gitutil.Command(m.repoRoot, "remote", "get-url", remote)
 	if err := checkCmd.Run(); err != nil {
 		return
 	}
@@ -176,8 +175,7 @@ func (m *Manager) fetchBaseRef() {
 	ctx, cancel := context.WithTimeout(context.Background(), m.fetchTimeout)
 	defer cancel()
 
-	cmd := exec.CommandContext(ctx, "git", "fetch", remote, ref)
-	cmd.Dir = m.repoRoot
+	cmd := gitutil.CommandContext(ctx, m.repoRoot, "fetch", "--", remote, ref)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		if ctx.Err() == context.DeadlineExceeded {
 			log.Printf("[worktree] warning: git fetch %s %s timed out after %s", remote, ref, m.fetchTimeout)
@@ -236,8 +234,7 @@ func (m *Manager) notify() {
 
 // listPorcelain runs `git worktree list --porcelain` in repoRoot.
 func listPorcelain(repoRoot string) (string, error) {
-	cmd := exec.Command("git", "worktree", "list", "--porcelain")
-	cmd.Dir = repoRoot
+	cmd := gitutil.Command(repoRoot, "worktree", "list", "--porcelain")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("git worktree list: %w", err)
@@ -247,8 +244,7 @@ func listPorcelain(repoRoot string) (string, error) {
 
 // branchExists reports whether the local branch exists in the repository.
 func (m *Manager) branchExists(branch string) bool {
-	cmd := exec.Command("git", "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
-	cmd.Dir = m.repoRoot
+	cmd := gitutil.Command(m.repoRoot, "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	return cmd.Run() == nil
 }
 
@@ -378,7 +374,8 @@ func parsePorcelain(output string, worktreesDir string, branchExists func(branch
 		line := scanner.Text()
 
 		if strings.HasPrefix(line, "worktree ") {
-			currentPath = strings.TrimPrefix(line, "worktree ")
+			// git prints slashes on Windows too.
+			currentPath = filepath.FromSlash(strings.TrimPrefix(line, "worktree "))
 			currentBranch = ""
 			prunable = false
 			detached = false
@@ -484,8 +481,7 @@ func (m *Manager) Create(name string) (*Worktree, error) {
 	if m.baseRef != "" {
 		args = append(args, m.baseRef)
 	}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = m.repoRoot
+	cmd := gitutil.Command(m.repoRoot, args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		log.Printf("[worktree] failed to create worktree %s at %s: %s: %v", id, worktreePath, strings.TrimSpace(string(out)), err)
 		return nil, fmt.Errorf("git worktree add: %s: %w", strings.TrimSpace(string(out)), err)
@@ -512,7 +508,7 @@ func (m *Manager) Create(name string) (*Worktree, error) {
 
 		go func() {
 			log.Printf("[worktree] running setup command in %s: %s", worktreePath, m.setupCommand)
-			setupCmd := exec.Command("sh", "-c", m.setupCommand)
+			setupCmd := stepshell.Command(context.Background(), m.setupCommand, "sh", nil, false)
 			setupCmd.Dir = worktreePath
 			out, err := setupCmd.CombinedOutput()
 
@@ -668,8 +664,7 @@ func (m *Manager) Remove(id string) error {
 		return fmt.Errorf("worktree %s not found: %w", id, err)
 	}
 
-	cmd := exec.Command("git", "worktree", "remove", "--force", worktreePath)
-	cmd.Dir = m.repoRoot
+	cmd := gitutil.Command(m.repoRoot, "worktree", "remove", "--force", worktreePath)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		outStr := strings.TrimSpace(string(out))
 		log.Printf("[worktree] failed to remove worktree %s at %s: %s: %v", id, worktreePath, outStr, err)

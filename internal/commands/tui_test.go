@@ -19,6 +19,7 @@ import (
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
 	"github.com/rierek/lif/pkg/itemcore"
+	"github.com/rierek/lif/pkg/testhome"
 )
 
 func TestDecideStartupPrioritiesInOrder(t *testing.T) {
@@ -131,12 +132,12 @@ func runTUIBinary(t *testing.T, cwd, home string, args ...string) (stdout, stder
 	cmd.Dir = cwd
 	for _, kv := range os.Environ() {
 		if strings.HasPrefix(kv, config.StoreEnvVar+"=") || strings.HasPrefix(kv, config.LegacyStoreEnvVar+"=") ||
-			strings.HasPrefix(kv, "HOME=") || strings.HasPrefix(kv, "XDG_CONFIG_HOME=") {
+			strings.HasPrefix(kv, "HOME=") || strings.HasPrefix(kv, "USERPROFILE=") || strings.HasPrefix(kv, "XDG_CONFIG_HOME=") {
 			continue
 		}
 		cmd.Env = append(cmd.Env, kv)
 	}
-	cmd.Env = append(cmd.Env, "HOME="+home)
+	cmd.Env = append(cmd.Env, testhome.Env(home)...)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	err := cmd.Run()

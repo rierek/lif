@@ -161,6 +161,8 @@ func rewriteRefs(b *item.Item, m map[string]string) int {
 	return changed
 }
 
+const notAnID = "%q is no item ID: it must not hold a path separator or consist of dots"
+
 // PlanRenameID computes a dry-run plan to rename a single item's ID,
 // cascading the change into every referencing item's Parent/Blocking/
 // BlockedBy fields. Refuses (no mutation) if newID collides with an existing
@@ -170,6 +172,9 @@ func (c *Core) PlanRenameID(oldID, newID string) (*RenamePlan, error) {
 	defer c.mu.RUnlock()
 	if oldID == newID {
 		return nil, fmt.Errorf("new ID equals old ID")
+	}
+	if attachmentsOf(newID) == "" {
+		return nil, fmt.Errorf(notAnID, newID)
 	}
 	b, ok := c.items[oldID]
 	if !ok {
@@ -216,12 +221,15 @@ func (c *Core) planCascade(mode string, idMap map[string]string, renamed map[str
 // whether there is one at all. Reported false when the item has no
 // attachment directory, which is the common case.
 func (c *Core) planAttachmentMove(oldID, newID string) (AttachmentMove, bool) {
-	oldRel := filepath.Join(AttachmentsDir, oldID)
+	oldRel := attachmentsOf(oldID)
+	if oldRel == "" {
+		return AttachmentMove{}, false
+	}
 	info, err := os.Stat(filepath.Join(c.root, oldRel))
 	if err != nil || !info.IsDir() {
 		return AttachmentMove{}, false
 	}
-	return AttachmentMove{OldPath: oldRel, NewPath: filepath.Join(AttachmentsDir, newID)}, true
+	return AttachmentMove{OldPath: oldRel, NewPath: attachmentsOf(newID)}, true
 }
 
 // OrphanAttachments lists attachment directories whose item ID no longer
@@ -263,7 +271,11 @@ func (c *Core) OrphanAttachments() ([]string, error) {
 // resolves to a directory is a citation that fails at the editor. An absent
 // directory is the normal case for most items and yields nothing.
 func (c *Core) AttachmentNames(id string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(c.root, AttachmentsDir, id))
+	dir := attachmentsOf(id)
+	if dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(filepath.Join(c.root, dir))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -425,6 +437,10 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		}
 		nid := item.RebrandID(id, oldPrefix, newPrefix)
 		if nid == id {
+			continue
+		}
+		if attachmentsOf(nid) == "" {
+			plan.Refusals = append(plan.Refusals, fmt.Sprintf(notAnID, nid))
 			continue
 		}
 		if _, clash := c.items[nid]; clash {

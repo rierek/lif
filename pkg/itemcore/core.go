@@ -42,6 +42,17 @@ const ArchiveDir = "archive"
 // would otherwise be parsed into an item of its own (D24/R-31).
 const AttachmentsDir = "attachments"
 
+// attachmentsOf is the attachments folder of the item id, below the store
+// folder. It is "" for an ID that names no folder of its own: a file named
+// ..--x.md holds the item "..", and attachments/.. is the store itself.
+func attachmentsOf(id string) string {
+	// Windows drops dots and spaces at the end of a name.
+	if strings.Trim(id, ". ") == "" || strings.ContainsAny(id, `/\`) {
+		return ""
+	}
+	return filepath.Join(AttachmentsDir, id)
+}
+
 var ErrNotFound = errors.New("item not found")
 
 // AmbiguousIDError reports a short ID that exists under more than one
@@ -1602,8 +1613,10 @@ func (c *Core) Delete(id string) error {
 	// every deletion a `lif check` orphan finding, and under the current
 	// sink that directory carries the container's design documents rather
 	// than a review JSON. Git holds the history for whoever needs it.
-	if err := os.RemoveAll(filepath.Join(c.root, AttachmentsDir, targetID)); err != nil {
-		return err
+	if dir := attachmentsOf(targetID); dir != "" {
+		if err := os.RemoveAll(filepath.Join(c.root, dir)); err != nil {
+			return err
+		}
 	}
 
 	// Remove from in-memory map

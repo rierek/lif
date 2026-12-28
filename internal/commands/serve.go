@@ -296,15 +296,18 @@ func runServer(host string, port int, origins []string, opts serveOptions) error
 		router.GET("/api/attachments/:beanId/:filename", func(c *gin.Context) {
 			itemID := c.Param("beanId")
 			filename := c.Param("filename")
-			path, err := h.agents.AttachmentPath(itemID, filename)
+			path, mediaType, err := h.agents.AttachmentPath(itemID, filename)
 			if err != nil {
 				c.Status(http.StatusBadRequest)
 				return
 			}
-			if _, err := os.Stat(path); err != nil {
+			// Any other file, HTML above all, would be a page of this server, which
+			// may change items and open the terminal.
+			if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() || mediaType == "" {
 				c.Status(http.StatusNotFound)
 				return
 			}
+			c.Header("Content-Type", mediaType)
 			c.Header("Content-Disposition", "inline")
 			c.Header("X-Content-Type-Options", "nosniff")
 			c.File(path)

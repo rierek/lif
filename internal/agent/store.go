@@ -23,6 +23,17 @@ var allowedImageTypes = map[string]string{
 	"image/webp": ".webp",
 }
 
+// imageType is the media type of a stored image by its file name, "" for any
+// other file: a pull can bring files into the folder of the images.
+func imageType(name string) string {
+	for mediaType, ext := range allowedImageTypes {
+		if filepath.Ext(name) == ext {
+			return mediaType
+		}
+	}
+	return ""
+}
+
 // store handles JSONL persistence for agent conversations.
 // Each item gets a file at <itemsDir>/.conversations/<itemID>.jsonl.
 type store struct {

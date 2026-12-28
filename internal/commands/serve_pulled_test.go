@@ -49,3 +49,22 @@ func TestServeShowsNoFileBehindAPulledLink(t *testing.T) {
 		t.Errorf("the log does not name the file left out:\n%s", p.log)
 	}
 }
+
+// The folder of the chat pictures is in the repository. An HTML file from there
+// would be a page of the server, with a script that may open the terminal.
+func TestServeAnswersWithPicturesOnly(t *testing.T) {
+	p := startServeProcessWith(t, func(project, _ string) {
+		for _, name := range []string{"a.png", "a.html", "a.svg", "a.PNG.html", "a", "folder.png/a.png"} {
+			writeFixtureFile(t, filepath.Join(project, ".lif", ".conversations", "attachments", "x", name), "<script>1</script>")
+		}
+	})
+	for name, want := range map[string]int{"a.png": 200, "a.html": 404, "a.svg": 404, "a.PNG.html": 404, "a": 404, "folder.png": 404} {
+		status, body, header := p.do(t, "GET", "/api/attachments/x/"+name, "", "", "")
+		if status != want || status != 200 && body != "" {
+			t.Errorf("%s: status %d, body %q, want %d", name, status, body, want)
+		}
+		if status == 200 && (header.Get("Content-Type") != "image/png" || header.Get("X-Content-Type-Options") != "nosniff") {
+			t.Errorf("%s: %v, want a picture that the browser takes for nothing else", name, header)
+		}
+	}
+}

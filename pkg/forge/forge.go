@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/rierek/lif/internal/gitutil"
 )
 
 // Provider abstracts pull/merge request operations across git forges.
@@ -111,9 +113,7 @@ func ParseOwnerRepo(remoteURL string) (owner, repo string, ok bool) {
 
 // getOriginURL returns the URL of the "origin" git remote.
 func getOriginURL(repoDir string) string {
-	cmd := exec.Command("git", "remote", "get-url", "origin")
-	cmd.Dir = repoDir
-	out, err := cmd.Output()
+	out, err := gitutil.Command(repoDir, "remote", "get-url", "origin").Output()
 	if err != nil {
 		return ""
 	}

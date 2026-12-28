@@ -532,13 +532,15 @@ func (m *Manager) ClearSession(itemID string) error {
 	return nil
 }
 
-// AttachmentPath returns the filesystem path for a stored image attachment.
-// Used by the HTTP handler to serve images.
-func (m *Manager) AttachmentPath(itemID, imageID string) (string, error) {
+// AttachmentPath returns the filesystem path and the media type of a stored
+// image attachment, the type "" for a file that is no image. Used by the HTTP
+// handler to serve images.
+func (m *Manager) AttachmentPath(itemID, imageID string) (path, mediaType string, err error) {
 	if m.store == nil {
-		return "", fmt.Errorf("no store configured")
+		return "", "", fmt.Errorf("no store configured")
 	}
-	return m.store.attachmentPath(itemID, imageID)
+	path, err = m.store.attachmentPath(itemID, imageID)
+	return path, imageType(imageID), err
 }
 
 // pruneOrphanedAttachments removes attachment files that are no longer referenced

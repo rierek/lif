@@ -4,14 +4,16 @@ import (
 	"bufio"
 	"bytes"
 	"fmt"
-	"os/exec"
 	"strings"
 )
 
 // ResolveCommit resolves ref (HEAD, branch, tag, short or full SHA) to a full
 // 40-character commit SHA in the repository at dir.
 func ResolveCommit(dir, ref string) (string, error) {
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	cmd := Command(dir, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
+	if cmd.Err != nil {
+		return "", cmd.Err
+	}
 	out, err := cmd.Output()
 	sha := strings.TrimSpace(string(out))
 	if err != nil || len(sha) != 40 {
@@ -29,7 +31,7 @@ func CommitsExist(dir string, shas []string) (result map[string]bool, ok bool) {
 		return result, true
 	}
 
-	cmd := exec.Command("git", "-C", dir, "cat-file", "--batch-check")
+	cmd := Command(dir, "cat-file", "--batch-check")
 	var stdin bytes.Buffer
 	for _, sha := range shas {
 		stdin.WriteString(sha)

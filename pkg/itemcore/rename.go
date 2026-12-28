@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"os"
 	"path"
@@ -15,6 +16,7 @@ import (
 	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/config"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // RenameChange describes a single item's rename (own file move and/or ID
@@ -79,6 +81,9 @@ func (c *Core) PlanRenameSlug(id string, newSlug *string, reslug bool) (*RenameP
 		slug = item.Slugify(b.Title)
 	case newSlug != nil:
 		slug = *newSlug
+		if strings.ContainsAny(slug, `/\`) {
+			return nil, fmt.Errorf("invalid slug %q: must not contain / or \\", slug)
+		}
 	default:
 		return nil, fmt.Errorf("no slug source given")
 	}
@@ -121,7 +126,7 @@ func (c *Core) applyRenameSlug(plan *RenamePlan) error {
 	if oldAbs == newAbs {
 		return nil
 	}
-	if err := fsretry.Do(func() error { return os.Rename(oldAbs, newAbs) }); err != nil {
+	if err := fsretry.Do(func() error { return c.moveFile(oldAbs, newAbs) }); err != nil {
 		return fmt.Errorf("renaming slug file: %w", err)
 	}
 	// A slug rename touches no link field, so the incoming index stays valid.
@@ -171,6 +176,9 @@ func (c *Core) PlanRenameID(oldID, newID string) (*RenamePlan, error) {
 	if oldID == newID {
 		return nil, fmt.Errorf("new ID equals old ID")
 	}
+	if err := item.ValidateID(newID); err != nil {
+		return nil, err
+	}
 	b, ok := c.items[oldID]
 	if !ok {
 		return nil, fmt.Errorf("item %q not found", oldID)
@@ -216,12 +224,15 @@ func (c *Core) planCascade(mode string, idMap map[string]string, renamed map[str
 // whether there is one at all. Reported false when the item has no
 // attachment directory, which is the common case.
 func (c *Core) planAttachmentMove(oldID, newID string) (AttachmentMove, bool) {
-	oldRel := filepath.Join(AttachmentsDir, oldID)
+	oldRel := attachmentsOf(oldID)
+	if oldRel == "" {
+		return AttachmentMove{}, false
+	}
 	info, err := os.Stat(filepath.Join(c.root, oldRel))
 	if err != nil || !info.IsDir() {
 		return AttachmentMove{}, false
 	}
-	return AttachmentMove{OldPath: oldRel, NewPath: filepath.Join(AttachmentsDir, newID)}, true
+	return AttachmentMove{OldPath: oldRel, NewPath: attachmentsOf(newID)}, true
 }
 
 // OrphanAttachments lists attachment directories whose item ID no longer
@@ -263,7 +274,11 @@ func (c *Core) OrphanAttachments() ([]string, error) {
 // resolves to a directory is a citation that fails at the editor. An absent
 // directory is the normal case for most items and yields nothing.
 func (c *Core) AttachmentNames(id string) ([]string, error) {
-	entries, err := os.ReadDir(filepath.Join(c.root, AttachmentsDir, id))
+	dir := attachmentsOf(id)
+	if dir == "" {
+		return nil, nil
+	}
+	entries, err := os.ReadDir(filepath.Join(c.root, dir))
 	if err != nil {
 		if os.IsNotExist(err) {
 			return nil, nil
@@ -407,6 +422,11 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		return plan
 	}
 
+	if err := item.ValidateIDStart(newPrefix); err != nil {
+		plan.Refusals = append(plan.Refusals, err.Error())
+		return plan
+	}
+
 	ids := make([]string, 0, len(c.items))
 	for id := range c.items {
 		ids = append(ids, id)
@@ -425,6 +445,10 @@ func (c *Core) PlanRebrandWithRefusals(newPrefix string) *RenamePlan {
 		}
 		nid := item.RebrandID(id, oldPrefix, newPrefix)
 		if nid == id {
+			continue
+		}
+		if err := item.ValidateID(nid); err != nil {
+			plan.Refusals = append(plan.Refusals, err.Error())
 			continue
 		}
 		if _, clash := c.items[nid]; clash {
@@ -546,11 +570,19 @@ func copyTree(src, dst string, skip map[string]bool) error {
 		if info.IsDir() {
 			return os.MkdirAll(target, 0755)
 		}
+		// A link to a device would fill the disk.
+		if err := safepath.CheckRegular(path, math.MaxInt64); err != nil {
+			return err
+		}
 		in, err := os.Open(path)
 		if err != nil {
 			return err
 		}
 		defer in.Close()
+		size, err := in.Stat()
+		if err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return err
 		}
@@ -559,8 +591,8 @@ func copyTree(src, dst string, skip map[string]bool) error {
 			return err
 		}
 		defer out.Close()
-		if _, err := io.Copy(out, in); err != nil {
-			return err
+		if _, err := io.Copy(out, safepath.LimitReader(in, size.Size())); err != nil {
+			return fmt.Errorf("%s: %w", relToSrc, err)
 		}
 		return nil
 	})

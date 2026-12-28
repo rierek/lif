@@ -41,7 +41,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/rierek/lif/internal/tui/data"
-	"gopkg.in/yaml.v3"
+	pkgconfig "github.com/rierek/lif/pkg/config"
 )
 
 // editorFinishedMsg carries an $EDITOR-Suspend session's result back into the
@@ -238,7 +238,7 @@ func parseRawBean(raw string) (rawBeanFrontmatter, string, error) {
 	body := rest[idx+len(closeDelim):]
 
 	var fm rawBeanFrontmatter
-	if err := yaml.Unmarshal([]byte(fmBlock), &fm); err != nil {
+	if err := pkgconfig.DecodeYAML([]byte(fmBlock), &fm); err != nil {
 		return rawBeanFrontmatter{}, "", fmt.Errorf("parseRawBean: invalid YAML frontmatter: %w", err)
 	}
 	return fm, body, nil

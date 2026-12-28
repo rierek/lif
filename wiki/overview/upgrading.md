@@ -19,7 +19,26 @@ Review the [Releases](../../releases/) pages for the version you are upgrading t
 
 ## Upgrade guide: breaking changes
 
-Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23 changes are the latest, then come the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+Each entry lists the old form, the new form and the migration step. Work through the groups that apply to your setup; the order does not matter. The 0.23.1 changes are the latest, then come the 0.23 changes, then the 0.16 and 0.15 changes; the owner rename comes from 0.14.1; the other groups come from the rename from beans to Lif.
+
+### Origins of other websites only from the command line (0.23.1)
+
+Everybody who can push to a repository writes its config file. With `server.cors_origins` such a file could let a website read and change your items and open a terminal on your computer.
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| `server.cors_origins` in `.lif.yml` let web pages of those origins use the server | the key has no effect; `lif-serve` says so at the start | Start with `lif-serve --cors-origin <origin>` for each origin that you trust, then remove the key from the file. |
+
+### Item files (0.23.1)
+
+| Old form | New form | Migration step |
+| --- | --- | --- |
+| an item file could have TOML or JSON front matter | only YAML is read; another format is an error that names the file | Put YAML between two lines of three hyphens. |
+| `lif-serve` followed an item file that is a link | it leaves out links that lead out of the store folder and links with an absolute path | Copy the file into the store, or use a relative link within it. |
+| `prefix` in `.lif.yml` could contain `/` or `\` (a `\` worked on Linux and macOS) | every command stops with an error that names the file and the key | Take the character out of `prefix`, and out of the names of item files that have it. |
+| an item file, `.lif.yml` and `.beans-tags.yml` could have any size | `lif-serve` leaves out item files larger than 10 MiB, and `lif` and the terminal UI stop at one larger than 100 MiB; the other two and the front matter may have 1 MiB | Move long text into an attachment. |
+| an item could be deleted while the `attachments` folder of the store was a link | the delete is refused | Replace the link by a folder. |
+| Lif used Git in a project that lies directly in a bare repository | it runs no Git there: `lif complete --commit` and the file lists of `lif-serve` refuse | Work in a worktree of the bare repository, or in a normal clone. |
 
 ### CLI, tasks and filters (0.23)
 
@@ -53,7 +72,7 @@ Each entry lists the old form, the new form and the migration step. Work through
 
 | Old form | New form | Migration step |
 | --- | --- | --- |
-| a page on any local port (`http://localhost:*`, `http://127.0.0.1:*`) could change items and open the terminal | only the server's own origin may; another local port gets 403 | Name the dev server of the UI: `--cors-origin http://localhost:5173` (or `server.cors_origins`). A port wildcard brings the old behaviour back and the risk with it: any local page can run project hooks and open a shell. |
+| a page on any local port (`http://localhost:*`, `http://127.0.0.1:*`) could change items and open the terminal | only the server's own origin may; another local port gets 403 | Name the dev server of the UI: `--cors-origin http://localhost:5173`. A port wildcard brings the old behaviour back and the risk with it: any local page can run project hooks and open a shell. |
 | `--cors-origin` replaced the default list | `--cors-origin` adds to the server's own origins | Nothing to repeat: `localhost` and `127.0.0.1` on the server's port always work. |
 | `--cors-origin '*'` let a page on any local port send changes and open the terminal | `*` only sets the CORS header `Access-Control-Allow-Origin: *`, so any page can read answers; only the server's own origin may change items or open the terminal | Name the origins that may change data, for example `--cors-origin http://localhost:5173`. |
 

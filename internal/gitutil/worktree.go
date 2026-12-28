@@ -2,7 +2,6 @@
 package gitutil
 
 import (
-	"os/exec"
 	"path/filepath"
 	"strings"
 )
@@ -59,7 +58,7 @@ func resolveGitPath(base, p string) string {
 // read the remote's HEAD. Returns ("", false) if not in a git repo, the
 // remote doesn't exist, or the remote HEAD hasn't been fetched yet.
 func DefaultRemoteBranch(dir, remote string) (string, bool) {
-	cmd := exec.Command("git", "-C", dir, "symbolic-ref", "--short", "refs/remotes/"+remote+"/HEAD")
+	cmd := Command(dir, "symbolic-ref", "--short", "refs/remotes/"+remote+"/HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", false
@@ -70,7 +69,7 @@ func DefaultRemoteBranch(dir, remote string) (string, bool) {
 // CurrentBranch returns the current branch name for the repo at dir.
 // Returns ("", false) if not a git repo or HEAD is detached.
 func CurrentBranch(dir string) (string, bool) {
-	cmd := exec.Command("git", "-C", dir, "rev-parse", "--abbrev-ref", "HEAD")
+	cmd := Command(dir, "rev-parse", "--abbrev-ref", "HEAD")
 	out, err := cmd.Output()
 	if err != nil {
 		return "", false
@@ -83,7 +82,7 @@ func CurrentBranch(dir string) (string, bool) {
 }
 
 func gitRevParse(dir, flag string) (string, error) {
-	cmd := exec.Command("git", "-C", dir, "rev-parse", flag)
+	cmd := Command(dir, "rev-parse", flag)
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err

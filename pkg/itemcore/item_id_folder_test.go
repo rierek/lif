@@ -3,6 +3,7 @@ package itemcore
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/rierek/lif/pkg/config"
@@ -105,5 +106,46 @@ func TestCreateAndRenameStayInTheStore(t *testing.T) {
 	})
 	if len(files) != 1 || len(c.All()) != 1 {
 		t.Errorf("files %v and %d items, want x-a--a.md only", files, len(c.All()))
+	}
+}
+
+func TestDeleteRemovesNothingBehindALink(t *testing.T) {
+	const text = "---\ntitle: T\nstatus: todo\n---\n"
+	top := t.TempDir()
+	kept := filepath.Join(top, "home", "Documents", "kept")
+	writeServedFile(t, kept, "kept")
+	load := func(project string) (*Core, string) {
+		root := filepath.Join(top, project, ".lif")
+		writeServedFile(t, filepath.Join(root, "Documents--d.md"), text)
+		c := New(root, config.Default())
+		if err := c.Load(); err != nil {
+			t.Fatal(err)
+		}
+		return c, root
+	}
+
+	c, root := load("linked-attachments")
+	link(t, "../../home", filepath.Join(root, AttachmentsDir))
+	if err := c.Delete("Documents"); err == nil || !strings.Contains(err.Error(), "attachments in the store folder is a link") {
+		t.Errorf("Delete = %v, want an error that names the link", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Documents--d.md")); err != nil {
+		t.Errorf("a refused delete removed the item: %v", err)
+	}
+
+	c, root = load("linked-item-folder")
+	if err := os.Mkdir(filepath.Join(root, AttachmentsDir), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	own := filepath.Join(root, AttachmentsDir, "Documents")
+	link(t, filepath.Dir(kept), own)
+	if err := c.Delete("Documents"); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Lstat(own); err == nil {
+		t.Error("the link of the item is still there")
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Error(err)
 	}
 }

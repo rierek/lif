@@ -1590,6 +1590,32 @@ func (c *Core) saveToWorktree(b *item.Item, worktreePath string) error {
 	return nil
 }
 
+// CheckDelete refuses what Delete refuses, for a caller that changes other items
+// first.
+func (c *Core) CheckDelete(id string) error {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	targetID, err := c.resolveIDLocked(id)
+	if err != nil {
+		return err
+	}
+	return c.checkDeleteLocked(targetID)
+}
+
+func (c *Core) checkDeleteLocked(id string) error {
+	path := filepath.Join(c.root, c.mainPathLocked(c.items[id]))
+	if err := c.checkServed(c.root, path); err != nil {
+		return err
+	}
+	// A pull can bring the link, and any folder behind it can have the name of
+	// an item.
+	if info, err := os.Lstat(filepath.Join(c.root, AttachmentsDir)); err == nil && info.Mode()&fs.ModeSymlink != 0 {
+		return Invalid("item %s is not deleted: %s in the store folder is a link, and its attachments would be removed behind it. Replace the link by a folder", id, AttachmentsDir)
+	}
+	return nil
+}
+
 // Delete removes an item by ID. A short ID resolves under any allowed prefix
 // (lif.prefix or lif.extra_prefixes).
 func (c *Core) Delete(id string) error {
@@ -1602,10 +1628,8 @@ func (c *Core) Delete(id string) error {
 
 	// Remove from disk
 	path := filepath.Join(c.root, c.mainPathLocked(c.items[targetID]))
-	for _, p := range []string{path, filepath.Join(c.root, AttachmentsDir)} {
-		if err := c.checkServed(c.root, p); err != nil {
-			return err
-		}
+	if err := c.checkDeleteLocked(targetID); err != nil {
+		return err
 	}
 	if err := os.Remove(path); err != nil {
 		return err

@@ -3,7 +3,9 @@ package gitutil
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -215,5 +217,57 @@ func TestToplevel_NotGitRepo(t *testing.T) {
 	top, ok := Toplevel(t.TempDir())
 	if ok || top != "" {
 		t.Errorf("Toplevel = %q, %v; want \"\", false", top, ok)
+	}
+}
+
+func TestChangedSinceFork(t *testing.T) {
+	repo := initTestRepo(t)
+	write := func(dir, name, content string) {
+		t.Helper()
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git := func(dir string, args ...string) {
+		t.Helper()
+		if out, err := exec.Command("git", append([]string{"-C", dir}, args...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v: %s", args, err, out)
+		}
+	}
+	for _, name := range []string{"main", "committed", "edited", "größe", "old"} {
+		write(repo, "items/"+name+".md", name+"\n")
+	}
+	git(repo, "add", "-A")
+	git(repo, "commit", "-q", "-m", "items")
+	wt := filepath.Join(t.TempDir(), "wt")
+	git(repo, "worktree", "add", "-q", "-b", "side", wt)
+
+	write(repo, "items/main.md", "changed on main\n")
+	git(repo, "commit", "-q", "-am", "main moves on")
+	write(wt, "items/committed.md", "changed\n")
+	git(wt, "mv", "items/old.md", "items/new.md")
+	git(wt, "commit", "-q", "-am", "change")
+	write(wt, "items/edited.md", "changed\n")
+	write(wt, "items/größe.md", "changed\n")
+	write(wt, "items/untracked.md", "new\n")
+	write(wt, "outside.md", "new\n")
+
+	files, ok := ChangedSinceFork(repo, filepath.Join(wt, "items"))
+	var got []string
+	for _, f := range files {
+		got = append(got, path.Base(f))
+	}
+	slices.Sort(got)
+	want := []string{"committed.md", "edited.md", "größe.md", "new.md", "old.md", "untracked.md"}
+	if !ok || !slices.Equal(got, want) {
+		t.Errorf("ChangedSinceFork() = %v, %v, want %v, true", got, ok, want)
+	}
+
+	if files, ok := ChangedSinceFork(t.TempDir(), t.TempDir()); ok {
+		t.Errorf("ChangedSinceFork() outside a repository = %v, true, want false", files)
 	}
 }

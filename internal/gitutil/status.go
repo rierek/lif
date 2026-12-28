@@ -121,6 +121,32 @@ func MergeBase(dir, baseRef string) (string, bool) {
 	return strings.TrimSpace(string(out)), true
 }
 
+// ChangedSinceFork returns the files under dir, a directory in a worktree, that
+// differ from the commit where the worktree's branch and the checkout at mainDir
+// split: committed, uncommitted and untracked. A renamed file is listed under
+// both names. Returns (nil, false) if git cannot tell, for example outside a
+// repository.
+func ChangedSinceFork(mainDir, dir string) ([]string, bool) {
+	head, err := exec.Command("git", "-C", mainDir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		return nil, false
+	}
+	base, ok := MergeBase(dir, strings.TrimSpace(string(head)))
+	if !ok {
+		return nil, false
+	}
+	// -z prints names as they are; without it git quotes non-ASCII ones.
+	diff, err := exec.Command("git", "-C", dir, "diff", "--name-only", "--no-renames", "-z", base, "--", ".").Output()
+	if err != nil {
+		return nil, false
+	}
+	untracked, err := exec.Command("git", "-C", dir, "ls-files", "--others", "-z", "--", ".").Output()
+	if err != nil {
+		return nil, false
+	}
+	return strings.FieldsFunc(string(diff)+string(untracked), func(r rune) bool { return r == 0 }), true
+}
+
 // AllChangesVsUpstream returns all file changes compared to the
 // merge-base: committed + staged + unstaged + untracked, deduplicated into
 // a single entry per file showing the total diff from merge-base to working tree.

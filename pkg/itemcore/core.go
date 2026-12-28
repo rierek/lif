@@ -562,7 +562,7 @@ func (c *Core) loadItem(path string) (*item.Item, error) {
 	}
 	defer f.Close()
 
-	b, err := item.Parse(f)
+	b, err := item.Parse(safepath.LimitReader(f, c.maxBytes()))
 	if err != nil {
 		return nil, err
 	}
@@ -984,7 +984,7 @@ func (c *Core) statusOnDisk(relPath, worktreePath string) (status string, ok boo
 	} else {
 		path = filepath.Join(c.root, relPath)
 	}
-	data, err := safepath.ReadRegular(path, maxFile)
+	data, err := safepath.ReadRegular(path, MaxFile)
 	if err != nil {
 		return "", false
 	}
@@ -1295,7 +1295,7 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 				return fmt.Errorf("reading item %s: %w", b.ID, err)
 			}
 			content, haveContent = data, true
-		} else if data, err := os.ReadFile(file); err == nil {
+		} else if data, err := safepath.ReadRegular(file, MaxFile); err == nil {
 			content, haveContent = data, true
 		}
 	}
@@ -1451,7 +1451,7 @@ func worktreeFile(dir, id, slug string) string {
 func etagOfFile(path string) (string, error) {
 	var content []byte
 	err := fsretry.Do(func() (err error) {
-		content, err = os.ReadFile(path)
+		content, err = safepath.ReadRegular(path, MaxFile)
 		return err
 	})
 	if err != nil {

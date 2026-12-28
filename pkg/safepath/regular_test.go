@@ -1,9 +1,12 @@
 package safepath
 
 import (
+	"io"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"testing/iotest"
 )
 
 func TestReadRegular(t *testing.T) {
@@ -41,5 +44,28 @@ func TestReadRegular(t *testing.T) {
 	}
 	if _, err := ReadRegular(device, 5); err == nil {
 		t.Error("a device was read")
+	}
+}
+
+// The size that a file reports is no limit.
+func TestReadRegularStopsAtTheLimit(t *testing.T) {
+	const file = "/proc/self/maps" // reports 0 bytes, and has some thousand
+	if info, err := os.Stat(file); err != nil || info.Size() != 0 {
+		t.Skip("no such file here")
+	}
+	if _, err := ReadRegular(file, 100); err == nil {
+		t.Error("read over the limit")
+	}
+	if got, err := ReadRegular(file, 1<<20); err != nil || len(got) < 100 {
+		t.Errorf("%d bytes, %v, want the content", len(got), err)
+	}
+}
+
+func TestLimitReader(t *testing.T) {
+	for max, ok := range map[int64]bool{4: false, 5: true, 6: true} {
+		got, err := io.ReadAll(LimitReader(iotest.OneByteReader(strings.NewReader("12345")), max))
+		if (err == nil) != ok || ok && string(got) != "12345" {
+			t.Errorf("at most %d bytes: %q, %v", max, got, err)
+		}
 	}
 }

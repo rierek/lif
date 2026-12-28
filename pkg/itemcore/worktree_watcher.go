@@ -15,6 +15,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 	"github.com/rierek/lif/internal/fsretry"
 	"github.com/rierek/lif/pkg/item"
+	"github.com/rierek/lif/pkg/safepath"
 )
 
 // worktreeWatcher tracks a single worktree's store directory.
@@ -559,7 +560,7 @@ func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
 		return nil, err
 	}
 	defer f.Close()
-	return c.parseItemFile(f, path, root)
+	return c.parseItemFile(safepath.LimitReader(f, c.maxBytes()), path, root)
 }
 
 // parseItemFile parses the content of the item file at path, below root.

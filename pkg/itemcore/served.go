@@ -13,7 +13,7 @@ import (
 // The most bytes of an item file. A server keeps every item in memory for as
 // long as it runs.
 const (
-	maxFile       = 100 << 20
+	MaxFile       = 100 << 20
 	maxServedFile = 10 << 20
 )
 
@@ -24,6 +24,13 @@ var errNotServed = errors.New("lif-serve leaves out")
 // bring files that the person at this computer has not looked at.
 func (c *Core) SetServed() { c.served = true }
 
+func (c *Core) maxBytes() int64 {
+	if c.served {
+		return maxServedFile
+	}
+	return MaxFile
+}
+
 // checkFile refuses the item file at path, below the store folder root, when it
 // must not be read or written. A path with nothing there yet is fine.
 func (c *Core) checkFile(root, path string) error {
@@ -31,12 +38,12 @@ func (c *Core) checkFile(root, path string) error {
 		return err
 	}
 	if !c.served {
-		if err := checkRegular(path, maxFile); err != nil {
+		if err := checkRegular(path, c.maxBytes()); err != nil {
 			return fmt.Errorf("%q: %w", filepath.Base(path), err)
 		}
 		return nil
 	}
-	return leftOut(path, checkRegular(path, maxServedFile))
+	return leftOut(path, checkRegular(path, c.maxBytes()))
 }
 
 // checkLinks refuses a path that a link leads out of the store folder root, for

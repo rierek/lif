@@ -579,6 +579,10 @@ func copyTree(src, dst string, skip map[string]bool) error {
 			return err
 		}
 		defer in.Close()
+		size, err := in.Stat()
+		if err != nil {
+			return err
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return err
 		}
@@ -587,8 +591,8 @@ func copyTree(src, dst string, skip map[string]bool) error {
 			return err
 		}
 		defer out.Close()
-		if _, err := io.Copy(out, in); err != nil {
-			return err
+		if _, err := io.Copy(out, safepath.LimitReader(in, size.Size())); err != nil {
+			return fmt.Errorf("%s: %w", relToSrc, err)
 		}
 		return nil
 	})

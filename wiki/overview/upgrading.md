@@ -35,8 +35,10 @@ Everybody who can push to a repository writes its config file. With `server.cors
 | --- | --- | --- |
 | an item file could have TOML or JSON front matter | only YAML is read; another format is an error that names the file | Put YAML between two lines of three hyphens. |
 | `lif-serve` followed an item file that is a link | it leaves out links that lead out of the store folder and links with an absolute path | Copy the file into the store, or use a relative link within it. |
-| `prefix` in `.lif.yml` could contain `/` or `\` | every command stops with an error that names the file and the key | Take the character out of `prefix`. |
-| `lif-serve` read item files of any size | it leaves out files larger than 10 MiB | Move long text into an attachment. |
+| `prefix` in `.lif.yml` could contain `/` or `\` (a `\` worked on Linux and macOS) | every command stops with an error that names the file and the key | Take the character out of `prefix`, and out of the names of item files that have it. |
+| an item file, `.lif.yml` and `.beans-tags.yml` could have any size | `lif-serve` leaves out item files larger than 10 MiB, and `lif` and the terminal UI stop at one larger than 100 MiB; the other two and the front matter may have 1 MiB | Move long text into an attachment. |
+| an item could be deleted while the `attachments` folder of the store was a link | the delete is refused | Replace the link by a folder. |
+| Lif used Git in a project that lies directly in a bare repository | it runs no Git there: `lif complete --commit` and the file lists of `lif-serve` refuse | Work in a worktree of the bare repository, or in a normal clone. |
 
 ### CLI, tasks and filters (0.23)
 

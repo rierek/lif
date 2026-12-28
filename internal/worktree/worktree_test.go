@@ -437,6 +437,17 @@ func TestFetchBaseRefTimesOut(t *testing.T) {
 	}
 }
 
+// The base ref comes from the config of the repository.
+func TestFetchBaseRefPassesNoOption(t *testing.T) {
+	repoDir, _, _ := initTestRepo(t)
+	ran := filepath.ToSlash(filepath.Join(t.TempDir(), "ran"))
+	gitRun(t, repoDir, "remote", "add", "origin", repoDir)
+	NewManager(repoDir, "", "origin/--upload-pack=touch '"+ran+"'; git-upload-pack", "").fetchBaseRef()
+	if _, err := os.Stat(ran); err == nil {
+		t.Error("git fetch ran a command from the base ref")
+	}
+}
+
 func TestSubscription(t *testing.T) {
 	repoDir, _, wtRoot := initTestRepo(t)
 	mgr := NewManager(repoDir, wtRoot, "", "")

@@ -742,23 +742,23 @@ func Load(configPath string) (*Config, error) {
 	// Decode in two steps: the items section sits under one of two keys, so
 	// it is located first and decoded on its own; the rest of the document
 	// decodes into the struct, where Items is tagged out.
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+	doc, err := ParseYAML(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", configPath, err)
 	}
 	var cfg Config
 	if doc.Kind != 0 {
 		if err := doc.Decode(&cfg); err != nil {
 			return nil, fmt.Errorf("%s: %w", configPath, err)
 		}
-		section, key, err := itemsSection(&doc, configPath)
+		section, key, err := itemsSection(doc, configPath)
 		if err != nil {
 			return nil, err
 		}
 		cfg.sectionKey = key
-		cfg.tasksNode = topValueNode(&doc, "tasks")
-		cfg.hooksNode = topValueNode(&doc, "hooks")
-		cfg.tuiNode = topValueNode(&doc, "tui")
+		cfg.tasksNode = topValueNode(doc, "tasks")
+		cfg.hooksNode = topValueNode(doc, "hooks")
+		cfg.tuiNode = topValueNode(doc, "tui")
 		if section != nil {
 			if err := section.Decode(&cfg.Items); err != nil {
 				return nil, err

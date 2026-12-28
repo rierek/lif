@@ -547,6 +547,9 @@ func (c *Core) findMainItemFile(id string) string {
 
 // loadItemFrom reads and parses an item file, calculating its relative path from the given root.
 func (c *Core) loadItemFrom(path string, root string) (*item.Item, error) {
+	if err := c.checkServed(root, path); err != nil {
+		return nil, err
+	}
 	var f *os.File
 	err := fsretry.Do(func() (err error) {
 		f, err = os.Open(path)

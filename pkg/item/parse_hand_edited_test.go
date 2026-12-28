@@ -74,18 +74,31 @@ func TestParseRejectsNumbersJSONCannotCarry(t *testing.T) {
 	}
 }
 
-// The same value in TOML front matter, which the front matter reader also
-// accepts, takes the same road.
-func TestParseRejectsNumbersJSONCannotCarryInTOML(t *testing.T) {
-	for name, input := range map[string]string{
-		"top level":  "+++\ntitle = \"T\"\nratio = nan\n+++\n",
-		"in a table": "+++\ntitle = \"T\"\n\n[meta]\nratio = inf\n+++\n",
+// Lif never wrote TOML or JSON, and the TOML parser ended the process on lists
+// in lists.
+func TestParseRefusesOtherFrontMatterThanYAML(t *testing.T) {
+	for _, input := range []string{
+		"+++\ntitle = \"T\"\n+++\nbody\n",
+		"---toml\ntitle = \"T\"\n---\nbody\n",
+		"\n+++\na = " + strings.Repeat("[", 5_000_000) + "\n+++\n",
+		";;;\n{\"title\": \"T\"}\n;;;\nbody\n",
+		"---json\n{\"title\": \"T\"}\n---\nbody\n",
+		"{\n\"title\": \"T\"\n}\n\nbody\n",
 	} {
-		t.Run(name, func(t *testing.T) {
-			if _, err := Parse(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "ratio") {
-				t.Errorf("Parse() error = %v, want an error that names ratio", err)
-			}
-		})
+		if _, err := Parse(strings.NewReader(input)); err == nil || !strings.Contains(err.Error(), "not YAML") {
+			t.Errorf("Parse(%.20q) error = %v, want one that asks for YAML", input, err)
+		}
+	}
+}
+
+func TestParseBoundsTheFrontMatter(t *testing.T) {
+	list := "tags: [" + strings.Repeat("x,", maxFrontMatter/2) + "]\n"
+	if _, err := Parse(strings.NewReader("---\n" + list + "---\n")); err == nil || !strings.Contains(err.Error(), "larger than 1 MiB") {
+		t.Errorf("Parse() error = %.200v, want one that names the size", err)
+	}
+	b, err := Parse(strings.NewReader("---\ntitle: T\n---\n" + list))
+	if err != nil || b.Title != "T" || len(b.Body) < maxFrontMatter {
+		t.Errorf("a long text is no long front matter: %v", err)
 	}
 }
 

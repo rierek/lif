@@ -27,6 +27,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/rierek/lif/pkg/config"
 	"gopkg.in/yaml.v3"
 )
 
@@ -74,7 +75,7 @@ func (c *Store) LoadTagDefs() ([]string, error) {
 		return nil, nil // missing -> empty registry
 	}
 	var f tagDefsFile
-	if err := yaml.Unmarshal(raw, &f); err != nil {
+	if err := config.DecodeYAML(raw, &f); err != nil {
 		return nil, nil // corrupt YAML -> empty registry, never crash
 	}
 	valid := make([]string, 0, len(f.Tags))

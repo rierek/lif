@@ -146,6 +146,7 @@ func Invalid(format string, args ...any) error {
 type Core struct {
 	root   string         // absolute path to .beans directory
 	config *config.Config // project configuration
+	served bool           // see SetServed
 
 	// In-memory state
 	mu            sync.RWMutex
@@ -484,6 +485,10 @@ func (c *Core) walkStoreLocked() error {
 			beforeLoadItemHook(path)
 		}
 		b, loadErr := c.loadItem(path)
+		if errors.Is(loadErr, errNotServed) {
+			c.logWarn("%v", loadErr)
+			return nil
+		}
 		if loadErr != nil {
 			return fmt.Errorf("loading %s: %w", path, loadErr)
 		}
@@ -533,6 +538,9 @@ func (c *Core) Refresh(id string) (*item.Item, error) {
 
 // loadItem reads and parses a single item file.
 func (c *Core) loadItem(path string) (*item.Item, error) {
+	if err := c.checkServed(c.root, path); err != nil {
+		return nil, err
+	}
 	var f *os.File
 	err := fsretry.Do(func() (err error) {
 		f, err = os.Open(path)
@@ -1208,6 +1216,11 @@ func (c *Core) Update(b *item.Item, ifMatch *string, opts ...UpdateOption) error
 	case storedItem.Path != "" && !c.dirty[b.ID]:
 		file = filepath.Join(c.root, storedItem.Path)
 	}
+	if file != "" {
+		if err := c.checkServed(c.storeFolderLocked(b.ID), file); err != nil {
+			return err
+		}
+	}
 
 	// The in-process lock does not stop another lif process from writing
 	// between the etag check and the write below, so a write to the main store
@@ -1363,11 +1376,8 @@ func (c *Core) refreshLocked(stored *item.Item) {
 	if path == "" {
 		return
 	}
-	wt, root := c.worktreeLinks[stored.ID], c.root
-	if wt != "" {
-		root = c.worktreeItemsDir(wt)
-	}
-	b, err := c.loadItemFrom(path, root)
+	wt := c.worktreeLinks[stored.ID]
+	b, err := c.loadItemFrom(path, c.storeFolderLocked(stored.ID))
 	if err != nil || b.ID != stored.ID || b.ETag() == stored.ETag() && b.Path == stored.Path {
 		return
 	}
@@ -1395,6 +1405,14 @@ func (c *Core) backingFileLocked(stored *item.Item) string {
 		return ""
 	}
 	return filepath.Join(c.root, stored.Path)
+}
+
+// storeFolderLocked is the store folder that holds the file of backingFileLocked.
+func (c *Core) storeFolderLocked(id string) string {
+	if wt := c.worktreeLinks[id]; wt != "" {
+		return c.worktreeItemsDir(wt)
+	}
+	return c.root
 }
 
 // mainPathLocked is the path of the item's file in the main store. The Path of a
@@ -1444,6 +1462,9 @@ func (c *Core) WrittenElsewhere(b *item.Item) bool {
 	if path == "" {
 		return false
 	}
+	if c.checkServed(c.storeFolderLocked(b.ID), path) != nil {
+		return true
+	}
 	current, err := etagOfFile(path)
 	return err != nil || current != b.ETag() && current != c.written[b.ID]
 }
@@ -1474,6 +1495,9 @@ func (c *Core) CheckIfMatch(prev *item.Item, ifMatch string) error {
 	}
 	current := stored.ETag()
 	if path := c.backingFileLocked(stored); path != "" {
+		if err := c.checkServed(c.storeFolderLocked(prev.ID), path); err != nil {
+			return err
+		}
 		var err error
 		// "" for a file that is gone
 		if current, err = etagOfFile(path); err != nil && !errors.Is(err, fs.ErrNotExist) {

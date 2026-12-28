@@ -416,6 +416,22 @@ func TestManagerPersistence(t *testing.T) {
 	}
 }
 
+func TestStoreTakesOnlyAnIDForTheSession(t *testing.T) {
+	const id = "0b0f8a3e-5c1d-4a52-9d0b-6a4f3c2e1d00"
+	for value, want := range map[string]string{id: id, "--version": "", "-c": "", "a title": "", "": ""} {
+		s, err := newStore(t.TempDir())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.saveSessionID("x-a", value); err != nil {
+			t.Fatal(err)
+		}
+		if _, got, err := s.load("x-a"); err != nil || got != want {
+			t.Errorf("%q: session %q, %v, want %q", value, got, err, want)
+		}
+	}
+}
+
 // The folder of the conversations is in the repository, so a pull can bring
 // links there.
 func TestStoreFollowsNoLinkOut(t *testing.T) {

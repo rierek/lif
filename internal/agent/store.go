@@ -105,7 +105,9 @@ func (s *store) load(itemID string) ([]Message, string, error) {
 			}
 			messages = append(messages, msg)
 		case "meta":
-			if e.SessionID != "" {
+			// A pull can bring the file, and claude reads a value that starts with
+			// "--" as an option.
+			if uuid.Validate(e.SessionID) == nil {
 				sessionID = e.SessionID
 			}
 		}

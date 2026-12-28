@@ -346,10 +346,8 @@ const maxFrontMatter = 1 << 20
 // to accept. Its TOML reader calls itself for each open bracket, and a stack
 // that is used up ends the process, so a pulled file with them ended a server.
 func parseFrontMatter(data []byte, v any) (body []byte, err error) {
-	first, _, _ := bytes.Cut(bytes.TrimSpace(data), []byte("\n"))
-	switch string(bytes.TrimSpace(first)) {
-	case "+++", ";;;", "{", "---toml", "---json":
-		return nil, errors.New("it is not YAML: put it between two lines of three hyphens")
+	other := func([]byte, any) error {
+		return errors.New("it is not YAML: put it between two lines of three hyphens")
 	}
 	unmarshal := func(data []byte, v any) error {
 		if len(data) > maxFrontMatter {
@@ -358,7 +356,11 @@ func parseFrontMatter(data []byte, v any) (body []byte, err error) {
 		return yamlv2.Unmarshal(data, v)
 	}
 	return frontmatter.Parse(bytes.NewReader(data), v,
-		frontmatter.NewFormat("---", "---", unmarshal), frontmatter.NewFormat("---yaml", "---", unmarshal))
+		frontmatter.NewFormat("---", "---", unmarshal), frontmatter.NewFormat("---yaml", "---", unmarshal),
+		// Recognised as before, so that a text that only starts like one stays a text.
+		frontmatter.NewFormat("+++", "+++", other), frontmatter.NewFormat("---toml", "---", other),
+		frontmatter.NewFormat(";;;", ";;;", other), frontmatter.NewFormat("---json", "---", other),
+		&frontmatter.Format{Start: "{", End: "}", Unmarshal: other, UnmarshalDelims: true, RequiresNewLine: true})
 }
 
 // Parse reads an item from a reader (markdown with YAML front matter). A

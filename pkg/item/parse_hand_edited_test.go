@@ -91,6 +91,16 @@ func TestParseRefusesOtherFrontMatterThanYAML(t *testing.T) {
 	}
 }
 
+// A text can start like the front matter of another format.
+func TestParseTakesATextThatOnlyStartsLikeFrontMatter(t *testing.T) {
+	for _, input := range []string{"+++ \nsome text", "+++\na = 1", "{\nx", "{\n  a\n}\ntext", ";;;\nx", "---toml\nx"} {
+		b, err := Parse(strings.NewReader(input))
+		if err != nil || b.Body != input || b.Title != "" {
+			t.Errorf("Parse(%q) = %+v, %v, want it as the body", input, b, err)
+		}
+	}
+}
+
 func TestParseBoundsTheFrontMatter(t *testing.T) {
 	list := "tags: [" + strings.Repeat("x,", maxFrontMatter/2) + "]\n"
 	if _, err := Parse(strings.NewReader("---\n" + list + "---\n")); err == nil || !strings.Contains(err.Error(), "larger than 1 MiB") {

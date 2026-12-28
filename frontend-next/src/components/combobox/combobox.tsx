@@ -88,7 +88,7 @@ const chipsClass =
 const chipClass = "flex items-center gap-1 rounded-sm bg-inset py-0.5 pr-0.5 pl-2 text-text"
 const chipRemoveClass =
   "inline-flex size-5 items-center justify-center rounded-sm text-text-muted hover:bg-brand-soft hover:text-text focus-visible:outline-2 focus-visible:outline-focus-ring"
-const itemClass = "flex cursor-default items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 outline-none select-none data-highlighted:bg-brand-soft"
+const itemClass = "flex cursor-default items-baseline justify-between gap-3 rounded-sm px-2 py-1.5 pointer-coarse:min-h-11 pointer-coarse:items-center outline-none select-none data-highlighted:bg-brand-soft"
 const noteClass = "px-3 py-2 text-text-muted empty:p-0"
 
 /** The outcome of `loadItems` for the typed text, or null while the call for it is still due or running. */

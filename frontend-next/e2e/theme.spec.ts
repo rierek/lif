@@ -90,3 +90,18 @@ test.describe('coloured type icons', () => {
     await expect.poll(differsFromText).toBe(true);
   });
 });
+
+test('the theme colour of the browser follows the choice made in the app', async ({ page, app }) => {
+  // The browser takes the first tag whose media matches.
+  const colour = () => page.evaluate(() => [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')].find((meta) => matchMedia(meta.media).matches)?.content);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await app.goto('/items');
+  await expect.poll(colour).toBe('#ffffff');
+  await app.theme.choose('Dark');
+  await expect.poll(colour).toBe('#11161d');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await app.theme.choose('Light');
+  await expect.poll(colour).toBe('#ffffff');
+  await app.theme.choose('System');
+  await expect.poll(colour).toBe('#11161d');
+});

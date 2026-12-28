@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover"
 import { ArrowDown, ArrowUp, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Plus, Search, Target, X } from "lucide-react"
 import { useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react"
 
+import "@/lib/keyboard-inset"
 import type { Column } from "@/components/data-table/data-table"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -18,6 +19,9 @@ import { addSortKey, fieldValues, freeSortColumns, moveSortKey, removeSortKey, s
 
 const SELECT = cn(MENU_FIELD_INPUT, "min-h-(--control-height) rounded-sm bg-group px-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus-ring")
 const FOOTER_BUTTON = "w-full justify-start px-2"
+
+/** A finger opens no keyboard by opening a popover: the focus goes to the popup, not to its search field. */
+const coarse = () => window.matchMedia("(pointer: coarse)").matches
 
 interface PopupProps {
   open: boolean
@@ -36,6 +40,7 @@ interface PopupProps {
  * it has no Close button. The focus leaves it with Tab, which closes it.
  */
 function Popup({ open, onOpenChange, onClosed, trigger, title, result, children }: PopupProps) {
+  const self = useRef<HTMLDivElement>(null)
   return (
     <Popover.Root
       open={open}
@@ -60,12 +65,17 @@ function Popup({ open, onOpenChange, onClosed, trigger, title, result, children 
           anchor={trigger}
           align="start"
           sideOffset={4}
-          className="z-50 max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:left-0! max-sm:w-full! max-sm:transform-none! max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px))]"
+          // The padding holds a wide and low window (a phone in landscape) above the home indicator; under 640 px the sheet has its own.
+          className="z-50 pb-[env(safe-area-inset-bottom)] max-sm:fixed! max-sm:inset-x-0! max-sm:top-auto! max-sm:bottom-0! max-sm:left-0! max-sm:w-full! max-sm:transform-none! max-sm:pb-[max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))]"
         >
+          {/* A sheet on a phone keeps to what the keyboard and a notice leave. While the keyboard is up it takes all of that, so the
+              search field stays where it is when the results get fewer (without a keyboard the minimum is 0). */}
           <Popover.Popup
+            ref={self}
+            initialFocus={coarse() ? self : undefined}
             finalFocus={trigger}
             aria-label={title}
-            className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[80vh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
+            className={cn("flex max-h-[min(30rem,70vh)] w-72 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-auto max-sm:max-h-[min(80vh,calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-max(env(safe-area-inset-top),var(--keyboard-pan,0px))-0.5rem))] max-sm:min-h-[min(calc(var(--keyboard-inset,0px)*1000),calc(100dvh-max(env(safe-area-inset-bottom),var(--notices-cover,0px),var(--keyboard-inset,0px))-max(env(safe-area-inset-top),var(--keyboard-pan,0px))-0.5rem))] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none", MENU_SURFACE)}
           >
             <p role="status" className="sr-only">
               {result}
@@ -83,7 +93,7 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
   return (
     <label className={MENU_FIELD}>
       <Icon glyph={Search} size="small" />
-      <input autoFocus type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className={MENU_FIELD_INPUT} />
+      <input autoFocus={!coarse()} type="search" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} className={MENU_FIELD_INPUT} />
     </label>
   )
 }

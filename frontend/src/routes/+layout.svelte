@@ -62,7 +62,7 @@
   });
 
   // The hub stores subscribe only when the server runs the agent hub. In
-  // files-only mode (agent.enabled: false) nothing but items is subscribed.
+  // files-only mode (agent.enabled not true) nothing but items is subscribed.
   $effect(() => {
     if (!configStore.agentEnabled) return;
     worktreeStore.subscribe();

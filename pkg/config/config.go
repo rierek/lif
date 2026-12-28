@@ -370,9 +370,9 @@ type WorktreeConfig struct {
 
 // AgentConfig defines settings for agent sessions.
 type AgentConfig struct {
-	// Enabled controls whether agent functionality is available.
-	// When false, the web UI hides agent chats, status panes, and worktree features.
-	// Default: true
+	// Enabled turns the agent hub of lif-serve on: agent chats, worktree
+	// workspaces and the terminal. Without it the server serves items only.
+	// Default: false
 	Enabled *bool `yaml:"enabled,omitempty"`
 
 	// DefaultMode is the default mode for new agent sessions.
@@ -537,7 +537,7 @@ func Default() *Config {
 			Integrate: IntegrateModeLocal,
 		},
 		Agent: AgentConfig{
-			Enabled:     boolPtr(true),
+			Enabled:     boolPtr(false),
 			DefaultMode: PermissionModeAct,
 		},
 		Server: ServerConfig{
@@ -1270,7 +1270,7 @@ func (c *Config) toYAMLNode() *yaml.Node {
 	agentMapping := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
 	if c.Agent.Enabled != nil {
 		key := strNode("enabled")
-		key.HeadComment = "Enable agent functionality in the web UI (true, false)"
+		key.HeadComment = "true serves the agent hub in the web UI: agent chat, workspaces, terminal (default: false)"
 		agentMapping.Content = append(agentMapping.Content, key, scalar(fmt.Sprintf("%t", *c.Agent.Enabled), "!!bool"))
 	}
 	if c.Agent.DefaultMode != "" {
@@ -2036,12 +2036,9 @@ func (c *Config) GetWorktreeIntegrate() IntegrateMode {
 }
 
 // IsAgentEnabled returns whether agent functionality is enabled.
-// Returns true if not explicitly set.
+// Returns false if not explicitly set.
 func (c *Config) IsAgentEnabled() bool {
-	if c == nil || c.Agent.Enabled == nil {
-		return true
-	}
-	return *c.Agent.Enabled
+	return c != nil && c.Agent.Enabled != nil && *c.Agent.Enabled
 }
 
 // GetDefaultMode returns the configured default permission mode for agent sessions.

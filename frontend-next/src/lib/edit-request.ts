@@ -1,4 +1,7 @@
-/** The command palette asks the items page for the edit form of an item; the page takes it, also when it opens only now. */
+/**
+ * The command palette and the notice of unsaved text ask the items page for the edit form of an item, or (by the id of its copy) for its
+ * Complete or Scrap dialog; the page takes it, also when it opens only now.
+ */
 let wanted: string | null = null;
 let take: ((id: string) => void) | undefined;
 

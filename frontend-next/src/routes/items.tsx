@@ -29,7 +29,7 @@ import { Stack } from '@/components/ui/stack';
 import { AppOverlaysContext } from '@/lib/app-overlays';
 import { blockingIds, useBlockedIds } from '@/lib/blocked';
 import { copyItems } from '@/lib/copy';
-import { isNew, newId, reopens } from '@/lib/form-copy';
+import { closeOf, isNew, keepCopies, newId, release, reopens } from '@/lib/form-copy';
 import { onEditRequest } from '@/lib/edit-request';
 import { startWays, waysToWaves } from '@/lib/new-item';
 import { placeMenuParts, setMenuParts } from '@/lib/menu-at';
@@ -83,6 +83,8 @@ const NONE: ReadonlySet<string> = new Set();
 const NO_GROUPS: readonly { value: string; label: string }[] = [];
 /** Under this width in rem (a phone, a list beside the drawer below 1440) the title line leaves the words "New item" out, so that a long view name and its mark keep the room. */
 const SHORT_TITLE_REM = 40;
+/** The longest a reopened dialog waits for the sheet under it. A sheet that cannot load ends the wait at once, by its alert. */
+const SHEET_WAIT_MS = 10_000;
 
 // How the list is ordered while no sort key is set is `FLAT_ORDER`; a search in the list orders by relevance.
 const ROADMAP_ORDER = 'roadmap order';
@@ -403,12 +405,17 @@ export function ItemsPage() {
     setEditing(top !== null && (top === editNext || top === editing) ? top : null);
     setEditNext(null);
   }
-  // A page that ended with an edit form opens it again; the form of a new item is in the address itself.
+  // A page that ended with an edit form, or a Complete or Scrap dialog, opens it again; the form of a new item is in the address itself.
   const loaded = useStoreLoaded();
+  /** The copy of a Complete or Scrap dialog that opens once the sheet is there. */
+  const [underSheet, setUnderSheet] = useState<string | null>(null);
   useEffect(() => {
     if (!loaded) return;
     const id = sheet.creating ? newId(search.parent) : top !== null && all.has(top) ? top : null;
-    if (reopens(id) && !isNew(id!)) setEditing(id);
+    const found = reopens(id, (item) => all.has(item));
+    if (found === undefined || isNew(found)) return;
+    if (closeOf(found) && sheet.path.length > 0) setUnderSheet(found);
+    else openCopy(found);
   }, [loaded]); // eslint-disable-line react-hooks/exhaustive-deps -- once, with the first rows
   /** `from`: the step of the sheet the item is listed in; the form then opens behind it. */
   const edit = (id: string, from?: number) => {
@@ -419,9 +426,34 @@ export function ItemsPage() {
     else if (from === undefined) sheet.open(id);
     else sheet.openFrom(id, from);
   };
-  const editLatest = useRef(edit);
-  editLatest.current = edit;
-  useEffect(() => onEditRequest((id) => editLatest.current(id)), []);
+  /** Opens what holds the text of the copy `id`: the Complete or Scrap dialog, else the edit form. */
+  const openCopy = (id: string) => {
+    const close = closeOf(id);
+    if (!close) return edit(id);
+    // A dialog that is open makes way: what was typed in it since the page last hid is stored first.
+    keepCopies();
+    setAsk({ kind: close.kind, id: close.item, opener: null });
+  };
+  const openLatest = useRef(openCopy);
+  openLatest.current = openCopy;
+  useEffect(() => onEditRequest((id) => openLatest.current(id)), []);
+  // A sheet comes with its code. A dialog that opened before it would lie under it, and neither would take a press. A sheet whose
+  // code does not arrive says so (an alert); `SHEET_WAIT_MS` ends a wait that neither ends.
+  useEffect(() => {
+    if (underSheet === null) return;
+    const until = performance.now() + SHEET_WAIT_MS;
+    let opened = false;
+    let frame = requestAnimationFrame(function wait() {
+      if (performance.now() < until && !document.querySelector('[data-sheet-title], [role="alert"]')) return void (frame = requestAnimationFrame(wait));
+      opened = true;
+      openLatest.current(underSheet);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      // The page was left meanwhile: the notice offers the text again.
+      if (!opened) release(underSheet);
+    };
+  }, [underSheet]);
   // With every step kept, a navigation was held and the person went on editing: what waited for it is over.
   const keep = (count: number) => {
     if (count >= sheet.path.length) setEditNext(null);

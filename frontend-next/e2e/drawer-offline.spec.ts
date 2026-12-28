@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { test, expect } from './app';
 
 // The drawer while the server is away (beans-pxpk): a notice in its place with a way on, and it loads by itself on the return.
@@ -131,5 +132,22 @@ test.describe('the drawer while the server is away', () => {
     // Time for a load on the return to arrive and draw.
     await page.waitForTimeout(1000);
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('as a sheet it keeps clear of the safe areas', async ({ page, app, lif }) => {
+    await page.setViewportSize(SIZES.phone);
+    const session = await page.context().newCDPSession(page);
+    await session.send('Emulation.setSafeAreaInsetsOverride' as never, { insets: { top: 47, bottom: 34, left: 0, right: 0 } } as never);
+    await cut(page);
+    await app.goto('/items');
+    await expect(app.items.row('Offline Alpha')).toBeVisible();
+    await lif.stopServer();
+    await app.items.row('Offline Alpha').click();
+    const notice = lost(page);
+    await expect(notice).toBeVisible();
+    // Below the top bar, which is 48 px and its inset high; its foot above the home indicator.
+    expect((await notice.boundingBox())!.y).toBeGreaterThanOrEqual(47 + 48);
+    await expect(notice).toHaveCSS('padding-bottom', '34px');
+    await lif.startServer();
   });
 });

@@ -124,15 +124,16 @@ async function waitForServer(port: number, timeoutMs = 10_000): Promise<void> {
 export const filesOnly = process.env.LIF_E2E_FILES_ONLY === '1';
 
 /**
- * LIF_E2E_FILES_ONLY=1 runs every test against a files-only server
- * (agent.enabled: false in .lif.yml): no workspaces, agents or terminal.
+ * Sets agent.enabled in the .lif.yml of a test project. `lif init` leaves the
+ * agent hub off and these specs need it, so it is turned on unless the test
+ * runs against a files-only server: no workspaces, agents or terminal.
+ * LIF_E2E_FILES_ONLY=1 does that for every test.
  */
-function applyFilesOnly(configPath: string, force = false): void {
-  if (!filesOnly && !force) return;
+function setAgentHub(configPath: string, forceOff = false): void {
+  const agentEnabled = /(agent:\n(?:\s+#.*\n)*\s+enabled: )(?:true|false)/;
   const yml = readFileSync(configPath, 'utf-8');
-  const out = yml.replace(/(agent:\n(?:\s+#.*\n)*\s+enabled: )true/, '$1false');
-  if (out === yml) throw new Error('agent.enabled not found in .lif.yml');
-  writeFileSync(configPath, out);
+  if (!agentEnabled.test(yml)) throw new Error('agent.enabled not found in .lif.yml');
+  writeFileSync(configPath, yml.replace(agentEnabled, `$1${!filesOnly && !forceOff}`));
 }
 
 /**
@@ -274,7 +275,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     // Copy pre-initialized lif files from template (avoids expensive `lif init` per test)
     cpSync(join(lifTemplate, '.lif'), join(projectDir, '.lif'), { recursive: true });
     cpSync(join(lifTemplate, '.lif.yml'), join(projectDir, '.lif.yml'));
-    applyFilesOnly(join(projectDir, '.lif.yml'), lifFilesOnly);
+    setAgentHub(join(projectDir, '.lif.yml'), lifFilesOnly);
     if (lifConfigExtra) appendFileSync(join(projectDir, '.lif.yml'), `\n${lifConfigExtra}`);
 
     const lifPath = join(projectDir, '.lif');
@@ -321,7 +322,7 @@ export const test = base.extend<Fixtures & Options, WorkerFixtures>({
     const configPath = join(projectDir, '.lif.yml');
     const config = readFileSync(configPath, 'utf-8');
     writeFileSync(configPath, config.replace(/run: ""/g, 'run: "sleep 300"'));
-    applyFilesOnly(configPath);
+    setAgentHub(configPath);
 
     const lifPath = join(projectDir, '.lif');
     const port = BASE_PORT + testInfo.workerIndex * 100 + testInfo.parallelIndex;

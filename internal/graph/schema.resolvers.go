@@ -949,11 +949,7 @@ func (r *queryResolver) AgentEnabled(ctx context.Context) (bool, error) {
 	if r.AgentMgr == nil {
 		return false, nil
 	}
-	cfg := r.Core.Config()
-	if cfg == nil {
-		return true, nil
-	}
-	return cfg.IsAgentEnabled(), nil
+	return r.Core.Config().IsAgentEnabled(), nil
 }
 
 // WorktreeBaseRef is the resolver for the worktreeBaseRef field.

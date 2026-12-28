@@ -1,6 +1,8 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { SIZES } from '../src/lib/breakpoints';
 import { answerWrites, type App } from './pages';
 import { test, expect } from './app';
+import { onScreenKeyboard } from './keyboard';
 
 // The description in the edit form (D122 of beans-rx6c): the editor loads with the form, one Save writes it with the fields, the text
 // never changes by itself and the remote media gate of the read view holds. Conflicts are in editor-conflict.spec.ts.
@@ -30,6 +32,13 @@ function writesOf(page: Page) {
     if (request.postData()?.includes('mutation UpdateItem(')) sent.push(request.postDataJSON().variables.input);
   });
   return sent;
+}
+
+/** Whether the middle of the element is the element: nothing lies over it and no box cuts it off. */
+async function inSight(at: Locator) {
+  // The box as Playwright measures it, not as the page does: `onScreenKeyboard` may shift what the page reads.
+  const { x, y, width, height } = (await at.boundingBox())!;
+  return at.evaluate((el, [left, top]) => el.contains(document.elementFromPoint(left, top)), [x + width / 2, y + height / 2] as const);
 }
 
 async function openItem(lif: Lif, app: App, title: string, opts: Parameters<Lif['create']>[1] = {}) {
@@ -305,4 +314,171 @@ test('a remote image waits for its button, in the editor as in the read view', a
   expect(asked).toEqual([]);
   await app.edit.form().getByRole('button', { name: 'Load image from images.example' }).click();
   await expect.poll(() => asked.length).toBeGreaterThan(0);
+});
+
+test('"Copy code" covers neither code nor the line above, and a code block is no higher for it', async ({ page, lif, app }) => {
+  const fence = (code: string, lead = '') => ['```', code, '```'].map((line) => lead + line).join('\n');
+  // Lines that reach under the button from the left.
+  const long = 'a long line of words that reaches the far side '.repeat(3);
+  const body = [fence(`first ${long}`), '## A heading', fence(`below a heading ${long}`), long, fence(`below a paragraph ${long}`), `- ${long}\n\n${fence(`in a list ${long}`, '  ')}`, `> ${long}\n>\n${fence(`in a quote ${long}`, '> ')}`].join('\n\n');
+  await openItem(lif, app, 'Holds code', { body });
+  const buttons = app.items.drawer().getByRole('button', { name: 'Copy code' });
+  await expect(buttons).toHaveCount(5);
+  // The first block of the description has its margin inside the box: the button above it is not cut off.
+  expect(await buttons.first().evaluate((button) => { const at = button.getBoundingClientRect(); return document.elementFromPoint(at.x + at.width / 2, at.y + 2) === button; })).toBe(true);
+  const found = await buttons.evaluateAll((all) =>
+    all.map((button) => {
+      const pre = button.parentElement!.querySelector('pre')!;
+      const at = button.getBoundingClientRect();
+      // Every line of text of the drawer outside this button: the code, the line above and the heading of the section.
+      const covered: string[] = [];
+      // Below the box of a long description the rest is cut off: only its own section is under the button.
+      const walker = document.createTreeWalker(button.closest('section')!, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        if (button.contains(text) || !text.textContent!.trim() || text.parentElement!.closest('.sr-only')) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        // A line of code that scrolls goes on past its block: only what shows counts.
+        const clip = text.parentElement!.closest('pre')?.getBoundingClientRect();
+        for (const line of range.getClientRects()) {
+          const right = Math.min(line.right, clip?.right ?? line.right);
+          if (line.left < at.right && right > at.left && line.top < at.bottom && line.bottom > at.top) covered.push(text.textContent!.slice(0, 30));
+        }
+      }
+      const style = getComputedStyle(pre);
+      return { covered, padding: [style.paddingTop, style.paddingBottom] };
+    })
+  );
+  expect(found).toEqual(Array.from({ length: 5 }, () => ({ covered: [], padding: ['12px', '12px'] })));
+});
+
+test('with the on-screen keyboard up, Save, the line of the caret and the button of a dialog stay above it', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize(SIZES.phone);
+  const edges = async (locator: Locator) => {
+    const box = (await locator.boundingBox())!;
+    return { top: box.y, bottom: box.y + box.height };
+  };
+  const bottom = async (locator: Locator) => (await edges(locator)).bottom;
+  await openItem(lif, app, 'Typed below', { body: Array.from({ length: 60 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, ' and more');
+  const seen = await keyboard(340);
+  await expect.poll(() => bottom(app.edit.save())).toBeLessThanOrEqual(seen.bottom);
+  await expect.poll(() => bottom(editor(app).locator('.cm-line').last())).toBeLessThanOrEqual(seen.bottom);
+  await keyboard(0);
+  await expect.poll(() => bottom(app.edit.save())).toBeGreaterThan(seen.bottom);
+  await app.edit.save().click();
+  await expect(app.edit.form()).toHaveCount(0);
+
+  await app.items.drawerMenu().click();
+  await app.items.menuEntry('Complete').click();
+  const dialog = app.edit.closeDialog('Complete');
+  await dialog.getByLabel('Summary').click();
+  await keyboard(340);
+  await expect.poll(() => bottom(dialog.getByRole('button', { name: 'Complete', exact: true }))).toBeLessThanOrEqual(seen.bottom);
+  // Nor is its head lost above what the browser panned.
+  expect((await edges(dialog.getByRole('heading', { name: 'Complete item' }))).top).toBeGreaterThanOrEqual(seen.top);
+
+  // A phone in landscape: not even the head and the buttons of the dialog fit, so it scrolls as a whole.
+  await keyboard(0);
+  await page.setViewportSize({ width: SIZES.phone.height, height: SIZES.phone.width });
+  const low = await keyboard(200);
+  await expect(dialog).toHaveCSS('overflow-y', 'auto');
+  await dialog.evaluate((popup) => popup.scrollTo(0, 0));
+  for (const control of [dialog.getByRole('heading', { name: 'Complete item' }), dialog.getByRole('button', { name: 'Close' })]) {
+    await expect.poll(async () => (await edges(control)).top).toBeGreaterThanOrEqual(low.top);
+    expect(await bottom(control)).toBeLessThanOrEqual(low.bottom);
+  }
+});
+
+test('with the keyboard up the slash list stays above it, and Enter picks no entry that is out of sight', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize(SIZES.phone);
+  await openItem(lif, app, 'Typed at the end', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, '\n');
+  const seen = await keyboard(340);
+  await page.keyboard.type('/');
+  const picked = page.locator('.cm-tooltip-autocomplete li[aria-selected]');
+  await expect(picked).toBeVisible();
+  const edges = () => page.locator('.cm-tooltip-autocomplete').evaluate((list) => [list.getBoundingClientRect().top, list.getBoundingClientRect().bottom]);
+  await expect.poll(async () => (await edges())[1]).toBeLessThanOrEqual(seen.bottom);
+  expect((await edges())[0]).toBeGreaterThanOrEqual(seen.top);
+  // The picked entry is the one in sight: the list does not reach under the head of the sheet, where Enter would pick unseen.
+  await expect.poll(() => inSight(picked)).toBe(true);
+  // The person scrolls the form until the caret, and with it the list, is out of sight.
+  await editor(app).evaluate((text) => {
+    let box = text.closest('.cm-editor')!.parentElement!;
+    while (box.scrollHeight <= box.clientHeight || !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement!;
+    box.scrollTop = 0;
+  });
+  await expect(picked).not.toBeInViewport();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => editorText(app)).toMatch(/line 39\n\/\n$/);
+});
+
+test('a pan that takes the whole keyboard inset still keeps the slash list out of what is panned off', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  // Low, so that a list over the caret would reach into the top that is panned off.
+  await page.setViewportSize({ width: SIZES.phone.width, height: 450 });
+  await openItem(lif, app, 'Panned all the way', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+  await openForm(app);
+  await typeAtEnd(page, app, '\n');
+  // No higher than the pan: the foot of the window stays free.
+  const seen = await keyboard(150);
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.getPropertyValue('--keyboard-inset'))).toBe('0px');
+  await page.keyboard.type('/');
+  await expect(page.locator('.cm-tooltip-autocomplete li[aria-selected]')).toBeVisible();
+  await expect.poll(async () => (await page.locator('.cm-tooltip-autocomplete').boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+});
+
+for (const rects of ['layout', 'visible'] as const) {
+  test(`pushed all the way up, with client rects counted from the ${rects} top, the slash list shows`, async ({ page, lif, app }) => {
+    const keyboard = await onScreenKeyboard(page);
+    await page.setViewportSize(SIZES.phone);
+    await openItem(lif, app, 'Pushed up', { body: Array.from({ length: 40 }, (_, i) => `line ${i}`).join('\n') });
+    await openForm(app);
+    await typeAtEnd(page, app, '\n');
+    const seen = await keyboard(400, { pan: 400, rects });
+    await page.keyboard.type('/');
+    const picked = page.locator('.cm-tooltip-autocomplete li[aria-selected]');
+    await expect(picked).toBeVisible();
+    // Parked off the screen, the list counts as visible too: where it stands tells.
+    await expect.poll(async () => (await picked.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+    await expect.poll(() => inSight(picked)).toBe(true);
+  });
+}
+
+for (const [pointer, hasTouch] of [['a finger', true], ['a mouse', false]] as const) {
+  test.describe(`a wide window under ${pointer}`, () => {
+    test.use({ viewport: { width: SIZES.phone.height, height: SIZES.phone.width }, hasTouch });
+
+    test(`the line under the description ${hasTouch ? 'leaves out' : 'gives'} the advice for a hardware keyboard`, async ({ page, lif, app }) => {
+      await openItem(lif, app, 'Hinted', { body: 'text' });
+      await openForm(app);
+      await expect(app.edit.form().getByText('Markdown', { exact: false }).last()).toBeVisible();
+      await expect(app.edit.form().getByText('press Escape')).toBeVisible({ visible: !hasTouch });
+    });
+  });
+}
+
+test('on a phone held sideways, with the keyboard up, the sheet keeps to what can be seen and its head scrolls with the form', async ({ page, lif, app }) => {
+  const keyboard = await onScreenKeyboard(page);
+  await page.setViewportSize({ width: 740, height: 390 });
+  await openItem(lif, app, 'Held sideways');
+  await openForm(app);
+  const seen = await keyboard(220, { pan: 135 });
+  const sheet = page.getByRole('dialog').first();
+  await expect.poll(async () => (await sheet.boundingBox())!.y).toBeGreaterThanOrEqual(seen.top);
+  const box = (await sheet.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  // Every part comes into the little room there is: the last button of the foot, and the head again.
+  for (const part of [sheet.getByRole('button', { name: 'Save', exact: true }), sheet.getByRole('button', { name: 'Close', exact: true })]) {
+    await part.scrollIntoViewIfNeeded();
+    const at = (await part.boundingBox())!;
+    expect(at.y).toBeGreaterThanOrEqual(seen.top);
+    expect(at.y + at.height).toBeLessThanOrEqual(seen.bottom + 0.5);
+  }
+  expect(await sheet.evaluate((panel) => panel.scrollHeight > panel.clientHeight && getComputedStyle(panel.querySelector('[data-sheet-title]')!.parentElement!).position)).toBe('static');
 });

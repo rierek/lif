@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures';
 
-// A server with agent.enabled: false serves items and nothing else. The UI must
+// A server with the hub off serves items and nothing else. The UI must
 // not ask it for the hub, must not wait for worktree data, and must not show
 // controls that need it. Runs in both e2e modes: the server is files-only here
 // whatever LIF_E2E_FILES_ONLY says.

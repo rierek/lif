@@ -14,7 +14,9 @@ const loadEditor = () => import('./description-editor').then((module) => (editor
 // 8rem to half the screen, then scrolls inside. CodeMirror's own styles are in no CSS layer, so these rules are important.
 const EDITOR_BOX = [
   'flex min-h-0 min-w-0 flex-col [&>div]:min-w-0 @columns:min-h-64 @columns:flex-1 [&>div:last-of-type]:min-h-0 [&>div:last-of-type]:flex-1',
-  '[&_.cm-editor]:max-h-[50dvh]! [&_.cm-editor]:min-h-32! @columns:[&_.cm-editor]:h-full! @columns:[&_.cm-editor]:max-h-none!',
+  '[&_.cm-editor]:max-h-[50dvh]! [&_.cm-editor]:min-h-32! @columns:[&_.cm-editor]:max-h-none!',
+  // Beside the fields the text takes what the toolbar leaves, by flex and not by percent: Safari counts a percent from the whole box.
+  '@columns:[&>div:last-of-type]:flex @columns:[&>div:last-of-type]:flex-col @columns:[&_.cm-editor]:flex-1 @columns:[&_.cm-scroller]:min-h-0 @columns:[&_.cm-scroller]:flex-1',
   '[&_.cm-scroller]:overflow-auto!',
   // On a phone the toolbar is one row that scrolls sideways, with buttons a finger can hit.
   'max-md:[&_[role=toolbar]]:flex-nowrap max-md:[&_[role=toolbar]]:overflow-x-auto [&_[role=toolbar]>*]:shrink-0',
@@ -109,7 +111,7 @@ export function DescriptionField({ value, error, onRetry, onShown, onChange, dis
       {value !== null && (
         <Text variant="meta" id={hintId}>
           {describeText(value)}
-          {Shown && <span className="max-md:hidden"> · In a list Tab indents; press Escape, then Tab to leave the text.</span>}
+          {Shown && <span className="pointer-coarse:hidden"> · In a list Tab indents; press Escape, then Tab to leave the text.</span>}
         </Text>
       )}
       {value !== null && !Shown && <Text variant="meta">{failed ? 'The editor could not be loaded. This is the plain text.' : 'Loading the editor'}</Text>}

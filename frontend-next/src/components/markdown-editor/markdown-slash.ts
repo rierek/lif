@@ -13,7 +13,7 @@ import {
   type CompletionSection,
 } from "@codemirror/autocomplete"
 import { ChangeSet, EditorState, Prec, StateEffect, StateField, type Extension } from "@codemirror/state"
-import { EditorView, keymap, ViewPlugin, type PluginValue, type ViewUpdate } from "@codemirror/view"
+import { EditorView, keymap, tooltips, ViewPlugin, type PluginValue, type ViewUpdate } from "@codemirror/view"
 
 import type { MarkdownCommand, MarkdownCommandGroup } from "./markdown-command-list"
 import { canInsertBlock } from "./markdown-commands"
@@ -403,6 +403,71 @@ class HiddenCount implements PluginValue {
   }
 }
 
+let topBox: HTMLElement | undefined
+
+/**
+ * Where the layout viewport starts in client rects, as a box fixed to its top reports it: 0 by the standard, less with the page
+ * panned on iOS Safari 26, which counts them from the top of what shows.
+ */
+function layoutTop(doc: Document) {
+  if (!topBox) {
+    topBox = doc.createElement("div")
+    topBox.setAttribute("aria-hidden", "true")
+    topBox.style.cssText = "position:fixed;top:0;left:0;width:0;height:0;visibility:hidden;pointer-events:none"
+  }
+  if (!topBox.isConnected) doc.documentElement.appendChild(topBox)
+  return topBox.getBoundingClientRect().top
+}
+
+/**
+ * The part of the window the list may stand in: the whole window, and while an on-screen keyboard is up what it leaves, within
+ * the box the field scrolls in: that box cuts off what reaches past it, under a head or a foot. CodeMirror opens the list on the side of the caret with more of it and cuts it to fit.
+ */
+function visibleSpace(view: EditorView) {
+  const root = view.dom.ownerDocument.documentElement
+  const space = { top: 0, left: 0, bottom: root.clientHeight, right: root.clientWidth }
+  // The height the keyboard covers, set on <html> by the page (`lib/keyboard-inset`).
+  const inset = parseFloat(root.style.getPropertyValue("--keyboard-inset"))
+  // 0 is a keyboard too: a pan that takes the whole of it leaves nothing covered at the foot, but the top is off the screen.
+  if (Number.isNaN(inset)) return space
+  // Both ends count from where the client rects do, so that they compare with those of the caret.
+  const top = layoutTop(view.dom.ownerDocument)
+  space.top = top + (window.visualViewport?.offsetTop ?? 0)
+  space.bottom += top - inset
+  for (let box = view.dom.parentElement; box; box = box.parentElement) {
+    if (!/auto|scroll/.test(getComputedStyle(box).overflowY)) continue
+    const cut = box.getBoundingClientRect()
+    space.top = Math.max(space.top, cut.top)
+    space.bottom = Math.min(space.bottom, cut.bottom)
+    break
+  }
+  return space
+}
+
+/** Whether the picked entry shows: a list without room, or of a caret that is out of sight, has none that does. */
+function pickShows(view: EditorView): boolean {
+  const row = view.dom.querySelector<HTMLElement>(".cm-tooltip-autocomplete li[aria-selected]")
+  if (!row) return true
+  const at = row.getBoundingClientRect()
+  const list = row.parentElement!.getBoundingClientRect()
+  const space = visibleSpace(view)
+  const middle = (at.top + at.bottom) / 2
+  return middle > Math.max(list.top, space.top) && middle < Math.min(list.bottom, space.bottom)
+}
+
+/** Enter never picks an entry nobody sees: the list closes, and the key does what it does in the text. */
+const unseenEnter = Prec.highest(
+  keymap.of([
+    {
+      key: "Enter",
+      run: (view) => {
+        if (completionStatus(view.state) === "active" && !pickShows(view)) closeCompletion(view)
+        return false
+      },
+    },
+  ]),
+)
+
 // Structure and colours from the tokens of the theme. CodeMirror styles are not in a CSS layer, so these rules take their place.
 // The list is cut to the free space between the caret and the window edge by CodeMirror (it opens on the side with more room and
 // shrinks); the list scrolls and the line under it says how many entries are out of sight.
@@ -459,6 +524,9 @@ export function markdownSlash(source: { readonly current: SlashSource }, name: s
     // Before the keys of the library, which come with its extension.
     listKeys(source),
     EditorState.phrases.of({ Completions: name }),
+    // Ahead of the keys of the list, which have the same precedence.
+    unseenEnter,
+    tooltips({ tooltipSpace: visibleSpace }),
     autocompletion({
       override: [list],
       icons: false,

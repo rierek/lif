@@ -4,7 +4,7 @@ import { ConfigDocument, type ConfigQuery } from './graphql/generated';
 class ConfigStore {
   projectName = $state('');
   mainBranch = $state('main');
-  /** False until the config has loaded, and false for good in files-only mode (agent.enabled: false). */
+  /** False until the config has loaded, and false for good in files-only mode (agent.enabled not true). */
   agentEnabled = $state(false);
   loaded = $state(false);
   worktreeBaseRef = $state('main');

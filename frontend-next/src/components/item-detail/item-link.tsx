@@ -25,12 +25,12 @@ type ItemLinkProps = {
 
 /**
  * A link to an item. A plain click opens it in the host (the next drawer of the stack); a click with a modifier or another button is the
- * browser's (a new tab). The text takes two lines at most and stays underlined, so it reads as a link.
+ * browser's (a new tab). The text takes two lines at most and stays underlined, so it reads as a link; on its own it is 44 px high to a finger.
  */
 export function ItemLink({ nav, id, title, inline = false, children }: ItemLinkProps) {
   return (
-    <a href={nav.href(id)} onClick={plainClick(() => nav.open(id))} title={title} className={cn('wrap-anywhere underline underline-offset-2 hover:decoration-2', !inline && 'line-clamp-2 w-fit max-w-full min-w-0')}>
-      {children}
+    <a href={nav.href(id)} onClick={plainClick(() => nav.open(id))} title={title} className={cn('wrap-anywhere underline underline-offset-2 hover:decoration-2', !inline && 'flex w-fit max-w-full min-w-0 items-start pointer-coarse:min-h-11')}>
+      {inline ? children : <span className="line-clamp-2 min-w-0">{children}</span>}
     </a>
   );
 }

@@ -28,12 +28,14 @@ flowchart LR
   Alert --> ItemCloseDialog
   Button["Button (Atom)"]
   Button -->|"type=submit, appearance=primary"| ItemCloseDialog
+  DiscardChangesDialog["DiscardChangesDialog (Molecule)"]
+  DiscardChangesDialog -->|"open=true"| ItemCloseDialog
   Form["Form (Layout)"]
   Form --> ItemCloseDialog
   FormField["FormField (Molecule)"]
   FormField -->|"label=Summary, hint=Added to the end of the description., label=Commit"| ItemCloseDialog
   TextField["TextField (Atom)"]
-  TextField --> ItemCloseDialog
+  TextField -->|"caretAtEnd=true"| ItemCloseDialog
   ItemActionFlow["ItemActionFlow (Page)"]
   ItemCloseDialog --> ItemActionFlow
   classDef self stroke-width:3px
@@ -45,6 +47,7 @@ flowchart LR
 
 - Owner pick: the main button is filled (`primary`, beans-o0w9, ItemDialogs B).
 - A refusal keeps the text and shows the message; a conflict says "This item changed on disk since you opened it." and relabels the button "… anyway", which sends with the newest etag.
+- Typed text is kept as in the edit form (`src/lib/form-copy.ts`): a reload opens the dialog with it again, and closing asks "Discard changes?" first. The question stands in place of the dialog, never on it.
 
 ## Variants
 

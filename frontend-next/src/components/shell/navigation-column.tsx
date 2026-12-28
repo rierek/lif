@@ -6,7 +6,10 @@ type NavigationColumnProps = {
   collapsed: boolean;
   /** The brand mark, centred over the icon column in a row of its own. */
   brand: ReactNode;
-  /** The rows under the brand: each one aligns its glyph with the icon column. A row that may grow long scrolls itself (`min-h-0`). */
+  /**
+   * The rows under the brand: each one aligns its glyph with the icon column. A row that may grow long scrolls itself (`min-h-0`).
+   * In a low window (a phone in landscape) they scroll together, above the foot, and such a row does not shrink.
+   */
   children: ReactNode;
   /** The row at the foot of the column. */
   foot: ReactNode;
@@ -26,8 +29,9 @@ export function NavigationColumn({ collapsed, brand, children, foot, ...data }: 
         collapsed ? 'w-14' : 'w-64'
       )}
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-1">
-        <div className="flex h-11 w-11 items-center justify-center">{brand}</div>
+      {/* The padding holds the focus rings inside the box that scrolls. */}
+      <div className="-m-1 flex min-h-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto p-1 [scrollbar-width:none]">
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center">{brand}</div>
         {children}
       </div>
       {foot}

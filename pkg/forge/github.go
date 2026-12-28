@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"os/exec"
 	"strings"
+
+	"github.com/rierek/lif/internal/gitutil"
 )
 
 // GitHub implements the Provider interface using the gh CLI.
@@ -134,7 +136,7 @@ func (g *GitHub) FindPRs(ctx context.Context, repoDir string, branches []string)
 		owner, repo, strings.Join(queryParts, "\n"))
 
 	cmd := exec.CommandContext(ctx, "gh", "api", "graphql", "-f", "query="+query)
-	cmd.Dir = repoDir
+	gitutil.InFolder(cmd, repoDir)
 	out, err := cmd.Output()
 	if err != nil {
 		return nil, fmt.Errorf("gh api graphql: %w", err)
@@ -181,7 +183,7 @@ func (g *GitHub) FindPR(ctx context.Context, repoDir string, branch string) (*Pu
 		"--json", "number,url",
 		"--limit", "1",
 	)
-	listCmd.Dir = repoDir
+	gitutil.InFolder(listCmd, repoDir)
 	listOut, err := listCmd.Output()
 	if err != nil {
 		return nil, nil
@@ -199,7 +201,7 @@ func (g *GitHub) FindPR(ctx context.Context, repoDir string, branch string) (*Pu
 			"--json", "number,url",
 			"--limit", "1",
 		)
-		mergedCmd.Dir = repoDir
+		gitutil.InFolder(mergedCmd, repoDir)
 		mergedOut, err := mergedCmd.Output()
 		if err != nil {
 			return nil, nil
@@ -220,7 +222,7 @@ func (g *GitHub) fetchPRDetails(ctx context.Context, repoDir string, number int,
 	viewCmd := exec.CommandContext(ctx, "gh", "pr", "view", fmt.Sprintf("%d", number),
 		"--json", "number,title,state,url,isDraft,mergeStateStatus,reviewDecision,statusCheckRollup",
 	)
-	viewCmd.Dir = repoDir
+	gitutil.InFolder(viewCmd, repoDir)
 	viewOut, err := viewCmd.Output()
 	if err != nil {
 		return &PullRequest{
@@ -286,7 +288,7 @@ func (g *GitHub) CreatePR(ctx context.Context, repoDir string, opts CreatePROpts
 	}
 
 	cmd := exec.CommandContext(ctx, "gh", args...)
-	cmd.Dir = repoDir
+	gitutil.InFolder(cmd, repoDir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("gh pr create failed: %s", strings.TrimSpace(string(out)))
@@ -303,7 +305,7 @@ func (g *GitHub) findPRByURL(ctx context.Context, repoDir string, url string) (*
 	cmd := exec.CommandContext(ctx, "gh", "pr", "view", url,
 		"--json", "number,title,state,url,isDraft,mergeStateStatus,reviewDecision,statusCheckRollup",
 	)
-	cmd.Dir = repoDir
+	gitutil.InFolder(cmd, repoDir)
 	out, err := cmd.Output()
 	if err != nil {
 		return &PullRequest{URL: url, State: "open"}, nil

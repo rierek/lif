@@ -1199,8 +1199,8 @@ func TestLegacyBranchWorktrees_oneGitCall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if lines := strings.Split(strings.TrimSpace(string(calls)), "\n"); len(lines) != 1 || lines[0] != "worktree list --porcelain" {
-		t.Errorf("git calls = %q, want exactly [worktree list --porcelain]", lines)
+	if lines := strings.Split(strings.TrimSpace(string(calls)), "\n"); len(lines) != 1 || !strings.HasSuffix(lines[0], " worktree list --porcelain") {
+		t.Errorf("git calls = %q, want one of worktree list --porcelain", lines)
 	}
 }
 

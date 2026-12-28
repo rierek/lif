@@ -949,9 +949,7 @@ func (r *queryResolver) ListFiles(ctx context.Context, workspaceID *string, pref
 		maxResults = *limit
 	}
 
-	cmd := exec.CommandContext(ctx, "git", "ls-files")
-	cmd.Dir = dir
-	output, err := cmd.Output()
+	output, err := gitutil.CommandContext(ctx, dir, "ls-files").Output()
 	if err != nil {
 		return nil, fmt.Errorf("git ls-files: %w", err)
 	}
